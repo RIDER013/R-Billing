@@ -1,6 +1,11 @@
 package com.rider.invoxa
 
+import android.content.Context
+import android.content.Intent
+import android.graphics.Paint
+import android.graphics.pdf.PdfDocument
 import android.os.Bundle
+import androidx.core.content.FileProvider
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
@@ -36,12 +41,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.rider.invoxa.data.AppDatabase
 import com.rider.invoxa.data.Customer
 import com.rider.invoxa.data.Invoice
 import com.rider.invoxa.data.InvoiceItem
+import com.rider.invoxa.data.InvoiceWithItems
 import kotlinx.coroutines.launch
+import java.io.File
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -67,6 +75,7 @@ private fun RBillingApp(database: AppDatabase) {
     val invoices by database.invoiceDao().observeAll().collectAsState(initial = emptyList())
     val invoiceCount by database.invoiceDao().observeCount().collectAsState(initial = 0)
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(modifier = Modifier.fillMaxSize().padding(20.dp)) {
@@ -134,6 +143,7 @@ private fun RBillingApp(database: AppDatabase) {
                                     Text(customer?.name ?: "Walk-in customer")
                                     Text("Total: ${formatRupees(invoice.totalPaise)}")
                                     Text("Status: ${invoice.status}")
+                                    TextButton(onClick = { scope.launch { database.invoiceDao().getWithItems(invoice.id)?.let { shareInvoicePdf(context, it, customer?.name ?: "Walk-in customer") } } }) { Text("Share PDF") }
                                 }
                             }
                         }
@@ -266,3 +276,44 @@ private fun ColumnScope.InvoiceForm(
 
 private fun formatRupees(paise: Long): String =
     NumberFormat.getCurrencyInstance(Locale("en", "IN")).format(paise / 100.0)
+
+private fun shareInvoicePdf(context: Context, data: InvoiceWithItems, customerName: String) {
+    val document = PdfDocument()
+    val pageInfo = PdfDocument.PageInfo.Builder(595, 842, 1).create()
+    val page = document.startPage(pageInfo)
+    val canvas = page.canvas
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    var y = 55f
+    fun line(value: String, size: Float = 16f, bold: Boolean = false) {
+        paint.textSize = size
+        paint.isFakeBoldText = bold
+        canvas.drawText(value.take(75), 40f, y, paint)
+        y += size + 12f
+    }
+    line("R-Billing Invoice", 24f, true)
+    line("Invoice: ${data.invoice.invoiceNumber}", 14f)
+    line("Customer: $customerName", 14f)
+    line("Date: ${java.text.DateFormat.getDateInstance().format(java.util.Date(data.invoice.issueDate))}", 14f)
+    y += 12f
+    line("Items", 18f, true)
+    data.items.forEach { item ->
+        line("${item.description}  x ${item.quantity}  Rs. ${formatRupees(item.lineTotalPaise)}", 12f)
+    }
+    y += 16f
+    line("Subtotal: ${formatRupees(data.invoice.subtotalPaise)}", 14f)
+    line("Tax: ${formatRupees(data.invoice.taxPaise)}", 14f)
+    line("Discount: ${formatRupees(data.invoice.discountPaise)}", 14f)
+    line("Total: ${formatRupees(data.invoice.totalPaise)}", 20f, true)
+    document.finishPage(page)
+    val directory = File(context.cacheDir, "shared_invoices").apply { mkdirs() }
+    val file = File(directory, "${data.invoice.invoiceNumber}.pdf")
+    document.writeTo(file.outputStream())
+    document.close()
+    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+    val intent = Intent(Intent.ACTION_SEND).apply {
+        type = "application/pdf"
+        putExtra(Intent.EXTRA_STREAM, uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    context.startActivity(Intent.createChooser(intent, "Share invoice"))
+}
