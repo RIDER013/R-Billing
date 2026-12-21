@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -161,7 +162,7 @@ private fun RBillingApp(database: AppDatabase) {
 }
 
 @Composable
-private fun CustomerForm(
+private fun ColumnScope.CustomerForm(
     existing: Customer?,
     onSave: (Customer) -> Unit,
     onCancel: () -> Unit
@@ -192,7 +193,7 @@ private fun CustomerForm(
 }
 
 @Composable
-private fun InvoiceForm(
+private fun ColumnScope.InvoiceForm(
     customers: List<Customer>,
     onSave: (Invoice, InvoiceItem) -> Unit,
     onCancel: () -> Unit
