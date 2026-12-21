@@ -16,20 +16,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.rider.invoxa.data.AppDatabase
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // Initialize the local database. No network or API key is required.
+        AppDatabase.getInstance(applicationContext)
+
         setContent {
             MaterialTheme(colorScheme = lightColorScheme()) {
-                InvoxaApp()
+                RBillingApp()
             }
         }
     }
 }
 
 @Composable
-private fun InvoxaApp() {
+private fun RBillingApp() {
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
@@ -48,17 +53,17 @@ private fun InvoxaApp() {
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = "Invoxa",
+                text = "R-Billing",
                 style = MaterialTheme.typography.headlineLarge,
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = "Your simple business billing workspace",
+                text = "Your business billing workspace",
                 modifier = Modifier.padding(top = 8.dp),
                 style = MaterialTheme.typography.bodyMedium
             )
             Text(
-                text = "Initial app foundation",
+                text = "Local customer and invoice database initialized",
                 modifier = Modifier.padding(top = 24.dp),
                 style = MaterialTheme.typography.labelMedium
             )

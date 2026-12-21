@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "RIDER Invoxa"
+rootProject.name = "R-Billing"
 include(":app")
