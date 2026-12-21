@@ -5,68 +5,263 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.rider.invoxa.data.AppDatabase
+import com.rider.invoxa.data.Customer
+import com.rider.invoxa.data.Invoice
+import com.rider.invoxa.data.InvoiceItem
+import kotlinx.coroutines.launch
+import java.text.NumberFormat
+import java.util.Locale
+
+private enum class AppScreen { HOME, CUSTOMERS, CUSTOMER_FORM, INVOICES, INVOICE_FORM }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        // Initialize the local database. No network or API key is required.
-        AppDatabase.getInstance(applicationContext)
-
+        val database = AppDatabase.getInstance(applicationContext)
         setContent {
             MaterialTheme(colorScheme = lightColorScheme()) {
-                RBillingApp()
+                RBillingApp(database)
             }
         }
     }
 }
 
 @Composable
-private fun RBillingApp() {
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(24.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = "RIDER",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = "R-Billing",
-                style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = "Your business billing workspace",
-                modifier = Modifier.padding(top = 8.dp),
-                style = MaterialTheme.typography.bodyMedium
-            )
-            Text(
-                text = "Local customer and invoice database initialized",
-                modifier = Modifier.padding(top = 24.dp),
-                style = MaterialTheme.typography.labelMedium
-            )
+private fun RBillingApp(database: AppDatabase) {
+    var screen by rememberSaveable { mutableStateOf(AppScreen.HOME.name) }
+    var editingCustomerId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val customers by database.customerDao().observeAll().collectAsState(initial = emptyList())
+    val invoices by database.invoiceDao().observeAll().collectAsState(initial = emptyList())
+    val invoiceCount by database.invoiceDao().observeCount().collectAsState(initial = 0)
+    val scope = rememberCoroutineScope()
+
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(modifier = Modifier.fillMaxSize().padding(20.dp)) {
+            Text("RIDER", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Text("R-Billing", style = MaterialTheme.typography.headlineMedium)
+            Spacer(Modifier.height(16.dp))
+            when (AppScreen.valueOf(screen)) {
+                AppScreen.HOME -> {
+                    Text("Offline billing workspace", style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(12.dp))
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp)) {
+                            Text("Customers: ${customers.size}")
+                            Text("Invoices: $invoiceCount")
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Button(onClick = { screen = AppScreen.CUSTOMERS.name }, modifier = Modifier.fillMaxWidth()) { Text("Manage customers") }
+                    Button(onClick = { screen = AppScreen.INVOICES.name }, modifier = Modifier.fillMaxWidth()) { Text("View invoices") }
+                    Button(onClick = { screen = AppScreen.INVOICE_FORM.name }, modifier = Modifier.fillMaxWidth()) { Text("Create invoice") }
+                }
+                AppScreen.CUSTOMERS -> {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Customers", style = MaterialTheme.typography.titleLarge)
+                        TextButton(onClick = { editingCustomerId = null; screen = AppScreen.CUSTOMER_FORM.name }) { Text("Add") }
+                    }
+                    LazyColumn(Modifier.weight(1f)) {
+                        items(customers, key = { it.id }) { customer ->
+                            Card(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                                Column(Modifier.padding(12.dp)) {
+                                    Text(customer.name, style = MaterialTheme.typography.titleMedium)
+                                    if (customer.phone.isNotBlank()) Text(customer.phone)
+                                    if (customer.email.isNotBlank()) Text(customer.email)
+                                    Row {
+                                        TextButton(onClick = { editingCustomerId = customer.id; screen = AppScreen.CUSTOMER_FORM.name }) { Text("Edit") }
+                                        TextButton(onClick = { scope.launch { database.customerDao().delete(customer) } }) { Text("Delete") }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    TextButton(onClick = { screen = AppScreen.HOME.name }) { Text("Back") }
+                }
+                AppScreen.CUSTOMER_FORM -> {
+                    CustomerForm(
+                        existing = customers.firstOrNull { it.id == editingCustomerId },
+                        onSave = { customer ->
+                            scope.launch {
+                                if (customer.id == 0L) database.customerDao().insert(customer)
+                                else database.customerDao().update(customer)
+                                screen = AppScreen.CUSTOMERS.name
+                            }
+                        },
+                        onCancel = { screen = AppScreen.CUSTOMERS.name }
+                    )
+                }
+                AppScreen.INVOICES -> {
+                    Text("Invoices", style = MaterialTheme.typography.titleLarge)
+                    LazyColumn(Modifier.weight(1f)) {
+                        items(invoices, key = { it.id }) { invoice ->
+                            val customer = customers.firstOrNull { it.id == invoice.customerId }
+                            Card(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                                Column(Modifier.padding(12.dp)) {
+                                    Text(invoice.invoiceNumber, style = MaterialTheme.typography.titleMedium)
+                                    Text(customer?.name ?: "Walk-in customer")
+                                    Text("Total: ${formatRupees(invoice.totalPaise)}")
+                                    Text("Status: ${invoice.status}")
+                                }
+                            }
+                        }
+                    }
+                    Row {
+                        TextButton(onClick = { screen = AppScreen.HOME.name }) { Text("Back") }
+                        Spacer(Modifier.weight(1f))
+                        Button(onClick = { screen = AppScreen.INVOICE_FORM.name }) { Text("Create invoice") }
+                    }
+                }
+                AppScreen.INVOICE_FORM -> {
+                    InvoiceForm(
+                        customers = customers,
+                        onSave = { invoice, item ->
+                            scope.launch {
+                                database.invoiceDao().insertInvoiceWithItems(invoice, listOf(item))
+                                screen = AppScreen.INVOICES.name
+                            }
+                        },
+                        onCancel = { screen = AppScreen.INVOICES.name }
+                    )
+                }
+            }
         }
     }
 }
+
+@Composable
+private fun CustomerForm(
+    existing: Customer?,
+    onSave: (Customer) -> Unit,
+    onCancel: () -> Unit
+) {
+    var name by rememberSaveable(existing?.id) { mutableStateOf(existing?.name.orEmpty()) }
+    var phone by rememberSaveable(existing?.id) { mutableStateOf(existing?.phone.orEmpty()) }
+    var email by rememberSaveable(existing?.id) { mutableStateOf(existing?.email.orEmpty()) }
+    var address by rememberSaveable(existing?.id) { mutableStateOf(existing?.address.orEmpty()) }
+    var taxNumber by rememberSaveable(existing?.id) { mutableStateOf(existing?.taxNumber.orEmpty()) }
+
+    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+        Text(if (existing == null) "Add customer" else "Edit customer", style = MaterialTheme.typography.titleLarge)
+        OutlinedTextField(name, { name = it }, label = { Text("Customer name *") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(phone, { phone = it }, label = { Text("Phone") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(email, { email = it }, label = { Text("Email") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(address, { address = it }, label = { Text("Address") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(taxNumber, { taxNumber = it }, label = { Text("Tax number") }, modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(12.dp))
+        Button(
+            onClick = {
+                onSave(Customer(id = existing?.id ?: 0L, name = name.trim(), phone = phone.trim(), email = email.trim(), address = address.trim(), taxNumber = taxNumber.trim(), createdAt = existing?.createdAt ?: System.currentTimeMillis()))
+            },
+            enabled = name.isNotBlank(),
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Save customer") }
+        TextButton(onClick = onCancel) { Text("Cancel") }
+    }
+}
+
+@Composable
+private fun InvoiceForm(
+    customers: List<Customer>,
+    onSave: (Invoice, InvoiceItem) -> Unit,
+    onCancel: () -> Unit
+) {
+    var selectedCustomerId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var customerMenu by remember { mutableStateOf(false) }
+    var description by rememberSaveable { mutableStateOf("") }
+    var quantityText by rememberSaveable { mutableStateOf("1") }
+    var priceText by rememberSaveable { mutableStateOf("") }
+    var taxText by rememberSaveable { mutableStateOf("0") }
+    var discountText by rememberSaveable { mutableStateOf("0") }
+
+    val quantity = quantityText.toDoubleOrNull()?.takeIf { it > 0 } ?: 0.0
+    val unitPaise = ((priceText.toDoubleOrNull() ?: 0.0) * 100).toLong().coerceAtLeast(0)
+    val subtotal = (quantity * unitPaise).toLong()
+    val taxRate = (taxText.toDoubleOrNull() ?: 0.0).coerceIn(0.0, 100.0)
+    val discount = ((discountText.toDoubleOrNull() ?: 0.0) * 100).toLong().coerceAtLeast(0)
+    val tax = (subtotal * taxRate / 100.0).toLong()
+    val total = (subtotal + tax - discount).coerceAtLeast(0)
+    val selectedCustomer = customers.firstOrNull { it.id == selectedCustomerId }
+
+    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+        Text("Create invoice", style = MaterialTheme.typography.titleLarge)
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(onClick = { customerMenu = true }, modifier = Modifier.fillMaxWidth()) {
+            Text(selectedCustomer?.name ?: "Select customer (optional)")
+        }
+        DropdownMenu(expanded = customerMenu, onDismissRequest = { customerMenu = false }) {
+            DropdownMenuItem(text = { Text("Walk-in customer") }, onClick = { selectedCustomerId = null; customerMenu = false })
+            customers.forEach { customer ->
+                DropdownMenuItem(text = { Text(customer.name) }, onClick = { selectedCustomerId = customer.id; customerMenu = false })
+            }
+        }
+        OutlinedTextField(description, { description = it }, label = { Text("Item description *") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(quantityText, { quantityText = it }, label = { Text("Quantity") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(priceText, { priceText = it }, label = { Text("Unit price (₹)") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(taxText, { taxText = it }, label = { Text("Tax (%)") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(discountText, { discountText = it }, label = { Text("Discount (₹)") }, modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(12.dp))
+        Text("Subtotal: ${formatRupees(subtotal)}")
+        Text("Tax: ${formatRupees(tax)}")
+        Text("Total: ${formatRupees(total)}", style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(12.dp))
+        Button(
+            onClick = {
+                val number = "RB-${System.currentTimeMillis()}"
+                val invoice = Invoice(
+                    invoiceNumber = number,
+                    customerId = selectedCustomerId,
+                    subtotalPaise = subtotal,
+                    taxPaise = tax,
+                    discountPaise = discount,
+                    totalPaise = total
+                )
+                val item = InvoiceItem(
+                    invoiceId = 0,
+                    description = description.trim(),
+                    quantity = quantity,
+                    unitPricePaise = unitPaise,
+                    lineTotalPaise = subtotal
+                )
+                onSave(invoice, item)
+            },
+            enabled = description.isNotBlank() && quantity > 0 && priceText.toDoubleOrNull() != null && (priceText.toDoubleOrNull() ?: -1.0) >= 0,
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Save invoice") }
+        TextButton(onClick = onCancel) { Text("Cancel") }
+    }
+}
+
+private fun formatRupees(paise: Long): String =
+    NumberFormat.getCurrencyInstance(Locale("en", "IN")).format(paise / 100.0)
