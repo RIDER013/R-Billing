@@ -24,17 +24,21 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Set up Android SDK and emulator packages
+        uses: android-actions/setup-android@v3
+        with:
+          packages: |
+            platform-tools
+            emulator
+            platforms;android-35
+            system-images;android-35;google_apis;x86_64
       - name: Inspect Android SDK and KVM
         run: |
           echo "ANDROID_HOME=${ANDROID_HOME:-unset}"
           echo "ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-unset}"
-          if [ -x "${ANDROID_HOME:-}/emulator/emulator" ]; then
-            "${ANDROID_HOME}/emulator/emulator" -version
-            "${ANDROID_HOME}/emulator/emulator" -accel-check || true
-          else
-            echo "Android emulator executable not found under ANDROID_HOME"
-            exit 1
-          fi
+          test -x "${ANDROID_HOME}/emulator/emulator"
+          "${ANDROID_HOME}/emulator/emulator" -version
+          "${ANDROID_HOME}/emulator/emulator" -accel-check || true
           if [ -e /dev/kvm ]; then
             ls -l /dev/kvm
             id
