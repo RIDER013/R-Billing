@@ -26,6 +26,15 @@ interface InvoiceDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertItems(items: List<InvoiceItem>)
 
+    @Transaction
+    suspend fun insertInvoiceWithItems(invoice: Invoice, items: List<InvoiceItem>): Long {
+        val invoiceId = insert(invoice)
+        if (items.isNotEmpty()) {
+            insertItems(items.map { it.copy(id = 0, invoiceId = invoiceId) })
+        }
+        return invoiceId
+    }
+
     @Update
     suspend fun update(invoice: Invoice)
 
