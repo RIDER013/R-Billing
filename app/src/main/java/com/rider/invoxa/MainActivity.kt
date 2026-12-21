@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
 import android.os.Bundle
+import android.widget.Toast
 import androidx.core.content.FileProvider
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -143,7 +144,7 @@ private fun RBillingApp(database: AppDatabase) {
                                     Text(customer?.name ?: "Walk-in customer")
                                     Text("Total: ${formatRupees(invoice.totalPaise)}")
                                     Text("Status: ${invoice.status}")
-                                    TextButton(onClick = { scope.launch { database.invoiceDao().getWithItems(invoice.id)?.let { shareInvoicePdf(context, it, customer?.name ?: "Walk-in customer") } } }) { Text("Share PDF") }
+                                    TextButton(onClick = { scope.launch { runCatching { val data = database.invoiceDao().getWithItems(invoice.id) ?: error("Invoice data not found"); shareInvoicePdf(context, data, customer?.name ?: "Walk-in customer") }.onFailure { Toast.makeText(context, "PDF share failed: " + (it.message ?: "Unknown error"), Toast.LENGTH_LONG).show() } } }) { Text("Share PDF") }
                                 }
                             }
                         }
@@ -159,8 +160,9 @@ private fun RBillingApp(database: AppDatabase) {
                         customers = customers,
                         onSave = { invoice, item ->
                             scope.launch {
-                                database.invoiceDao().insertInvoiceWithItems(invoice, listOf(item))
-                                screen = AppScreen.INVOICES.name
+                                runCatching { database.invoiceDao().insertInvoiceWithItems(invoice, listOf(item)) }
+                                    .onSuccess { screen = AppScreen.INVOICES.name }
+                                    .onFailure { Toast.makeText(context, "Invoice save failed: " + (it.message ?: "Unknown error"), Toast.LENGTH_LONG).show() }
                             }
                         },
                         onCancel = { screen = AppScreen.INVOICES.name }
@@ -222,6 +224,8 @@ private fun ColumnScope.InvoiceForm(
     val taxRate = (taxText.toDoubleOrNull() ?: 0.0).coerceIn(0.0, 100.0)
     val discount = ((discountText.toDoubleOrNull() ?: 0.0) * 100).toLong().coerceAtLeast(0)
     val tax = (subtotal * taxRate / 100.0).toLong()
+    val maxDiscount = subtotal + tax
+    val discountValid = discount <= maxDiscount
     val total = (subtotal + tax - discount).coerceAtLeast(0)
     val selectedCustomer = customers.firstOrNull { it.id == selectedCustomerId }
 
@@ -267,7 +271,7 @@ private fun ColumnScope.InvoiceForm(
                 )
                 onSave(invoice, item)
             },
-            enabled = description.isNotBlank() && quantity > 0 && priceText.toDoubleOrNull() != null && (priceText.toDoubleOrNull() ?: -1.0) >= 0,
+            enabled = description.isNotBlank() && quantity > 0 && priceText.toDoubleOrNull()?.let { it.isFinite() && it >= 0 } == true && discountText.toDoubleOrNull()?.let { it.isFinite() && it >= 0 } == true && taxText.toDoubleOrNull()?.let { it.isFinite() && it in 0.0..100.0 } == true && discountValid,
             modifier = Modifier.fillMaxWidth()
         ) { Text("Save invoice") }
         TextButton(onClick = onCancel) { Text("Cancel") }
@@ -278,37 +282,55 @@ private fun formatRupees(paise: Long): String =
     NumberFormat.getCurrencyInstance(Locale("en", "IN")).format(paise / 100.0)
 
 private fun shareInvoicePdf(context: Context, data: InvoiceWithItems, customerName: String) {
+    val directory = File(context.cacheDir, "shared_invoices").apply {
+        if (!exists() && !mkdirs()) error("Could not create invoice cache directory")
+    }
+    val safeName = data.invoice.invoiceNumber.replace(Regex("[^A-Za-z0-9._-]"), "_")
+    val file = File(directory, "$safeName.pdf")
     val document = PdfDocument()
-    val pageInfo = PdfDocument.PageInfo.Builder(595, 842, 1).create()
-    val page = document.startPage(pageInfo)
-    val canvas = page.canvas
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    var y = 55f
-    fun line(value: String, size: Float = 16f, bold: Boolean = false) {
-        paint.textSize = size
-        paint.isFakeBoldText = bold
-        canvas.drawText(value.take(75), 40f, y, paint)
-        y += size + 12f
-    }
-    line("R-Billing Invoice", 24f, true)
-    line("Invoice: ${data.invoice.invoiceNumber}", 14f)
-    line("Customer: $customerName", 14f)
-    line("Date: ${java.text.DateFormat.getDateInstance().format(java.util.Date(data.invoice.issueDate))}", 14f)
-    y += 12f
-    line("Items", 18f, true)
-    data.items.forEach { item ->
-        line("${item.description}  x ${item.quantity}  Rs. ${formatRupees(item.lineTotalPaise)}", 12f)
-    }
-    y += 16f
-    line("Subtotal: ${formatRupees(data.invoice.subtotalPaise)}", 14f)
-    line("Tax: ${formatRupees(data.invoice.taxPaise)}", 14f)
-    line("Discount: ${formatRupees(data.invoice.discountPaise)}", 14f)
-    line("Total: ${formatRupees(data.invoice.totalPaise)}", 20f, true)
-    document.finishPage(page)
-    val directory = File(context.cacheDir, "shared_invoices").apply { mkdirs() }
-    val file = File(directory, "${data.invoice.invoiceNumber}.pdf")
-    document.writeTo(file.outputStream())
-    document.close()
+    try {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        var pageNumber = 0
+        var page: PdfDocument.Page? = null
+        var canvas: android.graphics.Canvas? = null
+        var y = 55f
+        fun startPage() {
+            pageNumber += 1
+            val info = PdfDocument.PageInfo.Builder(595, 842, pageNumber).create()
+            page = document.startPage(info)
+            canvas = page!!.canvas
+            y = 55f
+        }
+        fun finishCurrentPage() {
+            page?.let { document.finishPage(it) }
+            page = null
+            canvas = null
+        }
+        fun line(value: String, size: Float = 16f, bold: Boolean = false) {
+            if (page == null) startPage()
+            if (y + size + 16f > 800f) { finishCurrentPage(); startPage() }
+            paint.textSize = size
+            paint.isFakeBoldText = bold
+            canvas!!.drawText(value.take(75), 40f, y, paint)
+            y += size + 12f
+        }
+        startPage()
+        line("R-Billing Invoice", 24f, true)
+        line("Invoice: ${data.invoice.invoiceNumber}", 14f)
+        line("Customer: $customerName", 14f)
+        line("Date: ${java.text.DateFormat.getDateInstance().format(java.util.Date(data.invoice.issueDate))}", 14f)
+        y += 12f
+        line("Items", 18f, true)
+        data.items.forEach { item -> line("${item.description}  x ${item.quantity}  Rs. ${formatRupees(item.lineTotalPaise)}", 12f) }
+        y += 16f
+        line("Subtotal: ${formatRupees(data.invoice.subtotalPaise)}", 14f)
+        line("Tax: ${formatRupees(data.invoice.taxPaise)}", 14f)
+        line("Discount: ${formatRupees(data.invoice.discountPaise)}", 14f)
+        line("Total: ${formatRupees(data.invoice.totalPaise)}", 20f, true)
+        finishCurrentPage()
+        file.outputStream().use { output -> document.writeTo(output) }
+    } finally { document.close() }
+    check(file.exists() && file.length() > 0L) { "Invoice PDF was not created" }
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
     val intent = Intent(Intent.ACTION_SEND).apply {
         type = "application/pdf"
