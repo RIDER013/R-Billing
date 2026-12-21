@@ -24,14 +24,19 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Set up Android SDK and emulator packages
+      - name: Set up Android SDK command-line tools
         uses: android-actions/setup-android@v3
         with:
-          packages: |
-            platform-tools
-            emulator
-            platforms;android-35
-            system-images;android-35;google_apis;x86_64
+          accept-android-sdk-licenses: true
+
+      - name: Install Android SDK and emulator packages
+        run: |
+          set -euo pipefail
+          sdkmanager --install \
+            "platform-tools" \
+            "emulator" \
+            "platforms;android-35" \
+            "system-images;android-35;google_apis;x86_64"
       - name: Inspect Android SDK and KVM
         run: |
           echo "ANDROID_HOME=${ANDROID_HOME:-unset}"
