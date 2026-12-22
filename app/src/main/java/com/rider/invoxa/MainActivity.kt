@@ -211,32 +211,37 @@ private fun BillingApp(db: AppDatabase) {
                                     Text("Total ${rupees(invoice.totalPaise)}  •  Paid ${rupees(invoice.paidPaise)}")
                                     Text("Balance ${rupees(balance)}  •  ${invoice.status}")
                                     invoice.dueDate?.let { Text("Due: ${dateText(it)}") }
-                                    Row {
-                                        TextButton(onClick = { invoiceToEdit = invoice.id; invoiceDraft = null; duplicateItems = emptyList(); screen = Screen.INVOICE_FORM.name }) { Text("Edit") }
-                                        TextButton(onClick = {
-                                            scope.launch {
-                                                runCatching { db.invoiceDao().getWithItems(invoice.id) ?: error("Invoice not found") }
-                                                    .onSuccess { data ->
-                                                        invoiceDraft = data.invoice.copy(id = 0L, invoiceNumber = "", issueDate = System.currentTimeMillis(), status = "UNPAID", paidPaise = 0L)
-                                                        duplicateItems = data.items.map { it.copy(id = 0L, invoiceId = 0L) }
-                                                        invoiceToEdit = null
-                                                        screen = Screen.INVOICE_FORM.name
-                                                    }
-                                                    .onFailure { Toast.makeText(context, "Duplicate failed: ${it.message}", Toast.LENGTH_LONG).show() }
-                                            }
-                                        }) { Text("Duplicate") }
-                                        TextButton(onClick = { sharePaymentReminder(context, customer?.name ?: "Customer", invoice) }) { Text("Remind") }
-                                        TextButton(onClick = { shareInvoiceDetails(context, customer?.name ?: "Walk-in customer", invoice) }) { Text("Share details") }
-                                        TextButton(onClick = { paymentInvoice = invoice; paymentText = "" }) { Text("Record payment") }
-                                        TextButton(onClick = {
-                                            scope.launch {
-                                                runCatching { db.invoiceDao().getWithItems(invoice.id)?.let { sharePdf(context, it, customer?.name ?: "Walk-in customer", businessName, businessAddress, businessPhone, businessGstin) } }
-                                                    .onFailure { Toast.makeText(context, "PDF failed: ${it.message}", Toast.LENGTH_LONG).show() }
-                                            }
-                                        }) { Text("PDF") }
-                                        TextButton(onClick = {
-                                            scope.launch { runCatching { db.invoiceDao().delete(invoice) }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() } }
-                                        }) { Text("Delete") }
+                                    Column {
+                                        Row {
+                                            TextButton(onClick = { invoiceToEdit = invoice.id; invoiceDraft = null; duplicateItems = emptyList(); screen = Screen.INVOICE_FORM.name }) { Text("Edit") }
+                                            TextButton(onClick = {
+                                                scope.launch {
+                                                    runCatching { db.invoiceDao().getWithItems(invoice.id) ?: error("Invoice not found") }
+                                                        .onSuccess { data ->
+                                                            invoiceDraft = data.invoice.copy(id = 0L, invoiceNumber = "", issueDate = System.currentTimeMillis(), status = "UNPAID", paidPaise = 0L)
+                                                            duplicateItems = data.items.map { it.copy(id = 0L, invoiceId = 0L) }
+                                                            invoiceToEdit = null
+                                                            screen = Screen.INVOICE_FORM.name
+                                                        }
+                                                        .onFailure { Toast.makeText(context, "Duplicate failed: ${it.message}", Toast.LENGTH_LONG).show() }
+                                                }
+                                            }) { Text("Duplicate") }
+                                            TextButton(onClick = { sharePaymentReminder(context, customer?.name ?: "Customer", invoice) }) { Text("Remind") }
+                                        }
+                                        Row {
+                                            TextButton(onClick = { shareInvoiceDetails(context, customer?.name ?: "Walk-in customer", invoice) }) { Text("Share") }
+                                            TextButton(onClick = { paymentInvoice = invoice; paymentText = "" }) { Text("Payment") }
+                                            TextButton(onClick = {
+                                                scope.launch {
+                                                    runCatching { db.invoiceDao().getWithItems(invoice.id)?.let { sharePdf(context, it, customer?.name ?: "Walk-in customer", businessName, businessAddress, businessPhone, businessGstin) } }
+                                                        .onFailure { Toast.makeText(context, "PDF failed: ${it.message}", Toast.LENGTH_LONG).show() }
+                                                }
+                                            }) { Text("PDF") }
+                                            TextButton(onClick = {
+                                                scope.launch { runCatching { db.invoiceDao().delete(invoice) }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() } }
+                                            }) { Text("Delete") }
+                                        }
+                                    }
                                     }
                                 }
                             }
