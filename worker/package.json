@@ -1,0 +1,16 @@
+{
+  "name": "r-billing-worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "db:create": "wrangler d1 create r-billing",
+    "db:migrate": "wrangler d1 execute r-billing --remote --file=./schema.sql"
+  },
+  "dependencies": {
+    "jose": "^5.9.6"
+  },
+  "devDependencies": {
+    "wrangler": "^3.99.0"
+  }
+}
