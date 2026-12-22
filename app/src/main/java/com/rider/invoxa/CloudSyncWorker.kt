@@ -5,6 +5,8 @@ import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.ExistingWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -57,8 +59,8 @@ class CloudSyncWorker(
                 }
             }
             Result.success()
-        } catch (_: kotlinx.coroutines.CancellationException) {
-            throw kotlinx.coroutines.CancellationException()
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
             Result.retry()
         }
@@ -101,10 +103,15 @@ object SyncScheduler {
         val request = PeriodicWorkRequestBuilder<CloudSyncWorker>(15, TimeUnit.MINUTES)
             .setConstraints(constraints)
             .build()
-        WorkManager.getInstance(context.applicationContext).enqueueUniquePeriodicWork(
+        val manager = WorkManager.getInstance(context.applicationContext)
+        manager.enqueueUniquePeriodicWork(
             UNIQUE_SYNC,
             ExistingPeriodicWorkPolicy.KEEP,
             request
         )
+        val immediate = OneTimeWorkRequestBuilder<CloudSyncWorker>()
+            .setConstraints(constraints)
+            .build()
+        manager.enqueueUniqueWork("r-billing-cloud-sync-on-launch", ExistingWorkPolicy.KEEP, immediate)
     }
 }
