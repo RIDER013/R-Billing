@@ -119,6 +119,7 @@ internal fun OperationsScreen(
                 val received = invoices.sumOf { it.paidPaise }
                 val purchaseTotal = purchases.sumOf { it.totalPaise }
                 val purchaseTax = purchases.sumOf { it.taxPaise }
+                val purchasePaid = purchases.sumOf { it.paidPaise }
                 val expenseTotal = expenses.sumOf { it.amountPaise }
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                     Text("Business summary • All time", style = MaterialTheme.typography.titleMedium)
@@ -129,6 +130,8 @@ internal fun OperationsScreen(
                         "Outstanding" to "₹${"%.2f".format((salesTotal - received).coerceAtLeast(0) / 100.0)}",
                         "Sales GST recorded" to "₹${"%.2f".format(salesTax / 100.0)}",
                         "Purchases total" to "₹${"%.2f".format(purchaseTotal / 100.0)}",
+                        "Purchase payments" to "₹${"%.2f".format(purchasePaid / 100.0)}",
+                        "Purchase due" to "₹${"%.2f".format((purchaseTotal - purchasePaid).coerceAtLeast(0) / 100.0)}",
                         "Purchase GST recorded" to "₹${"%.2f".format(purchaseTax / 100.0)}",
                         "Expenses total" to "₹${"%.2f".format(expenseTotal / 100.0)}",
                         "GST difference (sales − purchases)" to "₹${"%.2f".format((salesTax - purchaseTax) / 100.0)}"
