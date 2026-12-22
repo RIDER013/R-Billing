@@ -1,0 +1,86 @@
+package com.rider.invoxa.data
+
+import androidx.room.Dao
+import androidx.room.Delete
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Update
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface BusinessOperationsDao {
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertSupplier(value: Supplier): Long
+    @Update suspend fun updateSupplier(value: Supplier)
+    @Delete suspend fun deleteSupplier(value: Supplier)
+    @Query("SELECT * FROM suppliers ORDER BY name COLLATE NOCASE")
+    fun observeSuppliers(): Flow<List<Supplier>>
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertPurchase(value: PurchaseInvoice): Long
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertPurchaseItems(values: List<PurchaseItem>)
+    @Update suspend fun updatePurchase(value: PurchaseInvoice)
+    @Query("DELETE FROM purchase_items WHERE purchaseInvoiceId = :id")
+    suspend fun deletePurchaseItems(id: Long)
+    @Query("SELECT * FROM purchase_invoices ORDER BY purchaseDate DESC, id DESC")
+    fun observePurchases(): Flow<List<PurchaseInvoice>>
+    @Query("SELECT * FROM purchase_items WHERE purchaseInvoiceId = :id")
+    suspend fun getPurchaseItems(id: Long): List<PurchaseItem>
+    @Query("SELECT COALESCE(SUM(totalPaise), 0) FROM purchase_invoices")
+    fun observePurchaseTotalPaise(): Flow<Long>
+    @Query("SELECT COALESCE(SUM(amountPaise), 0) FROM expenses")
+    fun observeExpenseTotalPaise(): Flow<Long>
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertExpense(value: Expense): Long
+    @Update suspend fun updateExpense(value: Expense)
+    @Delete suspend fun deleteExpense(value: Expense)
+    @Query("SELECT * FROM expenses ORDER BY expenseDate DESC, id DESC")
+    fun observeExpenses(): Flow<List<Expense>>
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertQuotation(value: Quotation): Long
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertQuotationItems(values: List<QuotationItem>)
+    @Query("SELECT * FROM quotations ORDER BY issueDate DESC, id DESC")
+    fun observeQuotations(): Flow<List<Quotation>>
+    @Query("SELECT * FROM quotation_items WHERE quotationId = :id")
+    suspend fun getQuotationItems(id: Long): List<QuotationItem>
+    @Update suspend fun updateQuotation(value: Quotation)
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertChallan(value: DeliveryChallan): Long
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertChallanItems(values: List<DeliveryChallanItem>)
+    @Query("SELECT * FROM delivery_challans ORDER BY challanDate DESC, id DESC")
+    fun observeChallans(): Flow<List<DeliveryChallan>>
+    @Query("SELECT * FROM delivery_challan_items WHERE challanId = :id")
+    suspend fun getChallanItems(id: Long): List<DeliveryChallanItem>
+
+    @Transaction
+    suspend fun addPurchaseWithItems(invoice: PurchaseInvoice, items: List<PurchaseItem>): Long {
+        require(items.isNotEmpty()) { "Purchase must contain at least one item" }
+        val id = insertPurchase(invoice)
+        insertPurchaseItems(items.map { it.copy(id = 0, purchaseInvoiceId = id) })
+        return id
+    }
+
+    @Transaction
+    suspend fun addQuotationWithItems(value: Quotation, items: List<QuotationItem>): Long {
+        require(items.isNotEmpty()) { "Quotation must contain at least one item" }
+        val id = insertQuotation(value)
+        insertQuotationItems(items.map { it.copy(id = 0, quotationId = id) })
+        return id
+    }
+
+    @Transaction
+    suspend fun addChallanWithItems(value: DeliveryChallan, items: List<DeliveryChallanItem>): Long {
+        require(items.isNotEmpty()) { "Delivery challan must contain at least one item" }
+        val id = insertChallan(value)
+        insertChallanItems(items.map { it.copy(id = 0, challanId = id) })
+        return id
+    }
+}
