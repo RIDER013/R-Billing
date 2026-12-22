@@ -91,55 +91,7 @@ jobs:
           emulator-boot-timeout: 1800
           disable-animations: true
           disable-linux-hw-accel: false
-          script: |
-            set -eu
-            adb -e wait-for-device
-            adb -e shell getprop sys.boot_completed | grep -q '^1
-
-      - name: Collect emulator diagnostics
-        if: always()
-        shell: bash
-        run: |
-          mkdir -p "$RUNNER_TEMP/emulator-diagnostics"
-          adb devices -l > "$RUNNER_TEMP/emulator-diagnostics/adb-devices.txt" 2>&1 || true
-          if [ -d "$HOME/.android/avd" ]; then
-            cp -R "$HOME/.android/avd" "$RUNNER_TEMP/emulator-diagnostics/" || true
-          fi
-          if [ -f "$HOME/.android/adb.log" ]; then
-            cp "$HOME/.android/adb.log" "$RUNNER_TEMP/emulator-diagnostics/" || true
-          fi
-
-      - name: Upload emulator diagnostics
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: R-Billing-emulator-diagnostics
-          path: ${{ runner.temp }}/emulator-diagnostics/
-          if-no-files-found: warn
-          retention-days: 7
-
-      - name: Upload debug APK artifact
-        if: always() && steps.build-debug.outcome == 'success'
-        uses: actions/upload-artifact@v4
-        with:
-          name: R-Billing-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Upload signed release APK artifact
-        if: always() && github.event_name == 'push' && steps.build-release.outcome == 'success'
-        uses: actions/upload-artifact@v4
-        with:
-          name: R-Billing-release-apk
-          path: app/build/outputs/apk/release/app-release.apk
-          if-no-files-found: error
-          retention-days: 14
-
-            gradle :app:installDebug
-            adb -e shell am start -n com.rider.invoxa/.MainActivity
-            sleep 10
-            adb -e shell pidof com.rider.invoxa
+          script: bash .github/scripts/emulator-smoke-test.sh
 
       - name: Collect emulator diagnostics
         if: always()
