@@ -67,11 +67,9 @@ async function handle(request, env) {
       return json({ error: "Missing Razorpay event ID" }, 400);
     }
     {
-      const inserted = await env.DB.prepare("INSERT OR IGNORE INTO webhook_events (event_id,event_type,received_at) VALUES (?,?,?)")
-        .bind(eventId, event.event || "unknown", Date.now()).run();
-      if (Number(inserted.meta?.changes || 0) !== 1) {
-        return json({ received: true, duplicate: true });
-      }
+      const existing = await env.DB.prepare("SELECT event_id FROM webhook_events WHERE event_id=?")
+        .bind(eventId).first();
+      if (existing) return json({ received: true, duplicate: true });
       const payment = event.payload?.payment?.entity;
       if (payment?.id && payment?.order_id) {
         const order = await env.DB.prepare("SELECT amount_paise,currency FROM payment_orders WHERE razorpay_order_id=?")
@@ -84,6 +82,11 @@ async function handle(request, env) {
             .bind(payment.id, Date.now(), payment.order_id).run();
         }
       }
+      // Record the event only after payment processing succeeds. If D1 fails
+      // above, Razorpay can retry instead of being blocked by a premature
+      // deduplication record.
+      await env.DB.prepare("INSERT OR IGNORE INTO webhook_events (event_id,event_type,received_at) VALUES (?,?,?)")
+        .bind(eventId, event.event || "unknown", Date.now()).run();
     }
     return json({ received: true });
   }
