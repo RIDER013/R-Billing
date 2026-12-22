@@ -680,6 +680,19 @@ private suspend fun restoreBackup(context: Context, db: AppDatabase, uri: Uri) {
     require(invoices.all { it.customerId == null || it.customerId in customerIds }) { "Invoice refers to a missing customer" }
     require(items.all { it.id > 0L && it.invoiceId in invoiceIds && (it.productId == null || it.productId in productIds) && it.description.isNotBlank() && it.quantity.isFinite() && it.quantity > 0.0 && it.unitPricePaise >= 0L && it.lineTotalPaise >= 0L }) { "Invalid invoice item or missing linked product in backup" }
     require(items.map { it.id }.distinct().size == items.size) { "Duplicate invoice item IDs" }
+    require(invoices.all { invoice ->
+        val invoiceItems = items.filter { it.invoiceId == invoice.id }
+        invoiceItems.isNotEmpty() &&
+            runCatching {
+                val subtotal = invoiceItems.fold(0L) { sum, item -> Math.addExact(sum, item.lineTotalPaise) }
+                val computedTotal = Math.subtractExact(Math.addExact(subtotal, invoice.taxPaise), invoice.discountPaise)
+                subtotal == invoice.subtotalPaise && computedTotal == invoice.totalPaise
+            }.getOrDefault(false)
+    }) { "Invoice totals do not match invoice line items" }
+    require(items.all { item ->
+        val expected = item.quantity * item.unitPricePaise.toDouble()
+        expected.isFinite() && expected <= Long.MAX_VALUE.toDouble() && item.lineTotalPaise == expected.toLong()
+    }) { "Invoice line total does not match quantity and unit price" }
     require(payments.all { it.id > 0L && it.invoiceId in invoiceIds && it.amountPaise > 0L && it.method.isNotBlank() }) { "Invalid payment in backup" }
     require(payments.map { it.id }.distinct().size == payments.size) { "Duplicate payment IDs" }
     invoices.forEach { invoice ->

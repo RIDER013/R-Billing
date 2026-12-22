@@ -9,6 +9,8 @@ import com.rider.invoxa.data.Invoice
 import com.rider.invoxa.data.InvoiceItem
 import com.rider.invoxa.data.Payment
 import com.rider.invoxa.data.Product
+import com.rider.invoxa.data.saveInvoiceWithInventory
+import com.rider.invoxa.data.deleteInvoiceAndRestoreInventory
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -43,7 +45,8 @@ class BillingDatabaseFeatureTest {
             )
 
             // Multi-item invoice, persisted item rows and total/payment aggregates.
-            val invoiceId = db.invoiceDao().insertInvoiceWithItems(
+            val invoiceId = saveInvoiceWithInventory(
+                db,
                 Invoice(
                     invoiceNumber = "RB-QA-001",
                     customerId = customerId,
@@ -61,7 +64,7 @@ class BillingDatabaseFeatureTest {
             assertNotNull(saved)
             assertEquals(2, saved!!.items.size)
             assertEquals(34400L, saved.invoice.totalPaise)
-            assertEquals(10.0, db.productDao().getById(productId)!!.stockQuantity, 0.0001)
+            assertEquals(8.0, db.productDao().getById(productId)!!.stockQuantity, 0.0001)
 
             // Stock is deducted on create, restored/reapplied on edit, and restored on delete.
             saveInvoiceWithInventory(

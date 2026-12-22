@@ -1,12 +1,13 @@
 package com.rider.invoxa.data
 
 import androidx.room.withTransaction
+import kotlinx.coroutines.flow.first
 
 /**
  * Saves an invoice and applies the inventory delta atomically.
  * Previous linked quantities are returned before new quantities are deducted.
  */
-suspend fun saveInvoiceWithInventory(db: AppDatabase, invoice: Invoice, items: List<InvoiceItem>) {
+suspend fun saveInvoiceWithInventory(db: AppDatabase, invoice: Invoice, items: List<InvoiceItem>): Long {
     require(items.isNotEmpty()) { "Invoice must contain at least one item" }
     require(items.all { it.quantity.isFinite() && it.quantity > 0.0 }) { "Invalid invoice quantity" }
     db.withTransaction {
@@ -25,7 +26,7 @@ suspend fun saveInvoiceWithInventory(db: AppDatabase, invoice: Invoice, items: L
         }
         if (invoice.id == 0L) db.invoiceDao().insertInvoiceWithItems(invoice, items)
         else db.invoiceDao().updateInvoiceWithItems(invoice, items)
-    }
+    }.let { if (invoice.id == 0L) db.invoiceDao().observeAll().first().first { it.invoiceNumber == invoice.invoiceNumber }.id else invoice.id }
 }
 
 suspend fun deleteInvoiceAndRestoreInventory(db: AppDatabase, invoiceId: Long) {
