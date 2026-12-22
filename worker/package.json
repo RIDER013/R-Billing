@@ -5,12 +5,10 @@
   "scripts": {
     "deploy": "wrangler deploy",
     "db:create": "wrangler d1 create r-billing",
-    "db:migrate": "wrangler d1 execute r-billing --remote --file=./schema.sql"
+    "db:migrate": "wrangler d1 execute r-billing --remote --file=./schema.sql",
+    "db:migrate:legacy-invoice-id": "wrangler d1 execute r-billing --remote --file=./migrations/0002_add_invoice_id.sql",
+    "check": "node --check src/index.js"
   },
-  "dependencies": {
-    "jose": "^5.9.6"
-  },
-  "devDependencies": {
-    "wrangler": "^3.99.0"
-  }
+  "dependencies": { "jose": "^5.9.6" },
+  "devDependencies": { "wrangler": "^3.99.0" }
 }

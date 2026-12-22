@@ -5,7 +5,7 @@ Worker URL: https://r-billing.ridergeming170.workers.dev
 ## Required setup
 1. Create a Cloudflare D1 database named `r-billing`.
 2. Replace `database_id` in `wrangler.toml` with the actual D1 database ID.
-3. Run `npm install`, then `npm run db:migrate`, then `npm run deploy`.
+3. For a new D1 database, run `npm install`, then `npm run db:migrate`, then `npm run deploy`. If an existing database has the older `payment_orders` table without `invoice_id`, run `npm run db:migrate:legacy-invoice-id` exactly once before deployment. Do not run that legacy migration if the column already exists.
 4. In Cloudflare Dashboard → Workers & Pages → r-billing → Settings → Variables and Secrets, add these as **Secrets** (not plaintext vars):
    - `RAZORPAY_KEY_ID` (Razorpay Test Mode key ID)
    - `RAZORPAY_KEY_SECRET` (Razorpay Test Mode secret)
@@ -26,6 +26,6 @@ Firebase ID tokens are verified against project `r-billing`. D1 is required to b
 ## Android cloud sync setup
 - Enable Firebase Authentication → Email/Password in the Firebase Console.
 - Publish the repository's root `firestore.rules` with `firebase deploy --only firestore:rules`.
-- Android schedules an initial background sync after sign-in and periodic sync while network is available (WorkManager minimum interval: 15 minutes).
-- Sync uses the full validated backup snapshot. If both local and cloud copies changed since the last common snapshot, background sync preserves both and flags a conflict for the user to resolve in the Cloud screen.
+- Android schedules an initial background sync after sign-in, on app resume, and periodically while network is available (WorkManager minimum interval: 15 minutes).
+- Sync uses the full validated backup snapshot. If both local and cloud copies changed since the last common snapshot, background sync preserves both and flags a conflict for the user to resolve in the Cloud screen. Cloud uploads should use a transaction to reject stale writes if another device changes the cloud copy during upload.
 - Cloud snapshots larger than the safe Firestore document payload limit are rejected; users can still export a local JSON backup.
