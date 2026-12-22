@@ -92,7 +92,7 @@ jobs:
           disable-animations: true
           disable-linux-hw-accel: false
           script: |
-            set -euo pipefail
+            set -eu
             DEVICE="$(adb devices | awk '/^emulator-[0-9]+[[:space:]]+device$/ {print $1; exit}')"
             if [ -z "$DEVICE" ]; then
               echo "Emulator runner completed but no ready ADB device was listed."
