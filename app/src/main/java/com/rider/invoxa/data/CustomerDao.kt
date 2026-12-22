@@ -29,6 +29,7 @@ interface CustomerDao {
         SELECT * FROM customers
         WHERE name LIKE '%' || :query || '%'
            OR phone LIKE '%' || :query || '%'
+           OR email LIKE '%' || :query || '%'
         ORDER BY name COLLATE NOCASE ASC
     """)
     fun search(query: String): Flow<List<Customer>>
