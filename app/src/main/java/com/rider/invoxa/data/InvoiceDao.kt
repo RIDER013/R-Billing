@@ -28,10 +28,9 @@ interface InvoiceDao {
 
     @Transaction
     suspend fun insertInvoiceWithItems(invoice: Invoice, items: List<InvoiceItem>): Long {
+        require(items.isNotEmpty()) { "Invoice must contain at least one item" }
         val invoiceId = insert(invoice)
-        if (items.isNotEmpty()) {
-            insertItems(items.map { it.copy(id = 0, invoiceId = invoiceId) })
-        }
+        insertItems(items.map { it.copy(id = 0, invoiceId = invoiceId) })
         return invoiceId
     }
 
@@ -52,12 +51,17 @@ interface InvoiceDao {
     suspend fun getWithItems(id: Long): InvoiceWithItems?
 
     @Query("""
-        SELECT * FROM invoices
-        WHERE invoiceNumber LIKE '%' || :query || '%'
-        ORDER BY issueDate DESC
+        SELECT invoices.* FROM invoices
+        LEFT JOIN customers ON customers.id = invoices.customerId
+        WHERE invoices.invoiceNumber LIKE '%' || :query || '%'
+           OR customers.name LIKE '%' || :query || '%'
+        ORDER BY invoices.issueDate DESC, invoices.id DESC
     """)
     fun search(query: String): Flow<List<Invoice>>
 
     @Query("SELECT COUNT(*) FROM invoices")
     fun observeCount(): Flow<Int>
+
+    @Query("SELECT COALESCE(SUM(totalPaise), 0) FROM invoices")
+    fun observeTotalPaise(): Flow<Long>
 }
