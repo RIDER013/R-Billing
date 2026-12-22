@@ -2,6 +2,7 @@ package com.rider.invoxa
 
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
@@ -24,7 +25,8 @@ class BillingUserFlowTest {
         composeRule.onNodeWithText("Save customer").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Emulator QA customer").assertExists()
-        composeRule.onNodeWithText("Back").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) { composeRule.onAllNodesWithText("Back").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithText("Back").performScrollTo().performClick()
 
         composeRule.onNodeWithText("Inventory (0 low stock)").performClick()
         composeRule.onNodeWithText("Add product").performClick()
