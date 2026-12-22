@@ -53,6 +53,8 @@ R-Billing is a native Android billing and small-business operations app designed
 ### 2.7 Delivery challans
 - Create, edit and delete delivery challans with customer, challan number, date, reference/order number, notes and multiple item description/quantity rows.
 - Share challan details and item quantities through Android text sharing.
+- Convert a challan into a linked invoice draft; review the customer and quantities, enter selling prices, optionally link inventory products, then save the invoice and conversion link atomically.
+- Converted challans cannot be edited or converted again.
 - Challan records and items are stored locally.
 
 ### 2.8 Reports
