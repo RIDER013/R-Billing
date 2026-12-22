@@ -101,6 +101,16 @@ class BillingDatabaseFeatureTest {
             db.customerDao().delete(db.customerDao().getById(customerId)!!)
             assertNull(db.customerDao().getById(customerId))
             assertNull(db.invoiceDao().getById(invoiceId)?.customerId)
+
+            // Full-replacement restore primitives remove records absent from a backup.
+            db.invoiceDao().deleteAll()
+            db.paymentDao().deleteAll()
+            db.customerDao().deleteAll()
+            db.productDao().deleteAll()
+            assertEquals(0, db.invoiceDao().observeCount().first())
+            assertEquals(0, db.customerDao().observeAll().first().size)
+            assertEquals(0, db.productDao().observeAll().first().size)
+            assertEquals(0, db.paymentDao().getForInvoice(invoiceId).size)
         } finally {
             db.close()
         }

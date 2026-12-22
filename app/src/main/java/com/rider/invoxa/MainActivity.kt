@@ -351,12 +351,17 @@ private fun BillingApp(db: AppDatabase) {
                     if (amount == null || amount <= 0 || amount > balance) {
                         Toast.makeText(context, "Enter a valid amount within balance", Toast.LENGTH_LONG).show()
                     } else scope.launch {
-                        val newPaid = invoice.paidPaise + amount
-                        db.withTransaction {
-                            db.paymentDao().insert(Payment(invoiceId = invoice.id, amountPaise = amount, method = paymentMethod, note = paymentNote.trim()))
-                            db.invoiceDao().update(invoice.copy(paidPaise = newPaid, status = if (newPaid >= invoice.totalPaise) "PAID" else "PARTIAL"))
-                        }
-                        paymentInvoice = null
+                        runCatching {
+                            db.withTransaction {
+                                val current = db.invoiceDao().getById(invoice.id) ?: error("Invoice no longer exists")
+                                val currentBalance = (current.totalPaise - current.paidPaise).coerceAtLeast(0L)
+                                require(amount <= currentBalance) { "Payment exceeds the latest invoice balance" }
+                                val newPaid = Math.addExact(current.paidPaise, amount)
+                                db.paymentDao().insert(Payment(invoiceId = current.id, amountPaise = amount, method = paymentMethod, note = paymentNote.trim()))
+                                db.invoiceDao().update(current.copy(paidPaise = newPaid, status = if (newPaid >= current.totalPaise) "PAID" else "PARTIAL"))
+                            }
+                        }.onSuccess { paymentInvoice = null }
+                            .onFailure { Toast.makeText(context, "Payment failed: ${it.message}", Toast.LENGTH_LONG).show() }
                     }
                 }) { Text("Save") }
             },
@@ -447,7 +452,9 @@ private fun InvoiceEditor(
     val tax = if (taxValid) (subtotal * rate!! / 100.0).toLong() else 0L
     val discount = money(discountText)
     val valid = items.isNotEmpty() && items.all { it.description.isNotBlank() && (it.quantity.toDoubleOrNull()?.let { q -> q.isFinite() && q > 0 } == true) && money(it.price) != null } &&
-        taxValid && discount != null && discount <= subtotal + tax && (dueText.isBlank() || parseDate(dueText) != null)
+        taxValid && discount != null && discount <= subtotal + tax &&
+        (existing == null || existing.id == 0L || subtotal + tax - discount >= existing.paidPaise) &&
+        (dueText.isBlank() || parseDate(dueText) != null)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Text(if (existing == null || existing.id == 0L) "Create invoice" else "Edit invoice", style = MaterialTheme.typography.titleLarge)
         OutlinedButton(onClick = { menu = true }, modifier = Modifier.fillMaxWidth()) { Text(customers.firstOrNull { it.id == customerId }?.name ?: "Walk-in customer") }
@@ -493,6 +500,9 @@ private fun InvoiceEditor(
         Text("Subtotal: ${rupees(subtotal)}")
         Text("Tax: ${rupees(tax)}")
         Text("Total: ${rupees((subtotal + tax - (discount ?: 0)).coerceAtLeast(0))}", style = MaterialTheme.typography.titleMedium)
+        if (existing != null && existing.id > 0L && subtotal + tax - (discount ?: 0L) < existing.paidPaise) {
+            Text("Invoice total cannot be lower than payments already received.", color = MaterialTheme.colorScheme.error)
+        }
         Button(onClick = {
             val total = subtotal + tax - discount!!
             val inv = Invoice(
@@ -503,9 +513,13 @@ private fun InvoiceEditor(
                 dueDate = if (dueText.isBlank()) null else parseDate(dueText),
                 subtotalPaise = subtotal, taxPaise = tax, discountPaise = discount,
                 totalPaise = total, notes = notes.trim(),
-                status = if (existing?.id == 0L) "UNPAID" else (existing?.status ?: "UNPAID"),
+                status = when {
+                    (existing?.paidPaise ?: 0L) >= total -> "PAID"
+                    (existing?.paidPaise ?: 0L) > 0L -> "PARTIAL"
+                    else -> "UNPAID"
+                },
                 createdAt = existing?.createdAt ?: System.currentTimeMillis(),
-                paidPaise = if (existing?.id == 0L) 0L else (existing?.paidPaise ?: 0L).coerceAtMost(total)
+                paidPaise = if (existing?.id == 0L) 0L else (existing?.paidPaise ?: 0L)
             )
             val rows = items.mapIndexed { i, d ->
                 val qty = d.quantity.toDouble()
@@ -710,12 +724,16 @@ private suspend fun restoreBackup(context: Context, db: AppDatabase, uri: Uri) {
             .putString("gstin", profile.optString("gstin")).apply()
     }
     db.withTransaction {
+        // Restore is a full replacement, not an upsert that leaves records absent
+        // from the selected backup behind.
+        db.invoiceDao().deleteAll()
+        db.paymentDao().deleteAll()
+        db.customerDao().deleteAll()
+        db.productDao().deleteAll()
         db.customerDao().restoreAll(customers)
         db.productDao().restoreAll(products)
-        invoices.forEach { db.invoiceDao().deleteItemsForInvoice(it.id) }
         db.invoiceDao().restoreInvoices(invoices)
         db.invoiceDao().restoreItems(items)
-        db.paymentDao().deleteAll()
         db.paymentDao().restoreAll(payments)
     }
 }

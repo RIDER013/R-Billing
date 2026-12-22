@@ -20,6 +20,9 @@ interface CustomerDao {
     @Upsert
     suspend fun restoreAll(customers: List<Customer>)
 
+    @Query("DELETE FROM customers")
+    suspend fun deleteAll()
+
     @Delete
     suspend fun delete(customer: Customer)
 

@@ -33,6 +33,9 @@ interface InvoiceDao {
     @Upsert
     suspend fun restoreItems(items: List<InvoiceItem>)
 
+    @Query("DELETE FROM invoices")
+    suspend fun deleteAll()
+
     @Query("DELETE FROM invoice_items WHERE invoiceId = :invoiceId")
     suspend fun deleteItemsForInvoice(invoiceId: Long)
 

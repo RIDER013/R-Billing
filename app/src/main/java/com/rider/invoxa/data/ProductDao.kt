@@ -23,6 +23,9 @@ interface ProductDao {
     @Upsert
     suspend fun restoreAll(products: List<Product>)
 
+    @Query("DELETE FROM products")
+    suspend fun deleteAll()
+
     @Query("SELECT * FROM products WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): Product?
 
