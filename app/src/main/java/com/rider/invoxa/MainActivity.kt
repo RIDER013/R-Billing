@@ -390,7 +390,7 @@ private fun InvoiceEditor(
             val total = subtotal + tax - discount!!
             val inv = Invoice(
                 id = existing?.id ?: 0L,
-                invoiceNumber = existing?.invoiceNumber?.takeIf { existing.id > 0L } ?: "RB-${System.currentTimeMillis()}",
+                invoiceNumber = existing?.takeIf { it.id > 0L }?.invoiceNumber ?: "RB-${System.currentTimeMillis()}",
                 customerId = customerId,
                 issueDate = existing?.issueDate ?: System.currentTimeMillis(),
                 dueDate = if (dueText.isBlank()) null else parseDate(dueText),
