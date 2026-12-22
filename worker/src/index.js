@@ -70,10 +70,12 @@ async function handle(request, env) {
       if (payment?.id && payment?.order_id) {
         const order = await env.DB.prepare("SELECT amount_paise,currency FROM payment_orders WHERE razorpay_order_id=?")
           .bind(payment.order_id).first();
-        if (order && Number(payment.amount) === Number(order.amount_paise) && payment.currency === order.currency) {
-          const nextStatus = payment.status === "captured" ? "captured" : (payment.status || event.event);
-          await env.DB.prepare("UPDATE payment_orders SET payment_id=?,payment_status=?,updated_at=? WHERE razorpay_order_id=? AND payment_status != 'captured'")
-            .bind(payment.id, nextStatus, Date.now(), payment.order_id).run();
+        if (order && payment.status === "captured" &&
+            Number(payment.amount) === Number(order.amount_paise) && payment.currency === order.currency) {
+          // Failed/authorized attempts do not close an order: Razorpay may retry
+          // another payment attempt against the same order. Only capture is final.
+          await env.DB.prepare("UPDATE payment_orders SET payment_id=?,payment_status='captured',updated_at=? WHERE razorpay_order_id=? AND payment_status != 'captured'")
+            .bind(payment.id, Date.now(), payment.order_id).run();
         }
       }
     }
@@ -123,7 +125,7 @@ async function handle(request, env) {
     if (Number(payment.amount) !== Number(row.amount_paise) || payment.currency !== row.currency) {
       return json({ error: "Captured payment amount or currency does not match the server order" }, 409);
     }
-    const update = await env.DB.prepare("UPDATE payment_orders SET payment_id=?,payment_status='captured',updated_at=? WHERE razorpay_order_id=? AND user_id=? AND payment_status='created'")
+    const update = await env.DB.prepare("UPDATE payment_orders SET payment_id=?,payment_status='captured',updated_at=? WHERE razorpay_order_id=? AND user_id=? AND payment_status != 'captured'")
       .bind(paymentId, Date.now(), orderId, uid).run();
     if (Number(update.meta?.changes || 0) !== 1) {
       const latest = await env.DB.prepare("SELECT payment_id,payment_status FROM payment_orders WHERE razorpay_order_id=? AND user_id=?")
