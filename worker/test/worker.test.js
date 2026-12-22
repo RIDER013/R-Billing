@@ -36,11 +36,16 @@ test("Razorpay webhook fails closed when its secret is not configured", async ()
 });
 
 test("Razorpay webhook rejects a missing event ID", async () => {
+  const body = JSON.stringify({ event: "payment.captured" });
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode("test-secret"), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const signature = [...new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(body)))]
+    .map(value => value.toString(16).padStart(2, "0")).join("");
+  const DB = { prepare() { return { bind() { return { async run() { return { meta: { changes: 1 } }; } }; } }; } };
   const response = await worker.fetch(new Request("https://example.test/razorpay/webhook", {
     method: "POST",
-    headers: { "X-Razorpay-Signature": "unused" },
-    body: JSON.stringify({ event: "payment.captured" })
-  }), { RAZORPAY_WEBHOOK_SECRET: "test-secret" });
+    headers: { "X-Razorpay-Signature": signature },
+    body
+  }), { RAZORPAY_WEBHOOK_SECRET: "test-secret", DB });
   assert.equal(response.status, 400);
   assert.match((await response.json()).error, /event ID/);
 });
