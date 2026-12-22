@@ -1,8 +1,6 @@
 package com.rider.invoxa
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -34,8 +32,12 @@ internal fun OperationsScreen(
     var challanNo by remember { mutableStateOf("DC-${System.currentTimeMillis()}") }; var challanCustomerId by remember { mutableStateOf<Long?>(null) }; var challanDesc by remember { mutableStateOf("") }; var challanQty by remember { mutableStateOf("1") }
     Column(Modifier.fillMaxSize()) {
         Text("Business Operations", style = MaterialTheme.typography.titleLarge)
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            listOf("Suppliers", "Purchases", "Expenses", "Quotes", "Challans", "Reports").forEach { t -> TextButton(onClick = { tab = t }) { Text(if (tab == t) "• $t" else t) } }
+        Column(Modifier.fillMaxWidth()) {
+            listOf(listOf("Suppliers", "Purchases", "Expenses"), listOf("Quotes", "Challans", "Reports")).forEach { group ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    group.forEach { t -> TextButton(onClick = { tab = t }) { Text(if (tab == t) "• $t" else t) } }
+                }
+            }
         }
         when (tab) {
             "Suppliers" -> {
