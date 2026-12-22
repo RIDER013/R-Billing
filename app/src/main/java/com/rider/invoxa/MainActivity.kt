@@ -873,4 +873,14 @@ private suspend fun restoreBackup(context: Context, db: AppDatabase, uri: Uri) {
         ops.restoreChallans(challans)
         ops.restoreChallanItems(challanItems)
     }
+    // Restore the business profile only after the database replacement succeeds.
+    // Older backup files may not contain this object, so leave the current profile intact.
+    root.optJSONObject("businessProfile")?.let { profile ->
+        context.getSharedPreferences("business_profile", 0).edit()
+            .putString("name", profile.optString("name", ""))
+            .putString("address", profile.optString("address", ""))
+            .putString("phone", profile.optString("phone", ""))
+            .putString("gstin", profile.optString("gstin", ""))
+            .apply()
+    }
 }
