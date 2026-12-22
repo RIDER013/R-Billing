@@ -139,7 +139,7 @@ internal fun OperationsScreen(
                 }
             }
             "Challans" -> {
-                OutlinedTextField(challanNo,{challanNo=it},label={Text("Challan number")},modifier=Modifier.fillMaxWidth())
+                OutlinedTextField(challanNo,{challanNo=it},label={Text("Delivery challan number")},modifier=Modifier.fillMaxWidth())
                 var customerMenu by remember { mutableStateOf(false) }
                 OutlinedButton(onClick={customerMenu=true},modifier=Modifier.fillMaxWidth()){Text(customers.firstOrNull{it.id==challanCustomerId}?.name?: "Select customer")}
                 DropdownMenu(customerMenu,{customerMenu=false}){customers.forEach{c->DropdownMenuItem(text={Text(c.name)},onClick={challanCustomerId=c.id;customerMenu=false})}}
