@@ -839,14 +839,6 @@ private suspend fun restoreBackup(context: Context, db: AppDatabase, uri: Uri) {
     require(challanItems.all { it.id > 0L && challans.any { c -> c.id == it.challanId } && it.description.isNotBlank() && it.quantity.isFinite() && it.quantity > 0 }) { "Invalid delivery challan items" }
     require(challanItems.map { it.id }.distinct().size == challanItems.size) { "Duplicate delivery challan item IDs" }
     require(challans.all { challan -> challanItems.any { it.challanId == challan.id } }) { "Delivery challan has no items" }
-    val profile = root.optJSONObject("businessProfile")
-    if (profile != null) {
-        context.getSharedPreferences("business_profile", 0).edit()
-            .putString("name", profile.optString("name"))
-            .putString("address", profile.optString("address"))
-            .putString("phone", profile.optString("phone"))
-            .putString("gstin", profile.optString("gstin")).apply()
-    }
     db.withTransaction {
         // Restore is a full replacement, not an upsert that leaves records absent
         // from the selected backup behind.
