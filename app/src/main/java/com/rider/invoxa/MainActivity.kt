@@ -26,6 +26,7 @@ import androidx.core.content.FileProvider
 import androidx.room.withTransaction
 import com.rider.invoxa.data.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -105,17 +106,17 @@ private fun BillingApp(db: AppDatabase) {
                         }
                     }
                     Spacer(Modifier.height(10.dp))
-                    Button(onClick = { screen = Screen.CUSTOMERS.name }, Modifier.fillMaxWidth()) { Text("Customers") }
-                    Button(onClick = { invoiceToEdit = null; screen = Screen.INVOICE_FORM.name }, Modifier.fillMaxWidth()) { Text("Create invoice") }
-                    Button(onClick = { screen = Screen.INVOICES.name }, Modifier.fillMaxWidth()) { Text("Invoice history") }
-                    OutlinedButton(onClick = { screen = Screen.BUSINESS.name }, Modifier.fillMaxWidth()) { Text("Business profile") }
+                    Button(onClick = { screen = Screen.CUSTOMERS.name }, modifier = Modifier.fillMaxWidth()) { Text("Customers") }
+                    Button(onClick = { invoiceToEdit = null; screen = Screen.INVOICE_FORM.name }, modifier = Modifier.fillMaxWidth()) { Text("Create invoice") }
+                    Button(onClick = { screen = Screen.INVOICES.name }, modifier = Modifier.fillMaxWidth()) { Text("Invoice history") }
+                    OutlinedButton(onClick = { screen = Screen.BUSINESS.name }, modifier = Modifier.fillMaxWidth()) { Text("Business profile") }
                     OutlinedButton(onClick = {
                         scope.launch {
                             runCatching { backupPayload = createBackup(db); exportLauncher.launch("r-billing-backup.json") }
                                 .onFailure { Toast.makeText(context, "Backup failed: \${it.message}", Toast.LENGTH_LONG).show() }
                         }
-                    }, Modifier.fillMaxWidth()) { Text("Export backup") }
-                    OutlinedButton(onClick = { importLauncher.launch(arrayOf("application/json", "text/*")) }, Modifier.fillMaxWidth()) { Text("Restore backup") }
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Export backup") }
+                    OutlinedButton(onClick = { importLauncher.launch(arrayOf("application/json", "text/*")) }, modifier = Modifier.fillMaxWidth()) { Text("Restore backup") }
                 }
                 Screen.BUSINESS -> {
                     Text("Business profile", style = MaterialTheme.typography.titleLarge)
@@ -129,7 +130,7 @@ private fun BillingApp(db: AppDatabase) {
                             .putString("phone", businessPhone).putString("gstin", businessGstin).apply()
                         Toast.makeText(context, "Business profile saved", Toast.LENGTH_SHORT).show()
                         screen = Screen.HOME.name
-                    }, Modifier.fillMaxWidth()) { Text("Save profile") }
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Save profile") }
                     TextButton(onClick = { screen = Screen.HOME.name }) { Text("Back") }
                 }
                 Screen.CUSTOMERS -> {
@@ -425,8 +426,8 @@ private fun sharePdf(context: Context, data: InvoiceWithItems, customer: String,
 private suspend fun createBackup(db: AppDatabase): String {
     val customers = db.customerDao().observeAll()
     val invoiceRows = db.invoiceDao().observeAll()
-    val customerList = kotlinx.coroutines.flow.first(customers)
-    val invoiceList = kotlinx.coroutines.flow.first(invoiceRows)
+    val customerList = customers.first()
+    val invoiceList = invoiceRows.first()
     val root = JSONObject().put("format", "r-billing-backup-v1")
     val cArray = JSONArray()
     customerList.forEach { c ->
@@ -476,6 +477,7 @@ private suspend fun restoreBackup(context: Context, db: AppDatabase, uri: Uri) {
     }
     db.withTransaction {
         db.customerDao().restoreAll(customers)
+        invoices.forEach { db.invoiceDao().deleteItemsForInvoice(it.id) }
         db.invoiceDao().restoreInvoices(invoices)
         db.invoiceDao().restoreItems(items)
     }
