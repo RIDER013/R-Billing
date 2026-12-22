@@ -37,7 +37,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private enum class Screen { HOME, CUSTOMERS, CUSTOMER_FORM, INVOICES, INVOICE_FORM, BUSINESS }
+private enum class Screen { HOME, CUSTOMERS, CUSTOMER_FORM, INVOICES, INVOICE_FORM, BUSINESS, INVENTORY, PRODUCT_FORM, ASSISTANT }
 private data class DraftItem(val description: String = "", val quantity: String = "1", val price: String = "")
 
 class MainActivity : ComponentActivity() {
@@ -55,6 +55,9 @@ private fun BillingApp(db: AppDatabase) {
     var screen by rememberSaveable { mutableStateOf(Screen.HOME.name) }
     var customerToEdit by rememberSaveable { mutableStateOf<Long?>(null) }
     var invoiceToEdit by rememberSaveable { mutableStateOf<Long?>(null) }
+    var invoiceDraft by remember { mutableStateOf<Invoice?>(null) }
+    var duplicateItems by remember { mutableStateOf<List<InvoiceItem>>(emptyList()) }
+    var productToEdit by rememberSaveable { mutableStateOf<Long?>(null) }
     var historyCustomerId by rememberSaveable { mutableStateOf<Long?>(null) }
     var customerQuery by rememberSaveable { mutableStateOf("") }
     var invoiceQuery by rememberSaveable { mutableStateOf("") }
@@ -67,6 +70,8 @@ private fun BillingApp(db: AppDatabase) {
 
     val customers by db.customerDao().observeAll().collectAsState(initial = emptyList())
     val invoices by db.invoiceDao().observeAll().collectAsState(initial = emptyList())
+    val products by db.productDao().observeAll().collectAsState(initial = emptyList())
+    val lowStockCount by db.productDao().observeLowStockCount().collectAsState(initial = 0)
     val count by db.invoiceDao().observeCount().collectAsState(initial = 0)
     val billed by db.invoiceDao().observeTotalPaise().collectAsState(initial = 0L)
     val paid by db.invoiceDao().observePaidPaise().collectAsState(initial = 0L)
@@ -109,6 +114,8 @@ private fun BillingApp(db: AppDatabase) {
                     Button(onClick = { screen = Screen.CUSTOMERS.name }, modifier = Modifier.fillMaxWidth()) { Text("Customers") }
                     Button(onClick = { invoiceToEdit = null; screen = Screen.INVOICE_FORM.name }, modifier = Modifier.fillMaxWidth()) { Text("Create invoice") }
                     Button(onClick = { screen = Screen.INVOICES.name }, modifier = Modifier.fillMaxWidth()) { Text("Invoice history") }
+                    Button(onClick = { screen = Screen.INVENTORY.name }, modifier = Modifier.fillMaxWidth()) { Text("Inventory ($lowStockCount low stock)") }
+                    OutlinedButton(onClick = { screen = Screen.ASSISTANT.name }, modifier = Modifier.fillMaxWidth()) { Text("RIDER Smart Assistant") }
                     OutlinedButton(onClick = { screen = Screen.BUSINESS.name }, modifier = Modifier.fillMaxWidth()) { Text("Business profile") }
                     OutlinedButton(onClick = {
                         scope.launch {
@@ -170,7 +177,8 @@ private fun BillingApp(db: AppDatabase) {
                 Screen.INVOICE_FORM -> {
                     InvoiceEditor(
                         customers = customers,
-                        existing = invoices.firstOrNull { it.id == invoiceToEdit },
+                        existing = invoiceDraft ?: invoices.firstOrNull { it.id == invoiceToEdit },
+                        initialItems = duplicateItems,
                         loadItems = { id -> db.invoiceDao().getWithItems(id)?.items.orEmpty() },
                         onCancel = { screen = Screen.INVOICES.name },
                         onSave = { invoice, items ->
@@ -178,7 +186,7 @@ private fun BillingApp(db: AppDatabase) {
                                 runCatching {
                                     if (invoice.id == 0L) db.invoiceDao().insertInvoiceWithItems(invoice, items)
                                     else db.invoiceDao().updateInvoiceWithItems(invoice, items)
-                                }.onSuccess { screen = Screen.INVOICES.name }
+                                }.onSuccess { invoiceDraft = null; duplicateItems = emptyList(); screen = Screen.INVOICES.name }
                                     .onFailure { Toast.makeText(context, "Save failed: ${it.message}", Toast.LENGTH_LONG).show() }
                             }
                         }
@@ -223,7 +231,7 @@ private fun BillingApp(db: AppDatabase) {
                     Row {
                         TextButton(onClick = { historyCustomerId = null; invoiceQuery = ""; screen = Screen.HOME.name }) { Text("Back") }
                         Spacer(Modifier.weight(1f))
-                        Button(onClick = { invoiceToEdit = null; screen = Screen.INVOICE_FORM.name }) { Text("New invoice") }
+                        Button(onClick = { invoiceToEdit = null; invoiceDraft = null; duplicateItems = emptyList(); screen = Screen.INVOICE_FORM.name }) { Text("New invoice") }
                     }
                 }
             }
@@ -282,6 +290,7 @@ private fun InvoiceEditor(
     customers: List<Customer>,
     existing: Invoice?,
     loadItems: suspend (Long) -> List<InvoiceItem>,
+    initialItems: List<InvoiceItem> = emptyList(),
     onCancel: () -> Unit,
     onSave: (Invoice, List<InvoiceItem>) -> Unit
 ) {
@@ -291,9 +300,9 @@ private fun InvoiceEditor(
     var discountText by rememberSaveable(existing?.id) { mutableStateOf(if (existing == null) "0" else (existing.discountPaise / 100.0).toString()) }
     var dueText by rememberSaveable(existing?.id) { mutableStateOf(existing?.dueDate?.let { dateText(it) }.orEmpty()) }
     var notes by rememberSaveable(existing?.id) { mutableStateOf(existing?.notes.orEmpty()) }
-    var items by remember(existing?.id) { mutableStateOf(listOf(DraftItem())) }
+    var items by remember(existing?.id, initialItems) { mutableStateOf(if (initialItems.isNotEmpty()) initialItems.map { DraftItem(it.description, it.quantity.toString(), (it.unitPricePaise / 100.0).toString()) } else listOf(DraftItem())) }
     LaunchedEffect(existing?.id) {
-        if (existing != null) {
+        if (existing != null && existing.id > 0L) {
             val old = loadItems(existing.id)
             if (old.isNotEmpty()) items = old.map { DraftItem(it.description, it.quantity.toString(), (it.unitPricePaise / 100.0).toString()) }
         }
@@ -311,7 +320,7 @@ private fun InvoiceEditor(
     val valid = items.isNotEmpty() && items.all { it.description.isNotBlank() && (it.quantity.toDoubleOrNull()?.let { q -> q.isFinite() && q > 0 } == true) && money(it.price) != null } &&
         taxValid && discount != null && discount <= subtotal + tax && (dueText.isBlank() || parseDate(dueText) != null)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Text(if (existing == null) "Create invoice" else "Edit invoice", style = MaterialTheme.typography.titleLarge)
+        Text(if (existing == null || existing.id == 0L) "Create invoice" else "Edit invoice", style = MaterialTheme.typography.titleLarge)
         OutlinedButton(onClick = { menu = true }, modifier = Modifier.fillMaxWidth()) { Text(customers.firstOrNull { it.id == customerId }?.name ?: "Walk-in customer") }
         DropdownMenu(menu, { menu = false }) {
             DropdownMenuItem(text = { Text("Walk-in customer") }, onClick = { customerId = null; menu = false })
@@ -343,15 +352,15 @@ private fun InvoiceEditor(
             val total = subtotal + tax - discount!!
             val inv = Invoice(
                 id = existing?.id ?: 0L,
-                invoiceNumber = existing?.invoiceNumber ?: "RB-${System.currentTimeMillis()}",
+                invoiceNumber = existing?.invoiceNumber?.takeIf { existing.id > 0L } ?: "RB-${System.currentTimeMillis()}",
                 customerId = customerId,
                 issueDate = existing?.issueDate ?: System.currentTimeMillis(),
                 dueDate = if (dueText.isBlank()) null else parseDate(dueText),
                 subtotalPaise = subtotal, taxPaise = tax, discountPaise = discount,
                 totalPaise = total, notes = notes.trim(),
-                status = existing?.status ?: "UNPAID",
+                status = if (existing?.id == 0L) "UNPAID" else (existing?.status ?: "UNPAID"),
                 createdAt = existing?.createdAt ?: System.currentTimeMillis(),
-                paidPaise = (existing?.paidPaise ?: 0L).coerceAtMost(total)
+                paidPaise = if (existing?.id == 0L) 0L else (existing?.paidPaise ?: 0L).coerceAtMost(total)
             )
             val rows = items.mapIndexed { i, d ->
                 val qty = d.quantity.toDouble()
