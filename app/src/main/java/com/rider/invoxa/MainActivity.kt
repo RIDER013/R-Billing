@@ -59,6 +59,7 @@ private fun BillingApp(db: AppDatabase) {
     var invoiceToEdit by rememberSaveable { mutableStateOf<Long?>(null) }
     var invoiceDraft by remember { mutableStateOf<Invoice?>(null) }
     var pendingChallanConversionId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var invoiceReturnScreen by rememberSaveable { mutableStateOf(Screen.INVOICES.name) }
     var duplicateItems by remember { mutableStateOf<List<InvoiceItem>>(emptyList()) }
     var productToEdit by rememberSaveable { mutableStateOf<Long?>(null) }
     var historyCustomerId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -129,7 +130,7 @@ private fun BillingApp(db: AppDatabase) {
                     }
                     Spacer(Modifier.height(10.dp))
                     Button(onClick = { screen = Screen.CUSTOMERS.name }, modifier = Modifier.fillMaxWidth()) { Text("Customers") }
-                    Button(onClick = { invoiceToEdit = null; invoiceDraft = null; duplicateItems = emptyList(); screen = Screen.INVOICE_FORM.name }, modifier = Modifier.fillMaxWidth()) { Text("Create invoice") }
+                    Button(onClick = { invoiceReturnScreen = Screen.HOME.name; invoiceToEdit = null; invoiceDraft = null; duplicateItems = emptyList(); screen = Screen.INVOICE_FORM.name }, modifier = Modifier.fillMaxWidth()) { Text("Create invoice") }
                     Button(onClick = { screen = Screen.INVOICES.name }, modifier = Modifier.fillMaxWidth()) { Text("Invoice history") }
                     Button(onClick = { screen = Screen.INVENTORY.name }, modifier = Modifier.fillMaxWidth()) { Text("Inventory ($lowStockCount low stock)") }
                     Button(onClick = { screen = Screen.OPERATIONS.name }, modifier = Modifier.fillMaxWidth()) { Text("Business Operations") }
@@ -168,6 +169,7 @@ private fun BillingApp(db: AppDatabase) {
                             val rows = challanItems.filter { it.challanId == challan.id }
                             if (rows.isNotEmpty()) {
                                 pendingChallanConversionId = challan.id
+                                invoiceReturnScreen = Screen.OPERATIONS.name
                                 invoiceDraft = Invoice(id = 0L, invoiceNumber = "", customerId = challan.customerId, issueDate = System.currentTimeMillis(), dueDate = null, subtotalPaise = 0L, taxPaise = 0L, discountPaise = 0L, totalPaise = 0L, notes = "Created from delivery challan ${challan.challanNumber}", status = "UNPAID", createdAt = System.currentTimeMillis(), paidPaise = 0L)
                                 duplicateItems = rows.map { InvoiceItem(invoiceId = 0L, description = it.description, quantity = it.quantity, unitPricePaise = 0L, lineTotalPaise = 0L, productId = null) }
                                 screen = Screen.INVOICE_FORM.name
@@ -235,7 +237,7 @@ private fun BillingApp(db: AppDatabase) {
                         existing = invoiceDraft ?: invoices.firstOrNull { it.id == invoiceToEdit },
                         initialItems = duplicateItems,
                         loadItems = { id -> db.invoiceDao().getWithItems(id)?.items.orEmpty() },
-                        onCancel = { pendingChallanConversionId = null; invoiceDraft = null; duplicateItems = emptyList(); screen = Screen.OPERATIONS.name },
+                        onCancel = { pendingChallanConversionId = null; invoiceDraft = null; duplicateItems = emptyList(); screen = invoiceReturnScreen },
                         onSave = { invoice, items ->
                             scope.launch {
                                 runCatching { pendingChallanConversionId?.let { saveInvoiceFromChallan(db, it, invoice, items) } ?: saveInvoiceWithInventory(db, invoice, items) }.onSuccess { pendingChallanConversionId = null; invoiceDraft = null; duplicateItems = emptyList(); screen = Screen.INVOICES.name }
@@ -265,7 +267,7 @@ private fun BillingApp(db: AppDatabase) {
                                     invoice.dueDate?.let { Text("Due: ${dateText(it)}") }
                                     Column {
                                         Row {
-                                            TextButton(onClick = { invoiceToEdit = invoice.id; invoiceDraft = null; duplicateItems = emptyList(); screen = Screen.INVOICE_FORM.name }) { Text("Edit") }
+                                            TextButton(onClick = { invoiceReturnScreen = Screen.INVOICES.name; invoiceToEdit = invoice.id; invoiceDraft = null; duplicateItems = emptyList(); screen = Screen.INVOICE_FORM.name }) { Text("Edit") }
                                             TextButton(onClick = {
                                                 scope.launch {
                                                     runCatching { db.invoiceDao().getWithItems(invoice.id) ?: error("Invoice not found") }
@@ -273,6 +275,7 @@ private fun BillingApp(db: AppDatabase) {
                                                             invoiceDraft = data.invoice.copy(id = 0L, invoiceNumber = "", issueDate = System.currentTimeMillis(), status = "UNPAID", paidPaise = 0L)
                                                             duplicateItems = data.items.map { it.copy(id = 0L, invoiceId = 0L) }
                                                             invoiceToEdit = null
+                                                            invoiceReturnScreen = Screen.INVOICES.name
                                                             screen = Screen.INVOICE_FORM.name
                                                         }
                                                         .onFailure { Toast.makeText(context, "Duplicate failed: ${it.message}", Toast.LENGTH_LONG).show() }
@@ -304,7 +307,7 @@ private fun BillingApp(db: AppDatabase) {
                     Row {
                         TextButton(onClick = { historyCustomerId = null; invoiceQuery = ""; screen = Screen.HOME.name }) { Text("Back") }
                         Spacer(Modifier.weight(1f))
-                        Button(onClick = { invoiceToEdit = null; invoiceDraft = null; duplicateItems = emptyList(); screen = Screen.INVOICE_FORM.name }) { Text("New invoice") }
+                        Button(onClick = { invoiceReturnScreen = Screen.INVOICES.name; invoiceToEdit = null; invoiceDraft = null; duplicateItems = emptyList(); screen = Screen.INVOICE_FORM.name }) { Text("New invoice") }
                     }
                 }
                 Screen.INVENTORY -> {

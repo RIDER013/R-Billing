@@ -22,8 +22,14 @@ suspend fun saveInvoiceFromChallan(
         require(invoice.customerId == challan.customerId) { "Invoice customer does not match delivery challan" }
         val sourceItems = dao.getChallanItems(challanId)
         require(sourceItems.isNotEmpty() && sourceItems.size == items.size) { "Delivery challan items do not match invoice draft" }
-        require(items.all { it.productId == null && it.description.isNotBlank() && it.quantity.isFinite() && it.quantity > 0.0 && it.unitPricePaise >= 0L && it.lineTotalPaise >= 0L }) {
+        require(items.all { it.description.isNotBlank() && it.quantity.isFinite() && it.quantity > 0.0 && it.unitPricePaise >= 0L && it.lineTotalPaise >= 0L }) {
             "Invalid invoice item from delivery challan"
+        }
+        items.filter { it.productId != null }.groupBy { it.productId!! }.forEach { (productId, rows) ->
+            val product = db.productDao().getById(productId) ?: error("Selected inventory product not found")
+            val quantity = rows.sumOf { it.quantity }
+            require(quantity.isFinite() && product.stockQuantity >= quantity) { "Insufficient stock for ${product.name}" }
+            db.productDao().update(product.copy(stockQuantity = product.stockQuantity - quantity, updatedAt = System.currentTimeMillis()))
         }
         sourceItems.zip(items).forEach { (source, target) ->
             require(source.description == target.description && source.quantity == target.quantity) {
