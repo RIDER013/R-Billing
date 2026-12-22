@@ -49,6 +49,7 @@ interface BusinessOperationsDao {
     suspend fun insertQuotationItems(values: List<QuotationItem>)
     @Query("SELECT * FROM quotations ORDER BY issueDate DESC, id DESC")
     fun observeQuotations(): Flow<List<Quotation>>
+    @Query("SELECT * FROM quotations WHERE id = :id LIMIT 1") suspend fun getQuotationById(id: Long): Quotation?
     @Query("SELECT * FROM quotation_items WHERE quotationId = :id")
     suspend fun getQuotationItems(id: Long): List<QuotationItem>
     @Update suspend fun updateQuotation(value: Quotation)

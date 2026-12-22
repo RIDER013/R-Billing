@@ -156,19 +156,8 @@ private fun BillingApp(db: AppDatabase) {
                             .onFailure { Toast.makeText(context, "Purchase: ${it.message}", Toast.LENGTH_LONG).show() } } },
                         onAddQuotation = { v, rows -> scope.launch { runCatching { operationsDao.addQuotationWithItems(v, rows) }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() } } },
                         onConvertQuotation = { quote -> scope.launch {
-                            runCatching {
-                                require(quote.convertedInvoiceId == null) { "Quotation already converted" }
-                                val rows = operationsDao.getQuotationItems(quote.id)
-                                require(rows.isNotEmpty()) { "Quotation has no items" }
-                                val invoice = Invoice(invoiceNumber = "RB-QT-${System.currentTimeMillis()}", customerId = quote.customerId,
-                                    issueDate = System.currentTimeMillis(), subtotalPaise = quote.subtotalPaise, taxPaise = quote.taxPaise,
-                                    discountPaise = quote.discountPaise, totalPaise = quote.totalPaise, notes = quote.notes,
-                                    status = "UNPAID", createdAt = System.currentTimeMillis(), paidPaise = 0L)
-                                val invoiceRows = rows.map { item -> InvoiceItem(invoiceId = 0L, description = item.description,
-                                    quantity = item.quantity, unitPricePaise = item.unitPricePaise, lineTotalPaise = item.lineTotalPaise) }
-                                val id = saveInvoiceWithInventory(db, invoice, invoiceRows)
-                                operationsDao.updateQuotation(quote.copy(convertedInvoiceId = id))
-                            }.onFailure { Toast.makeText(context, "Convert quotation: ${it.message}", Toast.LENGTH_LONG).show() }
+                            runCatching { convertQuotationToInvoice(db, quote.id) }
+                                .onFailure { Toast.makeText(context, "Convert quotation: ${it.message}", Toast.LENGTH_LONG).show() }
                         } },
                         onAddChallan = { v, rows -> scope.launch { runCatching { operationsDao.addChallanWithItems(v, rows) }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() } } }
                     )
