@@ -7,6 +7,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
+import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -59,6 +60,24 @@ interface BusinessOperationsDao {
     fun observeChallans(): Flow<List<DeliveryChallan>>
     @Query("SELECT * FROM delivery_challan_items WHERE challanId = :id")
     suspend fun getChallanItems(id: Long): List<DeliveryChallanItem>
+
+    @Upsert suspend fun restoreSuppliers(values: List<Supplier>)
+    @Upsert suspend fun restorePurchases(values: List<PurchaseInvoice>)
+    @Upsert suspend fun restorePurchaseItems(values: List<PurchaseItem>)
+    @Upsert suspend fun restoreExpenses(values: List<Expense>)
+    @Upsert suspend fun restoreQuotations(values: List<Quotation>)
+    @Upsert suspend fun restoreQuotationItems(values: List<QuotationItem>)
+    @Upsert suspend fun restoreChallans(values: List<DeliveryChallan>)
+    @Upsert suspend fun restoreChallanItems(values: List<DeliveryChallanItem>)
+
+    @Query("DELETE FROM purchase_items") suspend fun deleteAllPurchaseItems()
+    @Query("DELETE FROM purchase_invoices") suspend fun deleteAllPurchases()
+    @Query("DELETE FROM expenses") suspend fun deleteAllExpenses()
+    @Query("DELETE FROM quotation_items") suspend fun deleteAllQuotationItems()
+    @Query("DELETE FROM quotations") suspend fun deleteAllQuotations()
+    @Query("DELETE FROM delivery_challan_items") suspend fun deleteAllChallanItems()
+    @Query("DELETE FROM delivery_challans") suspend fun deleteAllChallans()
+    @Query("DELETE FROM suppliers") suspend fun deleteAllSuppliers()
 
     @Transaction
     suspend fun addPurchaseWithItems(invoice: PurchaseInvoice, items: List<PurchaseItem>): Long {
