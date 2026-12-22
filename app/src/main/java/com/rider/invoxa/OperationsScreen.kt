@@ -29,7 +29,7 @@ internal fun OperationsScreen(
     var tab by remember { mutableStateOf("Suppliers") }
     var supplierName by remember { mutableStateOf("") }; var supplierPhone by remember { mutableStateOf("") }; var supplierGstin by remember { mutableStateOf("") }
     var expenseName by remember { mutableStateOf("") }; var expenseCategory by remember { mutableStateOf("General") }; var expenseAmount by remember { mutableStateOf("") }
-    var purchaseNo by remember { mutableStateOf("PUR-${System.currentTimeMillis()}") }; var purchaseProductId by remember { mutableStateOf<Long?>(null) }; var purchaseQty by remember { mutableStateOf("1") }; var purchasePrice by remember { mutableStateOf("") }
+    var purchaseNo by remember { mutableStateOf("PUR-${System.currentTimeMillis()}") }; var purchaseSupplierId by remember { mutableStateOf<Long?>(null) }; var purchaseProductId by remember { mutableStateOf<Long?>(null) }; var purchaseQty by remember { mutableStateOf("1") }; var purchasePrice by remember { mutableStateOf("") }
     var quoteNo by remember { mutableStateOf("QT-${System.currentTimeMillis()}") }; var quoteCustomerId by remember { mutableStateOf<Long?>(null) }; var quoteDesc by remember { mutableStateOf("") }; var quoteQty by remember { mutableStateOf("1") }; var quotePrice by remember { mutableStateOf("") }
     var challanNo by remember { mutableStateOf("DC-${System.currentTimeMillis()}") }; var challanCustomerId by remember { mutableStateOf<Long?>(null) }; var challanDesc by remember { mutableStateOf("") }; var challanQty by remember { mutableStateOf("1") }
     Column(Modifier.fillMaxSize()) {
