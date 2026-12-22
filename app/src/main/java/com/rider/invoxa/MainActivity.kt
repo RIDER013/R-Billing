@@ -36,6 +36,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -51,10 +52,18 @@ import com.rider.invoxa.data.InvoiceItem
 import com.rider.invoxa.data.InvoiceWithItems
 import kotlinx.coroutines.launch
 import java.io.File
+import java.math.BigDecimal
+import java.math.RoundingMode
 import java.text.NumberFormat
 import java.util.Locale
 
 private enum class AppScreen { HOME, CUSTOMERS, CUSTOMER_FORM, INVOICES, INVOICE_FORM }
+
+private data class InvoiceItemDraft(
+    val description: String = "",
+    val quantity: String = "1",
+    val unitPrice: String = ""
+)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -72,9 +81,12 @@ class MainActivity : ComponentActivity() {
 private fun RBillingApp(database: AppDatabase) {
     var screen by rememberSaveable { mutableStateOf(AppScreen.HOME.name) }
     var editingCustomerId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var customerQuery by rememberSaveable { mutableStateOf("") }
+    var invoiceQuery by rememberSaveable { mutableStateOf("") }
     val customers by database.customerDao().observeAll().collectAsState(initial = emptyList())
     val invoices by database.invoiceDao().observeAll().collectAsState(initial = emptyList())
     val invoiceCount by database.invoiceDao().observeCount().collectAsState(initial = 0)
+    val totalBilledPaise by database.invoiceDao().observeTotalPaise().collectAsState(initial = 0L)
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
@@ -91,6 +103,9 @@ private fun RBillingApp(database: AppDatabase) {
                         Column(Modifier.padding(16.dp)) {
                             Text("Customers: ${customers.size}")
                             Text("Invoices: $invoiceCount")
+                            Spacer(Modifier.height(8.dp))
+                            Text("Total billed", style = MaterialTheme.typography.labelLarge)
+                            Text(formatRupees(totalBilledPaise), style = MaterialTheme.typography.headlineSmall)
                         }
                     }
                     Spacer(Modifier.height(12.dp))
@@ -103,8 +118,20 @@ private fun RBillingApp(database: AppDatabase) {
                         Text("Customers", style = MaterialTheme.typography.titleLarge)
                         TextButton(onClick = { editingCustomerId = null; screen = AppScreen.CUSTOMER_FORM.name }) { Text("Add") }
                     }
+                    OutlinedTextField(
+                        value = customerQuery,
+                        onValueChange = { customerQuery = it },
+                        label = { Text("Search name, phone or email") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                    val filteredCustomers = customers.filter {
+                        it.name.contains(customerQuery, ignoreCase = true) ||
+                            it.phone.contains(customerQuery, ignoreCase = true) ||
+                            it.email.contains(customerQuery, ignoreCase = true)
+                    }
                     LazyColumn(Modifier.weight(1f)) {
-                        items(customers, key = { it.id }) { customer ->
+                        items(filteredCustomers, key = { it.id }) { customer ->
                             Card(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                                 Column(Modifier.padding(12.dp)) {
                                     Text(customer.name, style = MaterialTheme.typography.titleMedium)
@@ -112,7 +139,12 @@ private fun RBillingApp(database: AppDatabase) {
                                     if (customer.email.isNotBlank()) Text(customer.email)
                                     Row {
                                         TextButton(onClick = { editingCustomerId = customer.id; screen = AppScreen.CUSTOMER_FORM.name }) { Text("Edit") }
-                                        TextButton(onClick = { scope.launch { database.customerDao().delete(customer) } }) { Text("Delete") }
+                                        TextButton(onClick = {
+                                            scope.launch {
+                                                runCatching { database.customerDao().delete(customer) }
+                                                    .onFailure { Toast.makeText(context, "Customer delete failed: " + (it.message ?: "Unknown error"), Toast.LENGTH_LONG).show() }
+                                            }
+                                        }) { Text("Delete") }
                                     }
                                 }
                             }
@@ -125,9 +157,11 @@ private fun RBillingApp(database: AppDatabase) {
                         existing = customers.firstOrNull { it.id == editingCustomerId },
                         onSave = { customer ->
                             scope.launch {
-                                if (customer.id == 0L) database.customerDao().insert(customer)
-                                else database.customerDao().update(customer)
-                                screen = AppScreen.CUSTOMERS.name
+                                runCatching {
+                                    if (customer.id == 0L) database.customerDao().insert(customer)
+                                    else database.customerDao().update(customer)
+                                }.onSuccess { screen = AppScreen.CUSTOMERS.name }
+                                    .onFailure { Toast.makeText(context, "Customer save failed: " + (it.message ?: "Unknown error"), Toast.LENGTH_LONG).show() }
                             }
                         },
                         onCancel = { screen = AppScreen.CUSTOMERS.name }
@@ -135,8 +169,20 @@ private fun RBillingApp(database: AppDatabase) {
                 }
                 AppScreen.INVOICES -> {
                     Text("Invoices", style = MaterialTheme.typography.titleLarge)
+                    OutlinedTextField(
+                        value = invoiceQuery,
+                        onValueChange = { invoiceQuery = it },
+                        label = { Text("Search invoice number or customer") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                    val filteredInvoices = invoices.filter { invoice ->
+                        val customerName = customers.firstOrNull { it.id == invoice.customerId }?.name.orEmpty()
+                        invoice.invoiceNumber.contains(invoiceQuery, ignoreCase = true) ||
+                            customerName.contains(invoiceQuery, ignoreCase = true)
+                    }
                     LazyColumn(Modifier.weight(1f)) {
-                        items(invoices, key = { it.id }) { invoice ->
+                        items(filteredInvoices, key = { it.id }) { invoice ->
                             val customer = customers.firstOrNull { it.id == invoice.customerId }
                             Card(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                                 Column(Modifier.padding(12.dp)) {
@@ -144,7 +190,16 @@ private fun RBillingApp(database: AppDatabase) {
                                     Text(customer?.name ?: "Walk-in customer")
                                     Text("Total: ${formatRupees(invoice.totalPaise)}")
                                     Text("Status: ${invoice.status}")
-                                    TextButton(onClick = { scope.launch { runCatching { val data = database.invoiceDao().getWithItems(invoice.id) ?: error("Invoice data not found"); shareInvoicePdf(context, data, customer?.name ?: "Walk-in customer") }.onFailure { Toast.makeText(context, "PDF share failed: " + (it.message ?: "Unknown error"), Toast.LENGTH_LONG).show() } } }) { Text("Share PDF") }
+                                    TextButton(onClick = {
+                                        scope.launch {
+                                            runCatching {
+                                                val data = database.invoiceDao().getWithItems(invoice.id) ?: error("Invoice data not found")
+                                                shareInvoicePdf(context, data, customer?.name ?: "Walk-in customer")
+                                            }.onFailure {
+                                                Toast.makeText(context, "PDF share failed: " + (it.message ?: "Unknown error"), Toast.LENGTH_LONG).show()
+                                            }
+                                        }
+                                    }) { Text("Share PDF") }
                                 }
                             }
                         }
@@ -158,9 +213,9 @@ private fun RBillingApp(database: AppDatabase) {
                 AppScreen.INVOICE_FORM -> {
                     InvoiceForm(
                         customers = customers,
-                        onSave = { invoice, item ->
+                        onSave = { invoice, items ->
                             scope.launch {
-                                runCatching { database.invoiceDao().insertInvoiceWithItems(invoice, listOf(item)) }
+                                runCatching { database.invoiceDao().insertInvoiceWithItems(invoice, items) }
                                     .onSuccess { screen = AppScreen.INVOICES.name }
                                     .onFailure { Toast.makeText(context, "Invoice save failed: " + (it.message ?: "Unknown error"), Toast.LENGTH_LONG).show() }
                             }
@@ -207,27 +262,35 @@ private fun ColumnScope.CustomerForm(
 @Composable
 private fun ColumnScope.InvoiceForm(
     customers: List<Customer>,
-    onSave: (Invoice, InvoiceItem) -> Unit,
+    onSave: (Invoice, List<InvoiceItem>) -> Unit,
     onCancel: () -> Unit
 ) {
     var selectedCustomerId by rememberSaveable { mutableStateOf<Long?>(null) }
     var customerMenu by remember { mutableStateOf(false) }
-    var description by rememberSaveable { mutableStateOf("") }
-    var quantityText by rememberSaveable { mutableStateOf("1") }
-    var priceText by rememberSaveable { mutableStateOf("") }
+    val draftItems = remember { mutableStateListOf(InvoiceItemDraft()) }
     var taxText by rememberSaveable { mutableStateOf("0") }
     var discountText by rememberSaveable { mutableStateOf("0") }
 
-    val quantity = quantityText.toDoubleOrNull()?.takeIf { it > 0 } ?: 0.0
-    val unitPaise = ((priceText.toDoubleOrNull() ?: 0.0) * 100).toLong().coerceAtLeast(0)
-    val subtotal = (quantity * unitPaise).toLong()
-    val taxRate = (taxText.toDoubleOrNull() ?: 0.0).coerceIn(0.0, 100.0)
-    val discount = ((discountText.toDoubleOrNull() ?: 0.0) * 100).toLong().coerceAtLeast(0)
-    val tax = (subtotal * taxRate / 100.0).toLong()
+    val calculations = draftItems.map { draft ->
+        val quantity = draft.quantity.toDoubleOrNull()?.takeIf { it.isFinite() && it > 0 } ?: 0.0
+        val unitPaise = moneyToPaise(draft.unitPrice) ?: 0L
+        Triple(quantity, unitPaise, (quantity * unitPaise).toLong())
+    }
+    val subtotal = calculations.sumOf { it.third }
+    val taxRate = taxText.toDoubleOrNull()?.takeIf { it.isFinite() } ?: -1.0
+    val taxValid = taxRate in 0.0..100.0
+    val tax = if (taxValid) (subtotal * taxRate / 100.0).toLong() else 0L
+    val discount = moneyToPaise(discountText) ?: -1L
     val maxDiscount = subtotal + tax
-    val discountValid = discount <= maxDiscount
-    val total = (subtotal + tax - discount).coerceAtLeast(0)
+    val discountValid = discount in 0..maxDiscount
+    val total = (subtotal + tax - discount.coerceAtLeast(0)).coerceAtLeast(0)
     val selectedCustomer = customers.firstOrNull { it.id == selectedCustomerId }
+    val itemsValid = draftItems.isNotEmpty() && draftItems.all { draft ->
+        val quantity = draft.quantity.toDoubleOrNull()
+        val price = moneyToPaise(draft.unitPrice)
+        draft.description.isNotBlank() && quantity != null && quantity.isFinite() && quantity > 0 &&
+            price != null && price >= 0
+    }
 
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
         Text("Create invoice", style = MaterialTheme.typography.titleLarge)
@@ -241,42 +304,88 @@ private fun ColumnScope.InvoiceForm(
                 DropdownMenuItem(text = { Text(customer.name) }, onClick = { selectedCustomerId = customer.id; customerMenu = false })
             }
         }
-        OutlinedTextField(description, { description = it }, label = { Text("Item description *") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(quantityText, { quantityText = it }, label = { Text("Quantity") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(priceText, { priceText = it }, label = { Text("Unit price (₹)") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(taxText, { taxText = it }, label = { Text("Tax (%)") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(discountText, { discountText = it }, label = { Text("Discount (₹)") }, modifier = Modifier.fillMaxWidth())
+
+        draftItems.forEachIndexed { index, draft ->
+            Card(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+                Column(Modifier.padding(12.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Item ${index + 1}", style = MaterialTheme.typography.titleMedium)
+                        if (draftItems.size > 1) {
+                            TextButton(onClick = { draftItems.removeAt(index) }) { Text("Remove") }
+                        }
+                    }
+                    OutlinedTextField(
+                        value = draft.description,
+                        onValueChange = { draftItems[index] = draftItems[index].copy(description = it) },
+                        label = { Text("Item description *") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = draft.quantity,
+                        onValueChange = { draftItems[index] = draftItems[index].copy(quantity = it) },
+                        label = { Text("Quantity") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = draft.unitPrice,
+                        onValueChange = { draftItems[index] = draftItems[index].copy(unitPrice = it) },
+                        label = { Text("Unit price (₹)") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text("Line total: ${formatRupees(calculations[index].third)}")
+                }
+            }
+        }
+        OutlinedButton(
+            onClick = { draftItems.add(InvoiceItemDraft()) },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Add another item") }
+
+        OutlinedTextField(value = taxText, onValueChange = { taxText = it }, label = { Text("Tax / GST (%)") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = discountText, onValueChange = { discountText = it }, label = { Text("Discount (₹)") }, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(12.dp))
         Text("Subtotal: ${formatRupees(subtotal)}")
         Text("Tax: ${formatRupees(tax)}")
+        Text("Discount: ${formatRupees(discount.coerceAtLeast(0))}")
         Text("Total: ${formatRupees(total)}", style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(12.dp))
         Button(
             onClick = {
-                val number = "RB-${System.currentTimeMillis()}"
                 val invoice = Invoice(
-                    invoiceNumber = number,
+                    invoiceNumber = "RB-${System.currentTimeMillis()}",
                     customerId = selectedCustomerId,
                     subtotalPaise = subtotal,
                     taxPaise = tax,
                     discountPaise = discount,
                     totalPaise = total
                 )
-                val item = InvoiceItem(
-                    invoiceId = 0,
-                    description = description.trim(),
-                    quantity = quantity,
-                    unitPricePaise = unitPaise,
-                    lineTotalPaise = subtotal
-                )
-                onSave(invoice, item)
+                val invoiceItems = draftItems.map { draft ->
+                    val quantity = draft.quantity.toDouble()
+                    val unitPaise = moneyToPaise(draft.unitPrice)!!
+                    InvoiceItem(
+                        invoiceId = 0,
+                        description = draft.description.trim(),
+                        quantity = quantity,
+                        unitPricePaise = unitPaise,
+                        lineTotalPaise = (quantity * unitPaise).toLong()
+                    )
+                }
+                onSave(invoice, invoiceItems)
             },
-            enabled = description.isNotBlank() && quantity > 0 && priceText.toDoubleOrNull()?.let { it.isFinite() && it >= 0 } == true && discountText.toDoubleOrNull()?.let { it.isFinite() && it >= 0 } == true && taxText.toDoubleOrNull()?.let { it.isFinite() && it in 0.0..100.0 } == true && discountValid,
+            enabled = itemsValid && taxValid && discountValid,
             modifier = Modifier.fillMaxWidth()
         ) { Text("Save invoice") }
         TextButton(onClick = onCancel) { Text("Cancel") }
     }
 }
+
+private fun moneyToPaise(value: String): Long? =
+    runCatching {
+        BigDecimal(value.trim())
+            .multiply(BigDecimal(100))
+            .setScale(0, RoundingMode.HALF_UP)
+            .longValueExact()
+    }.getOrNull()?.takeIf { it >= 0L }
 
 private fun formatRupees(paise: Long): String =
     NumberFormat.getCurrencyInstance(Locale("en", "IN")).format(paise / 100.0)
@@ -321,7 +430,9 @@ private fun shareInvoicePdf(context: Context, data: InvoiceWithItems, customerNa
         line("Date: ${java.text.DateFormat.getDateInstance().format(java.util.Date(data.invoice.issueDate))}", 14f)
         y += 12f
         line("Items", 18f, true)
-        data.items.forEach { item -> line("${item.description}  x ${item.quantity}  Rs. ${formatRupees(item.lineTotalPaise)}", 12f) }
+        data.items.forEach { item ->
+            line("${item.description}  x ${item.quantity}  ${formatRupees(item.lineTotalPaise)}", 12f)
+        }
         y += 16f
         line("Subtotal: ${formatRupees(data.invoice.subtotalPaise)}", 14f)
         line("Tax: ${formatRupees(data.invoice.taxPaise)}", 14f)
@@ -329,7 +440,9 @@ private fun shareInvoicePdf(context: Context, data: InvoiceWithItems, customerNa
         line("Total: ${formatRupees(data.invoice.totalPaise)}", 20f, true)
         finishCurrentPage()
         file.outputStream().use { output -> document.writeTo(output) }
-    } finally { document.close() }
+    } finally {
+        document.close()
+    }
     check(file.exists() && file.length() > 0L) { "Invoice PDF was not created" }
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
     val intent = Intent(Intent.ACTION_SEND).apply {
