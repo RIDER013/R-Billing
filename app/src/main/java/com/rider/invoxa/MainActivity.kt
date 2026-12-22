@@ -873,7 +873,7 @@ private fun CloudAccountScreen(context: Context, db: AppDatabase, onBack: () -> 
         Spacer(Modifier.height(12.dp))
         if (currentUser == null) {
             OutlinedTextField(email, { email = it }, label = { Text("Email") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-            OutlinedTextField(password, { password = it }, label = { Text("Password") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            OutlinedTextField(password, { password = it }, label = { Text("Password") }, modifier = Modifier.fillMaxWidth(), singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password))
             Button(enabled = !busy && email.isNotBlank() && password.length >= 6, onClick = {
                 busy = true
                 auth.signInWithEmailAndPassword(email.trim(), password).addOnCompleteListener { task ->
