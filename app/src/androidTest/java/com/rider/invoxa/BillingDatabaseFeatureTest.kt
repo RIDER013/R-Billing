@@ -30,6 +30,12 @@ class BillingDatabaseFeatureTest {
             .build()
 
         try {
+            // Invoice status is derived from payments and due date.
+            val overdueInvoice = Invoice(invoiceNumber = "RB-QA-STATUS", totalPaise = 10000, dueDate = System.currentTimeMillis() - 86_400_000L)
+            assertEquals("OVERDUE", invoiceDisplayStatus(overdueInvoice))
+            assertEquals("PARTIAL", invoiceDisplayStatus(overdueInvoice.copy(paidPaise = 1000)))
+            assertEquals("PAID", invoiceDisplayStatus(overdueInvoice.copy(paidPaise = 10000)))
+
             // Customer create, search, update and delete.
             val customerId = db.customerDao().insert(
                 Customer(name = "RIDER QA Customer", phone = "9000000001", email = "qa@example.test")

@@ -511,7 +511,7 @@ private fun InvoiceEditor(
     }
 }
 
-private fun invoiceDisplayStatus(invoice: Invoice): String {
+internal fun invoiceDisplayStatus(invoice: Invoice): String {
     if (invoice.paidPaise >= invoice.totalPaise) return "PAID"
     if (invoice.paidPaise > 0L) return "PARTIAL"
     return if (invoice.dueDate != null && invoice.dueDate < System.currentTimeMillis()) "OVERDUE" else "UNPAID"
