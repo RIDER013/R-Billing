@@ -16,9 +16,9 @@ Worker URL: https://r-billing.ridergeming170.workers.dev
 ## API
 - `GET /health` — public health check.
 - `POST /razorpay/orders` — Firebase ID token required; JSON: `{"amountPaise":10000,"invoiceId":"optional"}`.
-- `POST /razorpay/verify` — Firebase ID token required; Razorpay checkout response fields required.
+- `POST /razorpay/verify` — Firebase ID token required; Razorpay checkout response fields required. The Worker checks order ownership, signature, captured status, amount, and currency against D1 before reporting success.
 - `POST /razorpay/webhook` — Razorpay signature required; public callback verified with webhook secret.
 - `POST /gst/einvoice` and `POST /gst/ewaybill` — explicit placeholder responses (501); no fake GST submission.
 
 ## Important
-Firebase ID tokens are verified against project `r-billing`. D1 is required to bind an order to its Firebase user before payment verification. Test keys must be used until the integration has been reviewed. Configure restrictive Firebase/Firestore Security Rules before storing customer or invoice data. The Worker is a backend API foundation; it does not by itself add an Android checkout screen or implement full Room↔Firestore data synchronisation.
+Firebase ID tokens are verified against project `r-billing`. D1 is required to bind an order to its Firebase user before payment verification. Test keys must be used until the integration has been reviewed. Configure restrictive Firebase/Firestore Security Rules before storing customer or invoice data. The Android app now starts Razorpay Standard Checkout through a server-created order. The invoice is updated only after the Worker verifies the signature and confirms a captured payment with matching amount and currency. The app also includes conflict-aware two-way cloud snapshot sync (user-triggered; it does not silently overwrite concurrent edits).

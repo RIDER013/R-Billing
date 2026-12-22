@@ -1,6 +1,7 @@
 CREATE TABLE IF NOT EXISTS payment_orders (
   razorpay_order_id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL,
+  invoice_id TEXT NOT NULL DEFAULT '',
   amount_paise INTEGER NOT NULL,
   currency TEXT NOT NULL,
   payment_id TEXT,
