@@ -185,17 +185,6 @@ internal fun OperationsScreen(
                     Text("These are recorded totals, not a filed GST return or tax advice.", style = MaterialTheme.typography.bodySmall)
                 }
             }
-            "Challans" -> {
-                OutlinedTextField(challanNo,{challanNo=it},label={Text("Delivery challan number")},modifier=Modifier.fillMaxWidth())
-                var customerMenu by remember { mutableStateOf(false) }
-                OutlinedButton(onClick={customerMenu=true},modifier=Modifier.fillMaxWidth()){Text(customers.firstOrNull{it.id==challanCustomerId}?.name?: "Select customer")}
-                DropdownMenu(customerMenu,{customerMenu=false}){customers.forEach{c->DropdownMenuItem(text={Text(c.name)},onClick={challanCustomerId=c.id;customerMenu=false})}}
-                OutlinedTextField(challanDesc,{challanDesc=it},label={Text("Item description")},modifier=Modifier.fillMaxWidth())
-                OutlinedTextField(challanQty,{challanQty=it},label={Text("Quantity")},modifier=Modifier.fillMaxWidth())
-                val qty=challanQty.toDoubleOrNull()?.takeIf{it>0&&it.isFinite()}
-                Button(onClick={onAddChallan(DeliveryChallan(challanNumber=challanNo.trim(),customerId=challanCustomerId),listOf(DeliveryChallanItem(challanId=0,description=challanDesc.trim(),quantity=qty!!)));challanNo="DC-${System.currentTimeMillis()}";challanDesc=""},enabled=challanNo.isNotBlank()&&challanDesc.isNotBlank()&&qty!=null,modifier=Modifier.fillMaxWidth()){Text("Save delivery challan")}
-                LazyColumn(Modifier.weight(1f)){items(challans,key={it.id}){c->ListItem(headlineContent={Text(c.challanNumber)},supportingContent={Text("Delivery challan")},trailingContent={TextButton(onClick={onDeleteChallan(c)}){Text("Delete")}})}}
-            }
         }
         TextButton(onClick=onBack){Text("Back to home")}
     }
