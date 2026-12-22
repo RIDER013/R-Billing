@@ -58,6 +58,7 @@ private fun BillingApp(db: AppDatabase) {
     var customerToEdit by rememberSaveable { mutableStateOf<Long?>(null) }
     var invoiceToEdit by rememberSaveable { mutableStateOf<Long?>(null) }
     var invoiceDraft by remember { mutableStateOf<Invoice?>(null) }
+    var pendingChallanConversionId by rememberSaveable { mutableStateOf<Long?>(null) }
     var duplicateItems by remember { mutableStateOf<List<InvoiceItem>>(emptyList()) }
     var productToEdit by rememberSaveable { mutableStateOf<Long?>(null) }
     var historyCustomerId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -163,6 +164,15 @@ private fun BillingApp(db: AppDatabase) {
                                 .onFailure { Toast.makeText(context, "Convert quotation: ${it.message}", Toast.LENGTH_LONG).show() }
                         } },
                         onAddChallan = { v, rows -> scope.launch { runCatching { operationsDao.addChallanWithItems(v, rows) }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() } } },
+                        onConvertChallan = { challan ->
+                            val rows = challanItems.filter { it.challanId == challan.id }
+                            if (rows.isNotEmpty()) {
+                                pendingChallanConversionId = challan.id
+                                invoiceDraft = Invoice(id = 0L, invoiceNumber = "", customerId = challan.customerId, issueDate = System.currentTimeMillis(), dueDate = null, subtotalPaise = 0L, taxPaise = 0L, discountPaise = 0L, totalPaise = 0L, notes = "Created from delivery challan ${challan.challanNumber}", status = "UNPAID", createdAt = System.currentTimeMillis(), paidPaise = 0L)
+                                duplicateItems = rows.map { InvoiceItem(invoiceId = 0L, description = it.description, quantity = it.quantity, unitPricePaise = 0L, lineTotalPaise = 0L, productId = null) }
+                                screen = Screen.INVOICE_FORM.name
+                            } else Toast.makeText(context, "Challan has no items", Toast.LENGTH_LONG).show()
+                        },
                         purchaseItems = purchaseItems, quotationItems = quotationItems, challanItems = challanItems,
                         onUpdatePurchase = { v, rows -> scope.launch { runCatching { updatePurchaseWithInventory(db, v, rows) }.onFailure { Toast.makeText(context, "Purchase update: ${it.message}", Toast.LENGTH_LONG).show() } } },
                         onUpdateQuotation = { v, rows -> scope.launch { runCatching { operationsDao.updateQuotationWithItems(v, rows) }.onFailure { Toast.makeText(context, "Quotation update: ${it.message}", Toast.LENGTH_LONG).show() } } },
@@ -225,10 +235,10 @@ private fun BillingApp(db: AppDatabase) {
                         existing = invoiceDraft ?: invoices.firstOrNull { it.id == invoiceToEdit },
                         initialItems = duplicateItems,
                         loadItems = { id -> db.invoiceDao().getWithItems(id)?.items.orEmpty() },
-                        onCancel = { screen = Screen.INVOICES.name },
+                        onCancel = { pendingChallanConversionId = null; invoiceDraft = null; duplicateItems = emptyList(); screen = Screen.OPERATIONS.name },
                         onSave = { invoice, items ->
                             scope.launch {
-                                runCatching { saveInvoiceWithInventory(db, invoice, items) }.onSuccess { invoiceDraft = null; duplicateItems = emptyList(); screen = Screen.INVOICES.name }
+                                runCatching { pendingChallanConversionId?.let { saveInvoiceFromChallan(db, it, invoice, items) } ?: saveInvoiceWithInventory(db, invoice, items) }.onSuccess { pendingChallanConversionId = null; invoiceDraft = null; duplicateItems = emptyList(); screen = Screen.INVOICES.name }
                                     .onFailure { Toast.makeText(context, "Save failed: ${it.message}", Toast.LENGTH_LONG).show() }
                             }
                         }

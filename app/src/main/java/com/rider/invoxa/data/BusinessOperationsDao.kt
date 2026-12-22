@@ -69,6 +69,8 @@ interface BusinessOperationsDao {
     @Update suspend fun updateChallan(value: DeliveryChallan)
     @Query("SELECT * FROM delivery_challans ORDER BY challanDate DESC, id DESC")
     fun observeChallans(): Flow<List<DeliveryChallan>>
+    @Query("SELECT * FROM delivery_challans WHERE id = :id LIMIT 1")
+    suspend fun getChallanById(id: Long): DeliveryChallan?
     @Query("SELECT * FROM delivery_challan_items WHERE challanId = :id")
     suspend fun getChallanItems(id: Long): List<DeliveryChallanItem>
     @Query("SELECT * FROM delivery_challan_items")
