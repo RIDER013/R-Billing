@@ -55,6 +55,12 @@ internal fun OperationsScreen(
             }
             "Purchases" -> {
                 OutlinedTextField(purchaseNo,{purchaseNo=it},label={Text("Purchase number")},modifier=Modifier.fillMaxWidth())
+                var supplierMenu by remember { mutableStateOf(false) }
+                OutlinedButton(onClick={supplierMenu=true},modifier=Modifier.fillMaxWidth()){Text(suppliers.firstOrNull{it.id==purchaseSupplierId}?.name?: "Select supplier (optional)")}
+                DropdownMenu(supplierMenu,{supplierMenu=false}) {
+                    DropdownMenuItem(text={Text("No supplier")},onClick={purchaseSupplierId=null;supplierMenu=false})
+                    suppliers.forEach { supplier -> DropdownMenuItem(text={Text(supplier.name)},onClick={purchaseSupplierId=supplier.id;supplierMenu=false}) }
+                }
                 var productMenu by remember { mutableStateOf(false) }
                 OutlinedButton(onClick={productMenu=true},modifier=Modifier.fillMaxWidth()){Text(products.firstOrNull{it.id==purchaseProductId}?.name?: "Select inventory product")}
                 DropdownMenu(productMenu,{productMenu=false}){products.forEach{p->DropdownMenuItem(text={Text("${p.name} • Stock ${p.stockQuantity}")},onClick={purchaseProductId=p.id;productMenu=false})}}
@@ -62,7 +68,7 @@ internal fun OperationsScreen(
                 OutlinedTextField(purchasePrice,{purchasePrice=it},label={Text("Unit cost ₹")},modifier=Modifier.fillMaxWidth())
                 val qty=purchaseQty.toDoubleOrNull()?.takeIf{it>0&&it.isFinite()}
                 val price=purchasePrice.toBigDecimalOrNull()?.takeIf{it.signum()>=0}?.multiply(BigDecimal(100))?.setScale(0,RoundingMode.HALF_UP)?.let{runCatching{it.longValueExact()}.getOrNull()}
-                Button(onClick={val total=Math.round(qty!!*price!!.toDouble());onAddPurchase(PurchaseInvoice(purchaseNumber=purchaseNo.trim(),subtotalPaise=total,totalPaise=total),listOf(PurchaseItem(purchaseInvoiceId=0,productId=purchaseProductId,description=products.firstOrNull{it.id==purchaseProductId}?.name?: "Purchase item",quantity=qty,unitPricePaise=price,lineTotalPaise=total)));purchaseNo="PUR-${System.currentTimeMillis()}";purchaseQty="1";purchasePrice=""},enabled=purchaseNo.isNotBlank()&&qty!=null&&price!=null,modifier=Modifier.fillMaxWidth()){Text("Save purchase + update stock")}
+                Button(onClick={val total=Math.round(qty!!*price!!.toDouble());onAddPurchase(PurchaseInvoice(purchaseNumber=purchaseNo.trim(),supplierId=purchaseSupplierId,subtotalPaise=total,totalPaise=total),listOf(PurchaseItem(purchaseInvoiceId=0,productId=purchaseProductId,description=products.firstOrNull{it.id==purchaseProductId}?.name?: "Purchase item",quantity=qty,unitPricePaise=price,lineTotalPaise=total)));purchaseNo="PUR-${System.currentTimeMillis()}";purchaseQty="1";purchasePrice=""},enabled=purchaseNo.isNotBlank()&&qty!=null&&price!=null,modifier=Modifier.fillMaxWidth()){Text("Save purchase + update stock")}
                 LazyColumn(Modifier.weight(1f)){items(purchases,key={it.id}){p->ListItem(headlineContent={Text(p.purchaseNumber)},supportingContent={Text("₹${"%.2f".format(p.totalPaise/100.0)}")})}}
             }
             "Quotes" -> {
