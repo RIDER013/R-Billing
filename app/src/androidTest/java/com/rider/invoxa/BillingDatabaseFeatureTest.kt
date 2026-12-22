@@ -97,9 +97,6 @@ class BillingDatabaseFeatureTest {
             assertEquals("Replacement", db.invoiceDao().getWithItems(duplicateId)!!.items.single().description)
             db.invoiceDao().delete(duplicate.invoice)
             assertNull(db.invoiceDao().getWithItems(duplicateId))
-            deleteInvoiceAndRestoreInventory(db, invoiceId)
-            assertNull(db.invoiceDao().getWithItems(invoiceId))
-            assertEquals(10.0, db.productDao().getById(productId)!!.stockQuantity, 0.0001)
 
             // Inventory link integrity and low-stock alert count.
             assertEquals(0, db.productDao().observeLowStockCount().first())
@@ -111,6 +108,10 @@ class BillingDatabaseFeatureTest {
             db.productDao().update(Product(id = productId, name = "QA product", sku = "QA-001", stockQuantity = 12.0, lowStockThreshold = 5.0))
             assertEquals(0, db.productDao().observeLowStockCount().first())
             assertEquals(1, db.productDao().countInvoiceItemReferences(productId))
+            deleteInvoiceAndRestoreInventory(db, invoiceId)
+            assertNull(db.invoiceDao().getWithItems(invoiceId))
+            assertEquals(15.0, db.productDao().getById(productId)!!.stockQuantity, 0.0001)
+            assertEquals(0, db.paymentDao().getForInvoice(invoiceId).size)
 
             // Customer deletion must preserve invoice and clear its customer link.
             db.customerDao().delete(db.customerDao().getById(customerId)!!)
