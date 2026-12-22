@@ -167,6 +167,13 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
         SyncScheduler.schedule(this)
         setContent { MaterialTheme(colorScheme = lightColorScheme()) { BillingApp(db) } }
     }
+
+    override fun onResume() {
+        super.onResume()
+        if (com.google.firebase.auth.FirebaseAuth.getInstance().currentUser != null) {
+            SyncScheduler.requestNow(this)
+        }
+    }
 }
 
 @Composable

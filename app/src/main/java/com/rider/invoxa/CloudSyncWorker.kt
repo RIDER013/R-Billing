@@ -36,8 +36,11 @@ class CloudSyncWorker(
             val doc = docRef.get().await()
             val remotePayload = doc.getString("payload")
             if (remotePayload.isNullOrBlank()) {
-                upload(docRef, payload, hash)
-                prefs.edit().putString("last_hash_$uid", hash).putBoolean("conflict_$uid", false).apply()
+                if (uploadIfUnchanged(docRef, payload, hash, null)) {
+                    prefs.edit().putString("last_hash_$uid", hash).putBoolean("conflict_$uid", false).apply()
+                } else {
+                    prefs.edit().putBoolean("conflict_$uid", true).apply()
+                }
                 return Result.success()
             }
             val remoteHash = doc.getString("sha256") ?: sha256(remotePayload)
@@ -50,8 +53,11 @@ class CloudSyncWorker(
                     prefs.edit().putString("last_hash_$uid", remoteHash).putBoolean("conflict_$uid", false).apply()
                 }
                 baseline.isNotBlank() && remoteHash == baseline -> {
-                    upload(docRef, payload, hash)
-                    prefs.edit().putString("last_hash_$uid", hash).putBoolean("conflict_$uid", false).apply()
+                    if (uploadIfUnchanged(docRef, payload, hash, baseline)) {
+                        prefs.edit().putString("last_hash_$uid", hash).putBoolean("conflict_$uid", false).apply()
+                    } else {
+                        prefs.edit().putBoolean("conflict_$uid", true).apply()
+                    }
                 }
                 else -> {
                     prefs.edit().putBoolean("conflict_$uid", true).apply()
@@ -66,23 +72,38 @@ class CloudSyncWorker(
         }
     }
 
-    private suspend fun upload(
+    private suspend fun uploadIfUnchanged(
         ref: com.google.firebase.firestore.DocumentReference,
         payload: String,
-        hash: String
-    ) {
+        hash: String,
+        expectedRemoteHash: String?
+    ): Boolean {
         require(payload.toByteArray(Charsets.UTF_8).size <= 850_000) {
             "Cloud snapshot exceeds Firestore document limit."
         }
-        ref.set(
-            mapOf(
-                "format" to "r-billing-cloud-v1",
-                "payload" to payload,
-                "sha256" to hash,
-                "revision" to FieldValue.increment(1),
-                "updatedAt" to FieldValue.serverTimestamp()
+        return FirebaseFirestore.getInstance().runTransaction { transaction ->
+            val current = transaction.get(ref)
+            val currentPayload = current.getString("payload")
+            val currentHash = current.getString("sha256")
+                ?: currentPayload?.let { sha256(it) }
+            val unchanged = if (expectedRemoteHash == null) {
+                currentPayload.isNullOrBlank()
+            } else {
+                currentHash == expectedRemoteHash
+            }
+            if (!unchanged) return@runTransaction false
+            transaction.set(
+                ref,
+                mapOf(
+                    "format" to "r-billing-cloud-v1",
+                    "payload" to payload,
+                    "sha256" to hash,
+                    "revision" to FieldValue.increment(1),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
             )
-        ).await()
+            true
+        }.await()
     }
 
     private fun localMatchesRemote(local: String, remote: String) = local == remote
