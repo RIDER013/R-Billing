@@ -94,26 +94,27 @@ jobs:
           script: |
             set -eu
             DEVICE="$(adb devices | awk '/^emulator-[0-9]+[[:space:]]+device$/ {print $1; exit}')"
-            if [ -z "$DEVICE" ]; then
+            test -n "$DEVICE" || {
               echo "Emulator runner completed but no ready ADB device was listed."
               adb devices -l || true
               exit 1
-            fi
+            }
             adb -s "$DEVICE" wait-for-device
             BOOTED="$(adb -s "$DEVICE" shell getprop sys.boot_completed | tr -d '\\r')"
-            if [ "$BOOTED" != "1" ]; then
+            test "$BOOTED" = "1" || {
               echo "Emulator was present but Android boot was not complete."
               adb -s "$DEVICE" logcat -d -t 300 || true
               exit 1
-            fi
+            }
             gradle :app:installDebug
             adb -s "$DEVICE" shell am start -n com.rider.invoxa/.MainActivity
             sleep 10
-            if ! adb -s "$DEVICE" shell pidof com.rider.invoxa; then
+            PID="$(adb -s "$DEVICE" shell pidof com.rider.invoxa || true)"
+            test -n "$PID" || {
               echo "R-Billing process was not running after launch."
               adb -s "$DEVICE" logcat -d -t 500 || true
               exit 1
-            fi
+            }
 
       - name: Collect emulator diagnostics
         if: always()
