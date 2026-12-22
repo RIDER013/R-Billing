@@ -15,6 +15,10 @@ suspend fun convertQuotationToInvoice(db: AppDatabase, quotationId: Long): Long 
         require(quotation.totalPaise >= 0L && quotation.taxPaise >= 0L && quotation.discountPaise >= 0L) { "Invalid quotation totals" }
         val sourceItems = dao.getQuotationItems(quotation.id)
         require(sourceItems.isNotEmpty()) { "Quotation has no items" }
+        require(sourceItems.all { it.description.isNotBlank() && it.quantity.isFinite() && it.quantity > 0.0 && it.unitPricePaise >= 0L && it.lineTotalPaise >= 0L }) { "Invalid quotation item" }
+        val subtotal = sourceItems.fold(0L) { sum, item -> Math.addExact(sum, item.lineTotalPaise) }
+        val computedTotal = Math.subtractExact(Math.addExact(subtotal, quotation.taxPaise), quotation.discountPaise)
+        require(subtotal == quotation.subtotalPaise && computedTotal == quotation.totalPaise) { "Quotation totals do not match its items" }
         val invoice = Invoice(
             invoiceNumber = "RB-QT-${System.currentTimeMillis()}",
             customerId = quotation.customerId,
