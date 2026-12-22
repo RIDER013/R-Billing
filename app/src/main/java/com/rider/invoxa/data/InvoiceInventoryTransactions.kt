@@ -1,7 +1,6 @@
 package com.rider.invoxa.data
 
 import androidx.room.withTransaction
-import kotlinx.coroutines.flow.first
 
 /**
  * Saves an invoice and applies the inventory delta atomically.
@@ -10,6 +9,7 @@ import kotlinx.coroutines.flow.first
 suspend fun saveInvoiceWithInventory(db: AppDatabase, invoice: Invoice, items: List<InvoiceItem>): Long {
     require(items.isNotEmpty()) { "Invoice must contain at least one item" }
     require(items.all { it.quantity.isFinite() && it.quantity > 0.0 }) { "Invalid invoice quantity" }
+    var savedInvoiceId = invoice.id
     db.withTransaction {
         val previousItems = if (invoice.id > 0L) db.invoiceDao().getWithItems(invoice.id)?.items.orEmpty() else emptyList()
         previousItems.filter { it.productId != null }.groupBy { it.productId!! }.forEach { (productId, rows) ->
@@ -24,9 +24,10 @@ suspend fun saveInvoiceWithInventory(db: AppDatabase, invoice: Invoice, items: L
             require(required.isFinite() && product.stockQuantity >= required) { "Insufficient stock for ${product.name}" }
             db.productDao().update(product.copy(stockQuantity = product.stockQuantity - required, updatedAt = System.currentTimeMillis()))
         }
-        if (invoice.id == 0L) db.invoiceDao().insertInvoiceWithItems(invoice, items)
+        if (invoice.id == 0L) savedInvoiceId = db.invoiceDao().insertInvoiceWithItems(invoice, items)
         else db.invoiceDao().updateInvoiceWithItems(invoice, items)
-    }.let { if (invoice.id == 0L) db.invoiceDao().observeAll().first().first { it.invoiceNumber == invoice.invoiceNumber }.id else invoice.id }
+    }
+    return savedInvoiceId
 }
 
 suspend fun deleteInvoiceAndRestoreInventory(db: AppDatabase, invoiceId: Long) {
