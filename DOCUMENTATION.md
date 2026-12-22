@@ -60,6 +60,7 @@ R-Billing is a native Android billing and small-business operations app designed
 ### 2.8 Reports
 - Show recorded sales, payments received, outstanding balance, sales GST, purchase totals, purchase payments and dues, purchase GST, expenses and the difference between recorded sales and purchase GST.
 - Optional from/to date filters apply to invoice issue dates, purchase dates and expense dates. Payments received are summed from invoices in the selected invoice-date range; they are not filtered by individual payment receipt date.
+- Share the current report summary through Android text sharing.
 - These summaries are operational records, not official GST returns or tax advice.
 
 ### 2.9 RIDER Smart Assistant

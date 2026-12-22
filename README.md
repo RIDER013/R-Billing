@@ -15,7 +15,7 @@ R-Billing is an offline-first native Android billing and small-business operatio
 - Expense records with category, amount, date, payment method and notes; add, edit and delete.
 - Multi-item quotations with issue/valid-until dates, notes, tax and discount totals; edit, share as text and convert a quotation into an invoice.
 - Delivery challans with customers, reference/order number, notes and multiple item lines; edit, share challan details as text and create a linked invoice after entering selling prices.
-- Business summary reports with optional from/to date filters for invoice-date sales, purchase-date purchases and expense-date expenses, including payments recorded against filtered invoices, outstanding amounts, GST totals and expenses.
+- Business summary reports with optional from/to date filters for invoice-date sales, purchase-date purchases and expense-date expenses, including payments recorded against filtered invoices, outstanding amounts, GST totals and expenses; share the report summary as text.
 - RIDER Smart Assistant with offline, rule-based outstanding, overdue-payment and low-stock insights. It is not a generative AI model.
 - JSON backup export and restore for customers, products, invoices, payments, suppliers, purchases, expenses, quotations and delivery challans.
 - Local Room/SQLite storage; core billing and operations do not require an API key or account.
