@@ -123,16 +123,21 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
                 }
                 val db = com.rider.invoxa.data.AppDatabase.getInstance(applicationContext)
                 db.withTransaction {
-                    val invoice = db.invoiceDao().getById(invoiceId) ?: error("Invoice no longer exists")
-                    val balance = (invoice.totalPaise - invoice.paidPaise).coerceAtLeast(0L)
-                    require(verifiedAmountPaise <= balance) { "Invoice balance changed; payment needs manual reconciliation." }
-                    val paid = Math.addExact(invoice.paidPaise, verifiedAmountPaise)
-                    db.paymentDao().insert(com.rider.invoxa.data.Payment(
-                        invoiceId = invoiceId, amountPaise = verifiedAmountPaise, method = "Razorpay",
-                        note = "Verified online payment ID: $paymentId"
-                    ))
-                    db.invoiceDao().update(invoice.copy(paidPaise = paid,
-                        status = if (paid >= invoice.totalPaise) "PAID" else "PARTIAL"))
+                    val paymentNote = "Verified online payment ID: $paymentId"
+                    // The Worker verification endpoint is idempotent. Avoid recording the same
+                    // captured Razorpay payment twice if the checkout callback is replayed.
+                    if (db.paymentDao().findRazorpayPaymentByNote(paymentNote) == null) {
+                        val invoice = db.invoiceDao().getById(invoiceId) ?: error("Invoice no longer exists")
+                        val balance = (invoice.totalPaise - invoice.paidPaise).coerceAtLeast(0L)
+                        require(verifiedAmountPaise <= balance) { "Invoice balance changed; payment needs manual reconciliation." }
+                        val paid = Math.addExact(invoice.paidPaise, verifiedAmountPaise)
+                        db.paymentDao().insert(com.rider.invoxa.data.Payment(
+                            invoiceId = invoiceId, amountPaise = verifiedAmountPaise, method = "Razorpay",
+                            note = paymentNote
+                        ))
+                        db.invoiceDao().update(invoice.copy(paidPaise = paid,
+                            status = if (paid >= invoice.totalPaise) "PAID" else "PARTIAL"))
+                    }
                 }
                 android.widget.Toast.makeText(this@MainActivity, "Razorpay payment verified and recorded.", android.widget.Toast.LENGTH_LONG).show()
             } catch (error: Exception) {
