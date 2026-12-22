@@ -67,8 +67,13 @@ test("Razorpay webhook acknowledges duplicate event IDs without processing twice
     .map(value => value.toString(16).padStart(2, "0")).join("");
   let databaseWrites = 0;
   const DB = {
-    prepare() {
-      return { bind() { return { async run() { databaseWrites++; return { meta: { changes: 0 } }; } }; } };
+    prepare(sql) {
+      return { bind() {
+        return {
+          async first() { return sql.startsWith("SELECT event_id") ? { event_id: "evt-duplicate" } : null; },
+          async run() { databaseWrites++; return { meta: { changes: 1 } }; }
+        };
+      } };
     }
   };
   const response = await worker.fetch(new Request("https://example.test/razorpay/webhook", {
@@ -78,5 +83,5 @@ test("Razorpay webhook acknowledges duplicate event IDs without processing twice
   }), { RAZORPAY_WEBHOOK_SECRET: "test-secret", DB });
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { received: true, duplicate: true });
-  assert.equal(databaseWrites, 1);
+  assert.equal(databaseWrites, 0);
 });
