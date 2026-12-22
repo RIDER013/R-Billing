@@ -28,6 +28,7 @@ data class Invoice(
     val discountPaise: Long = 0,
     val totalPaise: Long = 0,
     val notes: String = "",
-    val status: String = "DRAFT",
-    val createdAt: Long = System.currentTimeMillis()
+    val status: String = "UNPAID",
+    val createdAt: Long = System.currentTimeMillis(),
+    val paidPaise: Long = 0
 )
