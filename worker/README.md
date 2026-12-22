@@ -14,7 +14,7 @@ Worker URL: https://r-billing.ridergeming170.workers.dev
 6. Keep all Razorpay secrets in Worker secrets only. Never put them in Android source, Gradle config, Firebase, or GitHub.
 
 ## Local validation
-Run `npm install`, `npm run check`, and `npm test` from this directory. The Node test suite checks the public health endpoint, CORS preflight, authentication rejection for order creation, and fail-closed webhook configuration. GitHub Actions runs these checks on every push.
+Run `npm install`, `npm run check`, and `npm test` from this directory. The Node test suite checks the public health endpoint, CORS preflight, authentication rejection for order creation, fail-closed webhook configuration, required Razorpay event IDs, invalid webhook signatures, and duplicate-event idempotency. Webhook event IDs are recorded before payment processing; repeated IDs are acknowledged without reprocessing. GitHub Actions runs these checks on every push.
 
 ## API
 - `GET /health` — public health check.
