@@ -4,451 +4,479 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
+import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
-import androidx.core.content.FileProvider
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.lightColorScheme
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.rider.invoxa.data.AppDatabase
-import com.rider.invoxa.data.Customer
-import com.rider.invoxa.data.Invoice
-import com.rider.invoxa.data.InvoiceItem
-import com.rider.invoxa.data.InvoiceWithItems
+import androidx.core.content.FileProvider
+import androidx.room.withTransaction
+import com.rider.invoxa.data.*
 import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.NumberFormat
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 
-private enum class AppScreen { HOME, CUSTOMERS, CUSTOMER_FORM, INVOICES, INVOICE_FORM }
-
-private data class InvoiceItemDraft(
-    val description: String = "",
-    val quantity: String = "1",
-    val unitPrice: String = ""
-)
+private enum class Screen { HOME, CUSTOMERS, CUSTOMER_FORM, INVOICES, INVOICE_FORM, BUSINESS }
+private data class DraftItem(val description: String = "", val quantity: String = "1", val price: String = "")
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val database = AppDatabase.getInstance(applicationContext)
-        setContent {
-            MaterialTheme(colorScheme = lightColorScheme()) {
-                RBillingApp(database)
-            }
-        }
+        val db = AppDatabase.getInstance(applicationContext)
+        setContent { MaterialTheme(colorScheme = lightColorScheme()) { BillingApp(db) } }
     }
 }
 
 @Composable
-private fun RBillingApp(database: AppDatabase) {
-    var screen by rememberSaveable { mutableStateOf(AppScreen.HOME.name) }
-    var editingCustomerId by rememberSaveable { mutableStateOf<Long?>(null) }
+private fun BillingApp(db: AppDatabase) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var screen by rememberSaveable { mutableStateOf(Screen.HOME.name) }
+    var customerToEdit by rememberSaveable { mutableStateOf<Long?>(null) }
+    var invoiceToEdit by rememberSaveable { mutableStateOf<Long?>(null) }
+    var historyCustomerId by rememberSaveable { mutableStateOf<Long?>(null) }
     var customerQuery by rememberSaveable { mutableStateOf("") }
     var invoiceQuery by rememberSaveable { mutableStateOf("") }
-    val customers by database.customerDao().observeAll().collectAsState(initial = emptyList())
-    val invoices by database.invoiceDao().observeAll().collectAsState(initial = emptyList())
-    val invoiceCount by database.invoiceDao().observeCount().collectAsState(initial = 0)
-    val totalBilledPaise by database.invoiceDao().observeTotalPaise().collectAsState(initial = 0L)
-    val scope = rememberCoroutineScope()
-    val context = LocalContext.current
+    var paymentInvoice by remember { mutableStateOf<Invoice?>(null) }
+    var paymentText by remember { mutableStateOf("") }
+    var businessName by rememberSaveable { mutableStateOf(context.getSharedPreferences("business_profile", 0).getString("name", "").orEmpty()) }
+    var businessAddress by rememberSaveable { mutableStateOf(context.getSharedPreferences("business_profile", 0).getString("address", "").orEmpty()) }
+    var businessPhone by rememberSaveable { mutableStateOf(context.getSharedPreferences("business_profile", 0).getString("phone", "").orEmpty()) }
+    var businessGstin by rememberSaveable { mutableStateOf(context.getSharedPreferences("business_profile", 0).getString("gstin", "").orEmpty()) }
 
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(modifier = Modifier.fillMaxSize().padding(20.dp)) {
-            Text("RIDER", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+    val customers by db.customerDao().observeAll().collectAsState(initial = emptyList())
+    val invoices by db.invoiceDao().observeAll().collectAsState(initial = emptyList())
+    val count by db.invoiceDao().observeCount().collectAsState(initial = 0)
+    val billed by db.invoiceDao().observeTotalPaise().collectAsState(initial = 0L)
+    val paid by db.invoiceDao().observePaidPaise().collectAsState(initial = 0L)
+    val outstanding by db.invoiceDao().observeOutstandingPaise().collectAsState(initial = 0L)
+
+    var backupPayload by remember { mutableStateOf("") }
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) runCatching {
+            context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(backupPayload) }
+                ?: error("Cannot write backup file")
+        }.onSuccess { Toast.makeText(context, "Backup exported", Toast.LENGTH_LONG).show() }
+            .onFailure { Toast.makeText(context, "Backup failed: \${it.message}", Toast.LENGTH_LONG).show() }
+    }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            runCatching { restoreBackup(context, db, uri) }
+                .onSuccess { Toast.makeText(context, "Backup imported", Toast.LENGTH_LONG).show() }
+                .onFailure { Toast.makeText(context, "Restore failed: \${it.message}", Toast.LENGTH_LONG).show() }
+        }
+    }
+
+    Surface(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().padding(18.dp)) {
+            Text("RIDER", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
             Text("R-Billing", style = MaterialTheme.typography.headlineMedium)
-            Spacer(Modifier.height(16.dp))
-            when (AppScreen.valueOf(screen)) {
-                AppScreen.HOME -> {
-                    Text("Offline billing workspace", style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(12.dp))
+            when (Screen.valueOf(screen)) {
+                Screen.HOME -> {
+                    Text("Offline billing workspace")
+                    Spacer(Modifier.height(10.dp))
                     Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(16.dp)) {
-                            Text("Customers: ${customers.size}")
-                            Text("Invoices: $invoiceCount")
-                            Spacer(Modifier.height(8.dp))
-                            Text("Total billed", style = MaterialTheme.typography.labelLarge)
-                            Text(formatRupees(totalBilledPaise), style = MaterialTheme.typography.headlineSmall)
+                        Column(Modifier.padding(14.dp)) {
+                            Text("Customers: \${customers.size}     Invoices: $count")
+                            Text("Total billed: \${rupees(billed)}")
+                            Text("Received: \${rupees(paid)}")
+                            Text("Outstanding: \${rupees(outstanding)}", style = MaterialTheme.typography.titleMedium)
                         }
                     }
-                    Spacer(Modifier.height(12.dp))
-                    Button(onClick = { screen = AppScreen.CUSTOMERS.name }, modifier = Modifier.fillMaxWidth()) { Text("Manage customers") }
-                    Button(onClick = { screen = AppScreen.INVOICES.name }, modifier = Modifier.fillMaxWidth()) { Text("View invoices") }
-                    Button(onClick = { screen = AppScreen.INVOICE_FORM.name }, modifier = Modifier.fillMaxWidth()) { Text("Create invoice") }
+                    Spacer(Modifier.height(10.dp))
+                    Button(onClick = { screen = Screen.CUSTOMERS.name }, Modifier.fillMaxWidth()) { Text("Customers") }
+                    Button(onClick = { invoiceToEdit = null; screen = Screen.INVOICE_FORM.name }, Modifier.fillMaxWidth()) { Text("Create invoice") }
+                    Button(onClick = { screen = Screen.INVOICES.name }, Modifier.fillMaxWidth()) { Text("Invoice history") }
+                    OutlinedButton(onClick = { screen = Screen.BUSINESS.name }, Modifier.fillMaxWidth()) { Text("Business profile") }
+                    OutlinedButton(onClick = {
+                        scope.launch {
+                            runCatching { backupPayload = createBackup(db); exportLauncher.launch("r-billing-backup.json") }
+                                .onFailure { Toast.makeText(context, "Backup failed: \${it.message}", Toast.LENGTH_LONG).show() }
+                        }
+                    }, Modifier.fillMaxWidth()) { Text("Export backup") }
+                    OutlinedButton(onClick = { importLauncher.launch(arrayOf("application/json", "text/*")) }, Modifier.fillMaxWidth()) { Text("Restore backup") }
                 }
-                AppScreen.CUSTOMERS -> {
+                Screen.BUSINESS -> {
+                    Text("Business profile", style = MaterialTheme.typography.titleLarge)
+                    OutlinedTextField(businessName, { businessName = it }, label = { Text("Business name") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(businessAddress, { businessAddress = it }, label = { Text("Business address") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(businessPhone, { businessPhone = it }, label = { Text("Business phone") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(businessGstin, { businessGstin = it }, label = { Text("GSTIN") }, modifier = Modifier.fillMaxWidth())
+                    Button(onClick = {
+                        context.getSharedPreferences("business_profile", 0).edit()
+                            .putString("name", businessName).putString("address", businessAddress)
+                            .putString("phone", businessPhone).putString("gstin", businessGstin).apply()
+                        Toast.makeText(context, "Business profile saved", Toast.LENGTH_SHORT).show()
+                        screen = Screen.HOME.name
+                    }, Modifier.fillMaxWidth()) { Text("Save profile") }
+                    TextButton(onClick = { screen = Screen.HOME.name }) { Text("Back") }
+                }
+                Screen.CUSTOMERS -> {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("Customers", style = MaterialTheme.typography.titleLarge)
-                        TextButton(onClick = { editingCustomerId = null; screen = AppScreen.CUSTOMER_FORM.name }) { Text("Add") }
+                        TextButton(onClick = { customerToEdit = null; screen = Screen.CUSTOMER_FORM.name }) { Text("Add") }
                     }
-                    OutlinedTextField(
-                        value = customerQuery,
-                        onValueChange = { customerQuery = it },
-                        label = { Text("Search name, phone or email") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
-                    )
-                    val filteredCustomers = customers.filter {
-                        it.name.contains(customerQuery, ignoreCase = true) ||
-                            it.phone.contains(customerQuery, ignoreCase = true) ||
-                            it.email.contains(customerQuery, ignoreCase = true)
-                    }
+                    OutlinedTextField(customerQuery, { customerQuery = it }, label = { Text("Search name, phone or email") }, modifier = Modifier.fillMaxWidth())
                     LazyColumn(Modifier.weight(1f)) {
-                        items(filteredCustomers, key = { it.id }) { customer ->
+                        items(customers.filter { it.name.contains(customerQuery, true) || it.phone.contains(customerQuery, true) || it.email.contains(customerQuery, true) }, key = { it.id }) { customer ->
                             Card(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                                Column(Modifier.padding(12.dp)) {
+                                Column(Modifier.padding(10.dp)) {
                                     Text(customer.name, style = MaterialTheme.typography.titleMedium)
-                                    if (customer.phone.isNotBlank()) Text(customer.phone)
-                                    if (customer.email.isNotBlank()) Text(customer.email)
+                                    Text(customer.phone)
                                     Row {
-                                        TextButton(onClick = { editingCustomerId = customer.id; screen = AppScreen.CUSTOMER_FORM.name }) { Text("Edit") }
+                                        TextButton(onClick = { customerToEdit = customer.id; screen = Screen.CUSTOMER_FORM.name }) { Text("Edit") }
+                                        TextButton(onClick = { historyCustomerId = customer.id; screen = Screen.INVOICES.name; customerQuery = customer.name }) { Text("Invoice history") }
                                         TextButton(onClick = {
-                                            scope.launch {
-                                                runCatching { database.customerDao().delete(customer) }
-                                                    .onFailure { Toast.makeText(context, "Customer delete failed: " + (it.message ?: "Unknown error"), Toast.LENGTH_LONG).show() }
-                                            }
+                                            scope.launch { runCatching { db.customerDao().delete(customer) }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() } }
                                         }) { Text("Delete") }
                                     }
                                 }
                             }
                         }
                     }
-                    TextButton(onClick = { screen = AppScreen.HOME.name }) { Text("Back") }
+                    TextButton(onClick = { screen = Screen.HOME.name }) { Text("Back") }
                 }
-                AppScreen.CUSTOMER_FORM -> {
-                    CustomerForm(
-                        existing = customers.firstOrNull { it.id == editingCustomerId },
-                        onSave = { customer ->
+                Screen.CUSTOMER_FORM -> {
+                    CustomerEditor(customers.firstOrNull { it.id == customerToEdit }, onCancel = { screen = Screen.CUSTOMERS.name }) { customer ->
+                        scope.launch {
+                            runCatching { if (customer.id == 0L) db.customerDao().insert(customer) else db.customerDao().update(customer) }
+                                .onSuccess { screen = Screen.CUSTOMERS.name }
+                                .onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() }
+                        }
+                    }
+                }
+                Screen.INVOICE_FORM -> {
+                    InvoiceEditor(
+                        customers = customers,
+                        existing = invoices.firstOrNull { it.id == invoiceToEdit },
+                        loadItems = { id -> db.invoiceDao().getWithItems(id)?.items.orEmpty() },
+                        onCancel = { screen = Screen.INVOICES.name },
+                        onSave = { invoice, items ->
                             scope.launch {
                                 runCatching {
-                                    if (customer.id == 0L) database.customerDao().insert(customer)
-                                    else database.customerDao().update(customer)
-                                }.onSuccess { screen = AppScreen.CUSTOMERS.name }
-                                    .onFailure { Toast.makeText(context, "Customer save failed: " + (it.message ?: "Unknown error"), Toast.LENGTH_LONG).show() }
+                                    if (invoice.id == 0L) db.invoiceDao().insertInvoiceWithItems(invoice, items)
+                                    else db.invoiceDao().updateInvoiceWithItems(invoice, items)
+                                }.onSuccess { screen = Screen.INVOICES.name }
+                                    .onFailure { Toast.makeText(context, "Save failed: \${it.message}", Toast.LENGTH_LONG).show() }
                             }
-                        },
-                        onCancel = { screen = AppScreen.CUSTOMERS.name }
+                        }
                     )
                 }
-                AppScreen.INVOICES -> {
-                    Text("Invoices", style = MaterialTheme.typography.titleLarge)
-                    OutlinedTextField(
-                        value = invoiceQuery,
-                        onValueChange = { invoiceQuery = it },
-                        label = { Text("Search invoice number or customer") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
-                    )
-                    val filteredInvoices = invoices.filter { invoice ->
-                        val customerName = customers.firstOrNull { it.id == invoice.customerId }?.name.orEmpty()
-                        invoice.invoiceNumber.contains(invoiceQuery, ignoreCase = true) ||
-                            customerName.contains(invoiceQuery, ignoreCase = true)
+                Screen.INVOICES -> {
+                    Text(if (historyCustomerId == null) "Invoice history" else "Customer invoice history", style = MaterialTheme.typography.titleLarge)
+                    OutlinedTextField(invoiceQuery, { invoiceQuery = it }, label = { Text("Search invoice or customer") }, modifier = Modifier.fillMaxWidth())
+                    val shown = invoices.filter { inv ->
+                        val name = customers.firstOrNull { it.id == inv.customerId }?.name.orEmpty()
+                        (historyCustomerId == null || inv.customerId == historyCustomerId) &&
+                            (inv.invoiceNumber.contains(invoiceQuery, true) || name.contains(invoiceQuery, true))
                     }
                     LazyColumn(Modifier.weight(1f)) {
-                        items(filteredInvoices, key = { it.id }) { invoice ->
+                        items(shown, key = { it.id }) { invoice ->
                             val customer = customers.firstOrNull { it.id == invoice.customerId }
+                            val balance = (invoice.totalPaise - invoice.paidPaise).coerceAtLeast(0)
                             Card(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                                Column(Modifier.padding(12.dp)) {
+                                Column(Modifier.padding(10.dp)) {
                                     Text(invoice.invoiceNumber, style = MaterialTheme.typography.titleMedium)
                                     Text(customer?.name ?: "Walk-in customer")
-                                    Text("Total: ${formatRupees(invoice.totalPaise)}")
-                                    Text("Status: ${invoice.status}")
-                                    TextButton(onClick = {
-                                        scope.launch {
-                                            runCatching {
-                                                val data = database.invoiceDao().getWithItems(invoice.id) ?: error("Invoice data not found")
-                                                shareInvoicePdf(context, data, customer?.name ?: "Walk-in customer")
-                                            }.onFailure {
-                                                Toast.makeText(context, "PDF share failed: " + (it.message ?: "Unknown error"), Toast.LENGTH_LONG).show()
+                                    Text("Total \${rupees(invoice.totalPaise)}  •  Paid \${rupees(invoice.paidPaise)}")
+                                    Text("Balance \${rupees(balance)}  •  \${invoice.status}")
+                                    invoice.dueDate?.let { Text("Due: \${dateText(it)}") }
+                                    Row {
+                                        TextButton(onClick = { invoiceToEdit = invoice.id; screen = Screen.INVOICE_FORM.name }) { Text("Edit") }
+                                        TextButton(onClick = { paymentInvoice = invoice; paymentText = "" }) { Text("Record payment") }
+                                        TextButton(onClick = {
+                                            scope.launch {
+                                                runCatching { db.invoiceDao().getWithItems(invoice.id)?.let { sharePdf(context, it, customer?.name ?: "Walk-in customer", businessName, businessAddress, businessPhone, businessGstin) } }
+                                                    .onFailure { Toast.makeText(context, "PDF failed: \${it.message}", Toast.LENGTH_LONG).show() }
                                             }
-                                        }
-                                    }) { Text("Share PDF") }
+                                        }) { Text("PDF") }
+                                        TextButton(onClick = {
+                                            scope.launch { runCatching { db.invoiceDao().delete(invoice) }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() } }
+                                        }) { Text("Delete") }
+                                    }
                                 }
                             }
                         }
                     }
                     Row {
-                        TextButton(onClick = { screen = AppScreen.HOME.name }) { Text("Back") }
+                        TextButton(onClick = { historyCustomerId = null; invoiceQuery = ""; screen = Screen.HOME.name }) { Text("Back") }
                         Spacer(Modifier.weight(1f))
-                        Button(onClick = { screen = AppScreen.INVOICE_FORM.name }) { Text("Create invoice") }
+                        Button(onClick = { invoiceToEdit = null; screen = Screen.INVOICE_FORM.name }) { Text("New invoice") }
                     }
-                }
-                AppScreen.INVOICE_FORM -> {
-                    InvoiceForm(
-                        customers = customers,
-                        onSave = { invoice, items ->
-                            scope.launch {
-                                runCatching { database.invoiceDao().insertInvoiceWithItems(invoice, items) }
-                                    .onSuccess { screen = AppScreen.INVOICES.name }
-                                    .onFailure { Toast.makeText(context, "Invoice save failed: " + (it.message ?: "Unknown error"), Toast.LENGTH_LONG).show() }
-                            }
-                        },
-                        onCancel = { screen = AppScreen.INVOICES.name }
-                    )
                 }
             }
         }
     }
+
+    paymentInvoice?.let { invoice ->
+        AlertDialog(
+            onDismissRequest = { paymentInvoice = null },
+            title = { Text("Record payment") },
+            text = {
+                Column {
+                    Text("Balance: \${rupees((invoice.totalPaise - invoice.paidPaise).coerceAtLeast(0))}")
+                    OutlinedTextField(paymentText, { paymentText = it }, label = { Text("Amount received (₹)") })
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val amount = money(paymentText)
+                    val balance = (invoice.totalPaise - invoice.paidPaise).coerceAtLeast(0)
+                    if (amount == null || amount <= 0 || amount > balance) {
+                        Toast.makeText(context, "Enter a valid amount within balance", Toast.LENGTH_LONG).show()
+                    } else scope.launch {
+                        val newPaid = invoice.paidPaise + amount
+                        db.invoiceDao().update(invoice.copy(paidPaise = newPaid, status = if (newPaid >= invoice.totalPaise) "PAID" else "PARTIAL"))
+                        paymentInvoice = null
+                    }
+                }) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { paymentInvoice = null }) { Text("Cancel") } }
+        )
+    }
 }
 
 @Composable
-private fun ColumnScope.CustomerForm(
-    existing: Customer?,
-    onSave: (Customer) -> Unit,
-    onCancel: () -> Unit
-) {
+private fun CustomerEditor(existing: Customer?, onCancel: () -> Unit, onSave: (Customer) -> Unit) {
     var name by rememberSaveable(existing?.id) { mutableStateOf(existing?.name.orEmpty()) }
     var phone by rememberSaveable(existing?.id) { mutableStateOf(existing?.phone.orEmpty()) }
     var email by rememberSaveable(existing?.id) { mutableStateOf(existing?.email.orEmpty()) }
     var address by rememberSaveable(existing?.id) { mutableStateOf(existing?.address.orEmpty()) }
-    var taxNumber by rememberSaveable(existing?.id) { mutableStateOf(existing?.taxNumber.orEmpty()) }
-
-    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+    var gst by rememberSaveable(existing?.id) { mutableStateOf(existing?.taxNumber.orEmpty()) }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Text(if (existing == null) "Add customer" else "Edit customer", style = MaterialTheme.typography.titleLarge)
-        OutlinedTextField(name, { name = it }, label = { Text("Customer name *") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(name, { name = it }, label = { Text("Name *") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(phone, { phone = it }, label = { Text("Phone") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(email, { email = it }, label = { Text("Email") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(address, { address = it }, label = { Text("Address") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(taxNumber, { taxNumber = it }, label = { Text("Tax number") }, modifier = Modifier.fillMaxWidth())
-        Spacer(Modifier.height(12.dp))
-        Button(
-            onClick = {
-                onSave(Customer(id = existing?.id ?: 0L, name = name.trim(), phone = phone.trim(), email = email.trim(), address = address.trim(), taxNumber = taxNumber.trim(), createdAt = existing?.createdAt ?: System.currentTimeMillis()))
-            },
-            enabled = name.isNotBlank(),
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("Save customer") }
+        OutlinedTextField(gst, { gst = it }, label = { Text("GST / Tax number") }, modifier = Modifier.fillMaxWidth())
+        Button(onClick = { onSave(Customer(existing?.id ?: 0L, name.trim(), phone.trim(), email.trim(), address.trim(), gst.trim(), existing?.createdAt ?: System.currentTimeMillis())) }, enabled = name.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Save customer") }
         TextButton(onClick = onCancel) { Text("Cancel") }
     }
 }
 
 @Composable
-private fun ColumnScope.InvoiceForm(
+private fun InvoiceEditor(
     customers: List<Customer>,
-    onSave: (Invoice, List<InvoiceItem>) -> Unit,
-    onCancel: () -> Unit
+    existing: Invoice?,
+    loadItems: suspend (Long) -> List<InvoiceItem>,
+    onCancel: () -> Unit,
+    onSave: (Invoice, List<InvoiceItem>) -> Unit
 ) {
-    var selectedCustomerId by rememberSaveable { mutableStateOf<Long?>(null) }
-    var customerMenu by remember { mutableStateOf(false) }
-    val draftItems = remember { mutableStateListOf(InvoiceItemDraft()) }
-    var taxText by rememberSaveable { mutableStateOf("0") }
-    var discountText by rememberSaveable { mutableStateOf("0") }
-
-    val calculations = draftItems.map { draft ->
-        val quantity = draft.quantity.toDoubleOrNull()?.takeIf { it.isFinite() && it > 0 } ?: 0.0
-        val unitPaise = moneyToPaise(draft.unitPrice) ?: 0L
-        Triple(quantity, unitPaise, (quantity * unitPaise).toLong())
-    }
-    val subtotal = calculations.sumOf { it.third }
-    val taxRate = taxText.toDoubleOrNull()?.takeIf { it.isFinite() } ?: -1.0
-    val taxValid = taxRate in 0.0..100.0
-    val tax = if (taxValid) (subtotal * taxRate / 100.0).toLong() else 0L
-    val discount = moneyToPaise(discountText) ?: -1L
-    val maxDiscount = subtotal + tax
-    val discountValid = discount in 0..maxDiscount
-    val total = (subtotal + tax - discount.coerceAtLeast(0)).coerceAtLeast(0)
-    val selectedCustomer = customers.firstOrNull { it.id == selectedCustomerId }
-    val itemsValid = draftItems.isNotEmpty() && draftItems.all { draft ->
-        val quantity = draft.quantity.toDoubleOrNull()
-        val price = moneyToPaise(draft.unitPrice)
-        draft.description.isNotBlank() && quantity != null && quantity.isFinite() && quantity > 0 &&
-            price != null && price >= 0
-    }
-
-    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-        Text("Create invoice", style = MaterialTheme.typography.titleLarge)
-        Spacer(Modifier.height(8.dp))
-        OutlinedButton(onClick = { customerMenu = true }, modifier = Modifier.fillMaxWidth()) {
-            Text(selectedCustomer?.name ?: "Select customer (optional)")
+    var customerId by rememberSaveable(existing?.id) { mutableStateOf(existing?.customerId) }
+    var menu by remember { mutableStateOf(false) }
+    var taxText by rememberSaveable(existing?.id) { mutableStateOf(if (existing == null || existing.subtotalPaise == 0L) "0" else ((existing.taxPaise * 100.0) / existing.subtotalPaise).toString()) }
+    var discountText by rememberSaveable(existing?.id) { mutableStateOf(if (existing == null) "0" else (existing.discountPaise / 100.0).toString()) }
+    var dueText by rememberSaveable(existing?.id) { mutableStateOf(existing?.dueDate?.let { dateText(it) }.orEmpty()) }
+    var notes by rememberSaveable(existing?.id) { mutableStateOf(existing?.notes.orEmpty()) }
+    var items by remember(existing?.id) { mutableStateOf(listOf(DraftItem())) }
+    LaunchedEffect(existing?.id) {
+        if (existing != null) {
+            val old = loadItems(existing.id)
+            if (old.isNotEmpty()) items = old.map { DraftItem(it.description, it.quantity.toString(), (it.unitPricePaise / 100.0).toString()) }
         }
-        DropdownMenu(expanded = customerMenu, onDismissRequest = { customerMenu = false }) {
-            DropdownMenuItem(text = { Text("Walk-in customer") }, onClick = { selectedCustomerId = null; customerMenu = false })
-            customers.forEach { customer ->
-                DropdownMenuItem(text = { Text(customer.name) }, onClick = { selectedCustomerId = customer.id; customerMenu = false })
-            }
+    }
+    val amounts = items.map { d ->
+        val qty = d.quantity.toDoubleOrNull()?.takeIf { it.isFinite() && it > 0 } ?: 0.0
+        val price = money(d.price) ?: 0L
+        qty to (qty * price).toLong()
+    }
+    val subtotal = amounts.sumOf { it.second }
+    val rate = taxText.toDoubleOrNull()
+    val taxValid = rate != null && rate.isFinite() && rate in 0.0..100.0
+    val tax = if (taxValid) (subtotal * rate!! / 100.0).toLong() else 0L
+    val discount = money(discountText)
+    val valid = items.isNotEmpty() && items.all { it.description.isNotBlank() && (it.quantity.toDoubleOrNull()?.let { q -> q.isFinite() && q > 0 } == true) && money(it.price) != null } &&
+        taxValid && discount != null && discount <= subtotal + tax && (dueText.isBlank() || parseDate(dueText) != null)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Text(if (existing == null) "Create invoice" else "Edit invoice", style = MaterialTheme.typography.titleLarge)
+        OutlinedButton(onClick = { menu = true }, modifier = Modifier.fillMaxWidth()) { Text(customers.firstOrNull { it.id == customerId }?.name ?: "Walk-in customer") }
+        DropdownMenu(menu, { menu = false }) {
+            DropdownMenuItem(text = { Text("Walk-in customer") }, onClick = { customerId = null; menu = false })
+            customers.forEach { c -> DropdownMenuItem(text = { Text(c.name) }, onClick = { customerId = c.id; menu = false }) }
         }
-
-        draftItems.forEachIndexed { index, draft ->
-            Card(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
-                Column(Modifier.padding(12.dp)) {
+        items.forEachIndexed { index, item ->
+            Card(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                Column(Modifier.padding(10.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Item ${index + 1}", style = MaterialTheme.typography.titleMedium)
-                        if (draftItems.size > 1) {
-                            TextButton(onClick = { draftItems.removeAt(index) }) { Text("Remove") }
-                        }
+                        Text("Item \${index + 1}")
+                        if (items.size > 1) TextButton(onClick = { items = items.toMutableList().also { it.removeAt(index) } }) { Text("Remove") }
                     }
-                    OutlinedTextField(
-                        value = draft.description,
-                        onValueChange = { draftItems[index] = draftItems[index].copy(description = it) },
-                        label = { Text("Item description *") },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = draft.quantity,
-                        onValueChange = { draftItems[index] = draftItems[index].copy(quantity = it) },
-                        label = { Text("Quantity") },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = draft.unitPrice,
-                        onValueChange = { draftItems[index] = draftItems[index].copy(unitPrice = it) },
-                        label = { Text("Unit price (₹)") },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Text("Line total: ${formatRupees(calculations[index].third)}")
+                    OutlinedTextField(item.description, { v -> items = items.toMutableList().also { it[index] = item.copy(description = v) } }, label = { Text("Description") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(item.quantity, { v -> items = items.toMutableList().also { it[index] = item.copy(quantity = v) } }, label = { Text("Quantity") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(item.price, { v -> items = items.toMutableList().also { it[index] = item.copy(price = v) } }, label = { Text("Unit price ₹") }, modifier = Modifier.fillMaxWidth())
+                    Text("Line total: \${rupees(amounts[index].second)}")
                 }
             }
         }
-        OutlinedButton(
-            onClick = { draftItems.add(InvoiceItemDraft()) },
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("Add another item") }
-
-        OutlinedTextField(value = taxText, onValueChange = { taxText = it }, label = { Text("Tax / GST (%)") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(value = discountText, onValueChange = { discountText = it }, label = { Text("Discount (₹)") }, modifier = Modifier.fillMaxWidth())
-        Spacer(Modifier.height(12.dp))
-        Text("Subtotal: ${formatRupees(subtotal)}")
-        Text("Tax: ${formatRupees(tax)}")
-        Text("Discount: ${formatRupees(discount.coerceAtLeast(0))}")
-        Text("Total: ${formatRupees(total)}", style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(12.dp))
-        Button(
-            onClick = {
-                val invoice = Invoice(
-                    invoiceNumber = "RB-${System.currentTimeMillis()}",
-                    customerId = selectedCustomerId,
-                    subtotalPaise = subtotal,
-                    taxPaise = tax,
-                    discountPaise = discount,
-                    totalPaise = total
-                )
-                val invoiceItems = draftItems.map { draft ->
-                    val quantity = draft.quantity.toDouble()
-                    val unitPaise = moneyToPaise(draft.unitPrice)!!
-                    InvoiceItem(
-                        invoiceId = 0,
-                        description = draft.description.trim(),
-                        quantity = quantity,
-                        unitPricePaise = unitPaise,
-                        lineTotalPaise = (quantity * unitPaise).toLong()
-                    )
-                }
-                onSave(invoice, invoiceItems)
-            },
-            enabled = itemsValid && taxValid && discountValid,
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("Save invoice") }
+        OutlinedButton(onClick = { items = items + DraftItem() }, modifier = Modifier.fillMaxWidth()) { Text("Add item") }
+        OutlinedTextField(taxText, { taxText = it }, label = { Text("GST / Tax %") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(discountText, { discountText = it }, label = { Text("Discount ₹") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(dueText, { dueText = it }, label = { Text("Due date (yyyy-MM-dd)") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(notes, { notes = it }, label = { Text("Invoice notes") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+        Text("Subtotal: \${rupees(subtotal)}")
+        Text("Tax: \${rupees(tax)}")
+        Text("Total: \${rupees((subtotal + tax - (discount ?: 0)).coerceAtLeast(0))}", style = MaterialTheme.typography.titleMedium)
+        Button(onClick = {
+            val total = subtotal + tax - discount!!
+            val inv = Invoice(
+                id = existing?.id ?: 0L,
+                invoiceNumber = existing?.invoiceNumber ?: "RB-\${System.currentTimeMillis()}",
+                customerId = customerId,
+                issueDate = existing?.issueDate ?: System.currentTimeMillis(),
+                dueDate = if (dueText.isBlank()) null else parseDate(dueText),
+                subtotalPaise = subtotal, taxPaise = tax, discountPaise = discount,
+                totalPaise = total, notes = notes.trim(),
+                status = existing?.status ?: "UNPAID",
+                createdAt = existing?.createdAt ?: System.currentTimeMillis(),
+                paidPaise = (existing?.paidPaise ?: 0L).coerceAtMost(total)
+            )
+            val rows = items.mapIndexed { i, d ->
+                val qty = d.quantity.toDouble()
+                val price = money(d.price)!!
+                InvoiceItem(invoiceId = inv.id, description = d.description.trim(), quantity = qty, unitPricePaise = price, lineTotalPaise = amounts[i].second)
+            }
+            onSave(inv, rows)
+        }, enabled = valid, modifier = Modifier.fillMaxWidth()) { Text("Save invoice") }
         TextButton(onClick = onCancel) { Text("Cancel") }
     }
 }
 
-private fun moneyToPaise(value: String): Long? =
-    runCatching {
-        BigDecimal(value.trim())
-            .multiply(BigDecimal(100))
-            .setScale(0, RoundingMode.HALF_UP)
-            .longValueExact()
-    }.getOrNull()?.takeIf { it >= 0L }
+private fun money(s: String): Long? = runCatching {
+    BigDecimal(s.trim()).multiply(BigDecimal(100)).setScale(0, RoundingMode.HALF_UP).longValueExact()
+}.getOrNull()?.takeIf { it >= 0 }
+private fun rupees(paise: Long): String = NumberFormat.getCurrencyInstance(Locale("en", "IN")).format(paise / 100.0)
+private fun dateText(ms: Long): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(ms))
+private fun parseDate(s: String): Long? = runCatching {
+    SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { isLenient = false }.parse(s)?.time
+}.getOrNull()
 
-private fun formatRupees(paise: Long): String =
-    NumberFormat.getCurrencyInstance(Locale("en", "IN")).format(paise / 100.0)
-
-private fun shareInvoicePdf(context: Context, data: InvoiceWithItems, customerName: String) {
-    val directory = File(context.cacheDir, "shared_invoices").apply {
-        if (!exists() && !mkdirs()) error("Could not create invoice cache directory")
-    }
-    val safeName = data.invoice.invoiceNumber.replace(Regex("[^A-Za-z0-9._-]"), "_")
-    val file = File(directory, "$safeName.pdf")
-    val document = PdfDocument()
+private fun sharePdf(context: Context, data: InvoiceWithItems, customer: String, name: String, address: String, phone: String, gstin: String) {
+    val folder = File(context.cacheDir, "shared_invoices").apply { mkdirs() }
+    val file = File(folder, data.invoice.invoiceNumber.replace(Regex("[^A-Za-z0-9._-]"), "_") + ".pdf")
+    val pdf = PdfDocument()
     try {
+        val info = PdfDocument.PageInfo.Builder(595, 842, 1).create()
+        val page = pdf.startPage(info)
+        val canvas = page.canvas
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        var pageNumber = 0
-        var page: PdfDocument.Page? = null
-        var canvas: android.graphics.Canvas? = null
-        var y = 55f
-        fun startPage() {
-            pageNumber += 1
-            val info = PdfDocument.PageInfo.Builder(595, 842, pageNumber).create()
-            page = document.startPage(info)
-            canvas = page!!.canvas
-            y = 55f
-        }
-        fun finishCurrentPage() {
-            page?.let { document.finishPage(it) }
-            page = null
-            canvas = null
-        }
-        fun line(value: String, size: Float = 16f, bold: Boolean = false) {
-            if (page == null) startPage()
-            if (y + size + 16f > 800f) { finishCurrentPage(); startPage() }
+        var y = 52f
+        fun draw(s: String, size: Float = 13f, bold: Boolean = false) {
             paint.textSize = size
             paint.isFakeBoldText = bold
-            canvas!!.drawText(value.take(75), 40f, y, paint)
+            canvas.drawText(s.take(78), 40f, y, paint)
             y += size + 12f
         }
-        startPage()
-        line("R-Billing Invoice", 24f, true)
-        line("Invoice: ${data.invoice.invoiceNumber}", 14f)
-        line("Customer: $customerName", 14f)
-        line("Date: ${java.text.DateFormat.getDateInstance().format(java.util.Date(data.invoice.issueDate))}", 14f)
-        y += 12f
-        line("Items", 18f, true)
+        draw(if (name.isBlank()) "R-Billing" else name, 23f, true)
+        if (address.isNotBlank()) draw(address)
+        if (phone.isNotBlank()) draw("Phone: $phone")
+        if (gstin.isNotBlank()) draw("GSTIN: $gstin")
+        y += 8
+        draw("TAX INVOICE", 19f, true)
+        draw("Invoice: \${data.invoice.invoiceNumber}")
+        draw("Customer: $customer")
+        draw("Date: \${dateText(data.invoice.issueDate)}")
+        data.invoice.dueDate?.let { draw("Due date: \${dateText(it)}") }
+        y += 8
+        draw("ITEMS", 15f, true)
         data.items.forEach { item ->
-            line("${item.description}  x ${item.quantity}  ${formatRupees(item.lineTotalPaise)}", 12f)
+            if (y > 760f) return@forEach
+            draw("\${item.description} | Qty \${item.quantity} | \${rupees(item.lineTotalPaise)}", 11f)
         }
-        y += 16f
-        line("Subtotal: ${formatRupees(data.invoice.subtotalPaise)}", 14f)
-        line("Tax: ${formatRupees(data.invoice.taxPaise)}", 14f)
-        line("Discount: ${formatRupees(data.invoice.discountPaise)}", 14f)
-        line("Total: ${formatRupees(data.invoice.totalPaise)}", 20f, true)
-        finishCurrentPage()
-        file.outputStream().use { output -> document.writeTo(output) }
-    } finally {
-        document.close()
+        y += 8
+        draw("Subtotal: \${rupees(data.invoice.subtotalPaise)}")
+        draw("Tax: \${rupees(data.invoice.taxPaise)}")
+        draw("Discount: \${rupees(data.invoice.discountPaise)}")
+        draw("Total: \${rupees(data.invoice.totalPaise)}", 18f, true)
+        draw("Paid: \${rupees(data.invoice.paidPaise)}")
+        draw("Balance: \${rupees((data.invoice.totalPaise - data.invoice.paidPaise).coerceAtLeast(0))}")
+        if (data.invoice.notes.isNotBlank()) draw("Notes: \${data.invoice.notes}")
+        draw("Thank you for your business.")
+        pdf.finishPage(page)
+        file.outputStream().use { pdf.writeTo(it) }
+    } finally { pdf.close() }
+    val uri = FileProvider.getUriForFile(context, "\${context.packageName}.fileprovider", file)
+    context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+        type = "application/pdf"; putExtra(Intent.EXTRA_STREAM, uri); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }, "Share invoice"))
+}
+
+private suspend fun createBackup(db: AppDatabase): String {
+    val customers = db.customerDao().observeAll()
+    val invoiceRows = db.invoiceDao().observeAll()
+    val customerList = kotlinx.coroutines.flow.first(customers)
+    val invoiceList = kotlinx.coroutines.flow.first(invoiceRows)
+    val root = JSONObject().put("format", "r-billing-backup-v1")
+    val cArray = JSONArray()
+    customerList.forEach { c ->
+        cArray.put(JSONObject().put("id", c.id).put("name", c.name).put("phone", c.phone).put("email", c.email)
+            .put("address", c.address).put("taxNumber", c.taxNumber).put("createdAt", c.createdAt))
     }
-    check(file.exists() && file.length() > 0L) { "Invoice PDF was not created" }
-    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-    val intent = Intent(Intent.ACTION_SEND).apply {
-        type = "application/pdf"
-        putExtra(Intent.EXTRA_STREAM, uri)
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    val iArray = JSONArray()
+    invoiceList.forEach { inv ->
+        val items = db.invoiceDao().getWithItems(inv.id)?.items.orEmpty()
+        val rows = JSONArray()
+        items.forEach { it -> rows.put(JSONObject().put("id", it.id).put("invoiceId", it.invoiceId).put("description", it.description)
+            .put("quantity", it.quantity).put("unitPricePaise", it.unitPricePaise).put("lineTotalPaise", it.lineTotalPaise)) }
+        iArray.put(JSONObject().put("id", inv.id).put("invoiceNumber", inv.invoiceNumber).put("customerId", inv.customerId ?: JSONObject.NULL)
+            .put("issueDate", inv.issueDate).put("dueDate", inv.dueDate ?: JSONObject.NULL).put("subtotalPaise", inv.subtotalPaise)
+            .put("taxPaise", inv.taxPaise).put("discountPaise", inv.discountPaise).put("totalPaise", inv.totalPaise)
+            .put("notes", inv.notes).put("status", inv.status).put("createdAt", inv.createdAt).put("paidPaise", inv.paidPaise).put("items", rows))
     }
-    context.startActivity(Intent.createChooser(intent, "Share invoice"))
+    return root.put("customers", cArray).put("invoices", iArray).toString(2)
+}
+
+private suspend fun restoreBackup(context: Context, db: AppDatabase, uri: Uri) {
+    val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: error("Cannot read backup")
+    val root = JSONObject(raw)
+    require(root.optString("format") == "r-billing-backup-v1") { "Unsupported backup format" }
+    val customers = mutableListOf<Customer>()
+    val ca = root.getJSONArray("customers")
+    for (i in 0 until ca.length()) {
+        val o = ca.getJSONObject(i)
+        customers += Customer(o.getLong("id"), o.getString("name"), o.optString("phone"), o.optString("email"), o.optString("address"), o.optString("taxNumber"), o.optLong("createdAt"))
+    }
+    val invoices = mutableListOf<Invoice>()
+    val items = mutableListOf<InvoiceItem>()
+    val ia = root.getJSONArray("invoices")
+    for (i in 0 until ia.length()) {
+        val o = ia.getJSONObject(i)
+        val customerId = if (o.isNull("customerId")) null else o.getLong("customerId")
+        val dueDate = if (o.isNull("dueDate")) null else o.getLong("dueDate")
+        invoices += Invoice(o.getLong("id"), o.getString("invoiceNumber"), customerId, o.optLong("issueDate"),
+            dueDate, o.optLong("subtotalPaise"), o.optLong("taxPaise"), o.optLong("discountPaise"), o.optLong("totalPaise"),
+            o.optString("notes"), o.optString("status", "UNPAID"), o.optLong("createdAt"), o.optLong("paidPaise"))
+        val arr = o.getJSONArray("items")
+        for (j in 0 until arr.length()) {
+            val item = arr.getJSONObject(j)
+            items += InvoiceItem(item.getLong("id"), item.getLong("invoiceId"), item.getString("description"),
+                item.optDouble("quantity", 1.0), item.optLong("unitPricePaise"), item.optLong("lineTotalPaise"))
+        }
+    }
+    db.withTransaction {
+        db.customerDao().restoreAll(customers)
+        db.invoiceDao().restoreInvoices(invoices)
+        db.invoiceDao().restoreItems(items)
+    }
 }
