@@ -20,6 +20,7 @@ suspend fun savePurchaseWithInventory(
     require(Math.subtractExact(Math.addExact(purchase.subtotalPaise, purchase.taxPaise), purchase.discountPaise) == purchase.totalPaise) {
         "Purchase total does not match subtotal, tax and discount"
     }
+    require(purchase.subtotalPaise >= 0L && purchase.taxPaise >= 0L && purchase.discountPaise >= 0L) { "Invalid purchase amounts" }
     require(purchase.paidPaise in 0L..purchase.totalPaise) { "Invalid purchase paid amount" }
 
     return db.withTransaction {

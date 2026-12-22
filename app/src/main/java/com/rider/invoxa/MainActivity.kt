@@ -797,7 +797,7 @@ private suspend fun restoreBackup(context: Context, db: AppDatabase, uri: Uri) {
         }
     }
     require(suppliers.all { it.id > 0L && it.name.isNotBlank() } && suppliers.map { it.id }.distinct().size == suppliers.size) { "Invalid suppliers in backup" }
-    require(purchases.all { it.id > 0L && it.purchaseNumber.isNotBlank() && it.totalPaise >= 0L && it.paidPaise in 0L..it.totalPaise && (it.supplierId == null || suppliers.any { s -> s.id == it.supplierId }) }) { "Invalid purchases in backup" }
+    require(purchases.all { it.id > 0L && it.purchaseNumber.isNotBlank() && it.subtotalPaise >= 0L && it.taxPaise >= 0L && it.discountPaise >= 0L && it.totalPaise >= 0L && it.paidPaise in 0L..it.totalPaise && (it.supplierId == null || suppliers.any { s -> s.id == it.supplierId }) }) { "Invalid purchases in backup" }
     require(purchases.map { it.id }.distinct().size == purchases.size && purchases.map { it.purchaseNumber }.distinct().size == purchases.size) { "Duplicate purchase records" }
     require(purchaseItems.all { it.id > 0L && purchases.any { p -> p.id == it.purchaseInvoiceId } && (it.productId == null || it.productId in productIds) && it.description.isNotBlank() && it.quantity.isFinite() && it.quantity > 0 && it.unitPricePaise >= 0 && it.lineTotalPaise >= 0 }) { "Invalid purchase items" }
     require(purchaseItems.map { it.id }.distinct().size == purchaseItems.size) { "Duplicate purchase item IDs" }
@@ -813,7 +813,7 @@ private suspend fun restoreBackup(context: Context, db: AppDatabase, uri: Uri) {
         runCatching { BigDecimal.valueOf(item.quantity).multiply(BigDecimal.valueOf(item.unitPricePaise)).setScale(0, RoundingMode.HALF_UP).longValueExact() == item.lineTotalPaise }.getOrDefault(false)
     }) { "Purchase line total does not match quantity and unit cost" }
     require(expenses.all { it.id > 0L && it.title.isNotBlank() && it.amountPaise > 0L } && expenses.map { it.id }.distinct().size == expenses.size) { "Invalid expenses in backup" }
-    require(quotations.all { it.id > 0L && it.quotationNumber.isNotBlank() && it.totalPaise >= 0L && (it.customerId == null || it.customerId in customerIds) } && quotations.map { it.id }.distinct().size == quotations.size && quotations.map { it.quotationNumber }.distinct().size == quotations.size) { "Invalid quotations in backup" }
+    require(quotations.all { it.id > 0L && it.quotationNumber.isNotBlank() && it.subtotalPaise >= 0L && it.taxPaise >= 0L && it.discountPaise >= 0L && it.totalPaise >= 0L && (it.customerId == null || it.customerId in customerIds) } && quotations.map { it.id }.distinct().size == quotations.size && quotations.map { it.quotationNumber }.distinct().size == quotations.size) { "Invalid quotations in backup" }
     require(quotations.all { it.convertedInvoiceId == null || it.convertedInvoiceId in invoiceIds }) { "Quotation refers to a missing converted invoice" }
     require(quotationItems.all { it.id > 0L && quotations.any { q -> q.id == it.quotationId } && it.description.isNotBlank() && it.quantity.isFinite() && it.quantity > 0 && it.unitPricePaise >= 0 && it.lineTotalPaise >= 0 }) { "Invalid quotation items" }
     require(quotationItems.map { it.id }.distinct().size == quotationItems.size) { "Duplicate quotation item IDs" }
