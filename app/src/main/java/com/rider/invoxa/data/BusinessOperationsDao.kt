@@ -111,7 +111,7 @@ interface BusinessOperationsDao {
 
     @Transaction
     suspend fun updateChallanWithItems(value: DeliveryChallan, items: List<DeliveryChallanItem>) {
-        require(value.id > 0L && items.isNotEmpty()) { "Challan and items are required" }
+        require(value.id > 0L && value.convertedInvoiceId == null && items.isNotEmpty()) { "Only an unconverted challan with items can be edited" }
         updateChallan(value)
         deleteChallanItems(value.id)
         insertChallanItems(items.map { it.copy(id = 0, challanId = value.id) })
