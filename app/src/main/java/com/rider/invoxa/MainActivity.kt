@@ -188,23 +188,7 @@ private fun BillingApp(db: AppDatabase) {
                         onCancel = { screen = Screen.INVOICES.name },
                         onSave = { invoice, items ->
                             scope.launch {
-                                runCatching {
-                                    db.withTransaction {
-                                        val previousItems = if (invoice.id > 0L) db.invoiceDao().getWithItems(invoice.id)?.items.orEmpty() else emptyList()
-                                        previousItems.filter { it.productId != null }.forEach { old ->
-                                            val product = db.productDao().getById(old.productId!!) ?: error("Linked product was deleted")
-                                            db.productDao().update(product.copy(stockQuantity = product.stockQuantity + old.quantity, updatedAt = System.currentTimeMillis()))
-                                        }
-                                        items.filter { it.productId != null }.groupBy { it.productId!! }.forEach { (productId, rows) ->
-                                            val product = db.productDao().getById(productId) ?: error("Selected product not found")
-                                            val required = rows.sumOf { it.quantity }
-                                            require(product.stockQuantity >= required) { "Insufficient stock for ${product.name}" }
-                                            db.productDao().update(product.copy(stockQuantity = product.stockQuantity - required, updatedAt = System.currentTimeMillis()))
-                                        }
-                                        if (invoice.id == 0L) db.invoiceDao().insertInvoiceWithItems(invoice, items)
-                                        else db.invoiceDao().updateInvoiceWithItems(invoice, items)
-                                    }
-                                }.onSuccess { invoiceDraft = null; duplicateItems = emptyList(); screen = Screen.INVOICES.name }
+                                runCatching { saveInvoiceWithInventory(db, invoice, items) }.onSuccess { invoiceDraft = null; duplicateItems = emptyList(); screen = Screen.INVOICES.name }
                                     .onFailure { Toast.makeText(context, "Save failed: ${it.message}", Toast.LENGTH_LONG).show() }
                             }
                         }
@@ -258,14 +242,7 @@ private fun BillingApp(db: AppDatabase) {
                                             }) { Text("PDF") }
                                             TextButton(onClick = {
                                                 scope.launch { runCatching {
-                                                    db.withTransaction {
-                                                        val linked = db.invoiceDao().getWithItems(invoice.id)?.items.orEmpty()
-                                                        linked.filter { it.productId != null }.forEach { row ->
-                                                            val product = db.productDao().getById(row.productId!!) ?: return@forEach
-                                                            db.productDao().update(product.copy(stockQuantity = product.stockQuantity + row.quantity, updatedAt = System.currentTimeMillis()))
-                                                        }
-                                                        db.invoiceDao().delete(invoice)
-                                                    }
+                                                    deleteInvoiceAndRestoreInventory(db, invoice.id)
                                                 }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() } }
                                             }) { Text("Delete") }
                                         }

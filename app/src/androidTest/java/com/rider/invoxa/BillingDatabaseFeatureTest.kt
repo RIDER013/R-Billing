@@ -61,6 +61,15 @@ class BillingDatabaseFeatureTest {
             assertNotNull(saved)
             assertEquals(2, saved!!.items.size)
             assertEquals(34400L, saved.invoice.totalPaise)
+            assertEquals(10.0, db.productDao().getById(productId)!!.stockQuantity, 0.0001)
+
+            // Stock is deducted on create, restored/reapplied on edit, and restored on delete.
+            saveInvoiceWithInventory(
+                db,
+                saved.invoice.copy(notes = "Stock-adjusted edit"),
+                listOf(InvoiceItem(invoiceId = invoiceId, description = "QA product", quantity = 3.0, unitPricePaise = 10000, lineTotalPaise = 30000, productId = productId))
+            )
+            assertEquals(7.0, db.productDao().getById(productId)!!.stockQuantity, 0.0001)
 
             db.invoiceDao().update(saved.invoice.copy(paidPaise = 12000, status = "PARTIAL"))
             assertEquals(12000L, db.invoiceDao().observePaidPaise().first())
@@ -85,6 +94,9 @@ class BillingDatabaseFeatureTest {
             assertEquals("Replacement", db.invoiceDao().getWithItems(duplicateId)!!.items.single().description)
             db.invoiceDao().delete(duplicate.invoice)
             assertNull(db.invoiceDao().getWithItems(duplicateId))
+            deleteInvoiceAndRestoreInventory(db, invoiceId)
+            assertNull(db.invoiceDao().getWithItems(invoiceId))
+            assertEquals(10.0, db.productDao().getById(productId)!!.stockQuantity, 0.0001)
 
             // Inventory link integrity and low-stock alert count.
             assertEquals(0, db.productDao().observeLowStockCount().first())
