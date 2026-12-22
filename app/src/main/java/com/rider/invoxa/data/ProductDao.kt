@@ -37,6 +37,9 @@ interface ProductDao {
     @Query("SELECT COUNT(*) FROM invoice_items WHERE productId = :productId")
     suspend fun countInvoiceItemReferences(productId: Long): Int
 
+    @Query("SELECT COUNT(*) FROM purchase_items WHERE productId = :productId")
+    suspend fun countPurchaseItemReferences(productId: Long): Int
+
     @Query("SELECT * FROM products ORDER BY name COLLATE NOCASE")
     fun observeAll(): Flow<List<Product>>
 

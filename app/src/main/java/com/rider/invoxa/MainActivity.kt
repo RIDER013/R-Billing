@@ -312,6 +312,9 @@ private fun BillingApp(db: AppDatabase) {
         require(db.productDao().countInvoiceItemReferences(product.id) == 0) {
             "This product is used in invoice history. Keep it for accurate records."
         }
+        require(db.productDao().countPurchaseItemReferences(product.id) == 0) {
+            "This product is used in purchase history. Keep it for accurate records."
+        }
         db.productDao().delete(product)
     }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() }
 }
