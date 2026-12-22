@@ -1,39 +1,50 @@
 # R-Billing by RIDER
 
-R-Billing is an offline-first native Android billing app for small businesses and independent professionals.
+R-Billing is an offline-first native Android billing and small-business operations app.
 
 ## Features
-- Customer records with name, phone, email, address and tax number.
-- Customer search and customer-wise invoice history.
-- Create, edit and delete invoices with multiple line items.
-- Quantity, unit price, subtotal, GST/tax, discount and total calculations.
-- Optional due date and invoice notes.
-- Record full or partial payments with paid, partial and unpaid balance tracking.
-- Dashboard showing customer count, invoice count, total billed, received and outstanding amounts.
-- Business profile with business name, address, phone and GSTIN.
-- Invoice PDF generation, invoice-detail sharing and customer payment-reminder message sharing.
-- Duplicate an existing invoice into a fresh unpaid invoice with a new invoice number.
-- Product inventory with editable stock quantity, SKU, unit and configurable low-stock threshold.
-- Low-stock dashboard counts and stock alerts.
-- RIDER Smart Assistant with offline, rule-based outstanding, overdue-payment and low-stock insights; it does not use a generative AI model or API key.
-- JSON backup export and restore using Android document picker, including product inventory.
-- Local Room database; core workflows work offline.
+
+- Customer records with name, phone, email, address and tax number; search and customer-wise invoice history.
+- Create, edit, duplicate and delete invoices with multiple line items, GST/tax, discount, due dates and notes.
+- Full and partial payment tracking with payment methods, payment history, balance and overdue status.
+- Invoice PDF generation, invoice sharing and payment reminder sharing.
+- Product inventory with SKU, barcode, unit, stock quantity and configurable low-stock threshold.
+- Barcode scanning from the invoice editor to add a matching inventory product as a bill item.
+- Purchase invoices linked to suppliers; received purchase quantities update inventory atomically.
+- Supplier records with contact and GSTIN details; add, edit and delete.
+- Expense records with categories and amount; add, edit and delete.
+- Quotations with item, tax and discount totals; convert a quotation into an invoice.
+- Delivery challans with customer and item details.
+- Business summary reports for sales, payments, outstanding amounts, recorded sales/purchase GST and expenses.
+- RIDER Smart Assistant with offline, rule-based outstanding, overdue-payment and low-stock insights. It is not a generative AI model.
+- JSON backup export and restore for customers, products, invoices, payments, suppliers, purchases, expenses, quotations and delivery challans.
+- Local Room/SQLite storage; core billing and operations do not require an API key or account.
 
 ## Data and privacy
-- Customer and invoice records are stored locally in the app's Room/SQLite database.
-- Database migrations preserve existing invoice records when adding payment tracking and the product inventory table.
-- Inventory quantities are maintained manually; invoice line items are not yet linked to inventory for automatic stock deduction.
-- Backup files contain business/customer/invoice data. Store exported backups securely and only share them with trusted recipients.
+
+- Business data is stored locally in the app's Room/SQLite database.
+- Camera access is used only when the user starts barcode scanning.
+- Exported JSON backup files contain business and customer information. Keep them secure and share only with trusted recipients.
+- The reports screen shows recorded totals; it is not an official GST return or tax filing service.
 
 ## Technology
-- Kotlin and native Android.
+
+- Native Kotlin Android app.
 - Jetpack Compose and Material 3.
 - Room with SQLite.
-- Minimum Android version: Android 7.0 (API 24).
-- Application ID: com.rider.invoxa.
+- Minimum Android: Android 7.0 (API 24).
+- Compile/target SDK: 36.
+- Java 17; Gradle 8.9.
+- Application ID: `com.rider.invoxa`.
 
-## Build
-Open the project in Android Studio with Android SDK 35 installed, sync Gradle, then build the app using the debug variant.
+## Build and test
 
-## Assistant scope
-The current RIDER Smart Assistant uses local rules and saved app data to surface payment and stock insights. It is not a generative AI model, and it requires no cloud service or API key.
+- Debug APK: `gradle :app:assembleDebug`
+- Release APK: `gradle :app:assembleRelease` (release signing environment variables are required).
+- Instrumented feature tests on a running Android 16 / API 36 emulator: `gradle :app:connectedDebugAndroidTest`.
+
+## External integrations not enabled
+
+- Automatic cloud or multi-device sync is not included. The current data-transfer option is manual JSON backup and restore.
+- Live GST e-invoice and e-way bill submission is not included. Official integration requires an authorised GSP/ASP or provider, account credentials and a configured backend. R-Billing does not claim to submit documents to the GST portal.
+- The Smart Assistant is rule-based and offline; it does not call a hosted generative AI service.
