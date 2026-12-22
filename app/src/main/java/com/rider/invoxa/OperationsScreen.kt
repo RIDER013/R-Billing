@@ -1,6 +1,8 @@
 package com.rider.invoxa
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -14,7 +16,7 @@ import java.math.RoundingMode
 @Composable
 internal fun OperationsScreen(
     suppliers: List<Supplier>, purchases: List<PurchaseInvoice>, expenses: List<Expense>,
-    quotations: List<Quotation>, challans: List<DeliveryChallan>, customers: List<Customer>, products: List<Product>,
+    quotations: List<Quotation>, challans: List<DeliveryChallan>, invoices: List<Invoice>, customers: List<Customer>, products: List<Product>,
     onBack: () -> Unit, onAddSupplier: (Supplier) -> Unit, onDeleteSupplier: (Supplier) -> Unit,
     onAddExpense: (Expense) -> Unit, onDeleteExpense: (Expense) -> Unit,
     onAddPurchase: (PurchaseInvoice, List<PurchaseItem>) -> Unit,
@@ -30,8 +32,8 @@ internal fun OperationsScreen(
     var challanNo by remember { mutableStateOf("DC-${System.currentTimeMillis()}") }; var challanCustomerId by remember { mutableStateOf<Long?>(null) }; var challanDesc by remember { mutableStateOf("") }; var challanQty by remember { mutableStateOf("1") }
     Column(Modifier.fillMaxSize()) {
         Text("Business Operations", style = MaterialTheme.typography.titleLarge)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            listOf("Suppliers", "Purchases", "Expenses", "Quotes", "Challans").forEach { t -> TextButton(onClick = { tab = t }) { Text(if (tab == t) "• $t" else t) } }
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            listOf("Suppliers", "Purchases", "Expenses", "Quotes", "Challans", "Reports").forEach { t -> TextButton(onClick = { tab = t }) { Text(if (tab == t) "• $t" else t) } }
         }
         when (tab) {
             "Suppliers" -> {
@@ -74,6 +76,31 @@ internal fun OperationsScreen(
                 val price=quotePrice.toBigDecimalOrNull()?.takeIf{it.signum()>=0}?.multiply(BigDecimal(100))?.setScale(0,RoundingMode.HALF_UP)?.let{runCatching{it.longValueExact()}.getOrNull()}
                 Button(onClick={val total=Math.round(qty!!*price!!.toDouble());onAddQuotation(Quotation(quotationNumber=quoteNo.trim(),customerId=quoteCustomerId,subtotalPaise=total,totalPaise=total),listOf(QuotationItem(quotationId=0,description=quoteDesc.trim(),quantity=qty,unitPricePaise=price,lineTotalPaise=total)));quoteNo="QT-${System.currentTimeMillis()}";quoteDesc="";quotePrice=""},enabled=quoteNo.isNotBlank()&&quoteDesc.isNotBlank()&&qty!=null&&price!=null,modifier=Modifier.fillMaxWidth()){Text("Save quotation")}
                 LazyColumn(Modifier.weight(1f)){items(quotations,key={it.id}){q->ListItem(headlineContent={Text(q.quotationNumber)},supportingContent={Text("₹${"%.2f".format(q.totalPaise/100.0)} • ${if(q.convertedInvoiceId==null) "Not converted" else "Converted to invoice #${q.convertedInvoiceId}"}")},trailingContent={if(q.convertedInvoiceId==null) TextButton(onClick={onConvertQuotation(q)}){Text("Convert")}})}}
+            }
+            "Reports" -> {
+                val salesTotal = invoices.sumOf { it.totalPaise }
+                val salesTax = invoices.sumOf { it.taxPaise }
+                val received = invoices.sumOf { it.paidPaise }
+                val purchaseTotal = purchases.sumOf { it.totalPaise }
+                val purchaseTax = purchases.sumOf { it.taxPaise }
+                val expenseTotal = expenses.sumOf { it.amountPaise }
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                    Text("Business summary • All time", style = MaterialTheme.typography.titleMedium)
+                    listOf(
+                        "Invoices" to invoices.size.toString(),
+                        "Sales total" to "₹${"%.2f".format(salesTotal / 100.0)}",
+                        "Payments received" to "₹${"%.2f".format(received / 100.0)}",
+                        "Outstanding" to "₹${"%.2f".format((salesTotal - received).coerceAtLeast(0) / 100.0)}",
+                        "Sales GST recorded" to "₹${"%.2f".format(salesTax / 100.0)}",
+                        "Purchases total" to "₹${"%.2f".format(purchaseTotal / 100.0)}",
+                        "Purchase GST recorded" to "₹${"%.2f".format(purchaseTax / 100.0)}",
+                        "Expenses total" to "₹${"%.2f".format(expenseTotal / 100.0)}",
+                        "GST difference (sales − purchases)" to "₹${"%.2f".format((salesTax - purchaseTax) / 100.0)}"
+                    ).forEach { (label, value) ->
+                        ListItem(headlineContent = { Text(label) }, trailingContent = { Text(value, style = MaterialTheme.typography.titleSmall) })
+                    }
+                    Text("These are recorded totals, not a filed GST return or tax advice.", style = MaterialTheme.typography.bodySmall)
+                }
             }
             "Challans" -> {
                 OutlinedTextField(challanNo,{challanNo=it},label={Text("Challan number")},modifier=Modifier.fillMaxWidth())

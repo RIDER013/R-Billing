@@ -138,7 +138,7 @@ private fun BillingApp(db: AppDatabase) {
                     OutlinedButton(onClick = { importLauncher.launch(arrayOf("application/json", "text/*")) }, modifier = Modifier.fillMaxWidth()) { Text("Restore backup") }
                 }
                 Screen.OPERATIONS -> {
-                    OperationsScreen(suppliers, purchases, expenses, quotations, challans, customers, products,
+                    OperationsScreen(suppliers, purchases, expenses, quotations, challans, invoices, customers, products,
                         onBack = { screen = Screen.HOME.name },
                         onAddSupplier = { v -> scope.launch { runCatching { operationsDao.insertSupplier(v) }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() } } },
                         onDeleteSupplier = { v -> scope.launch { runCatching { operationsDao.deleteSupplier(v) }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() } } },
