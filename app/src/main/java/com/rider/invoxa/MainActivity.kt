@@ -46,6 +46,7 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -752,10 +753,19 @@ private fun InvoiceEditor(
     }
 }
 
-internal fun invoiceDisplayStatus(invoice: Invoice): String {
+internal fun invoiceDisplayStatus(invoice: Invoice, nowMillis: Long = System.currentTimeMillis()): String {
     if (invoice.paidPaise >= invoice.totalPaise) return "PAID"
     if (invoice.paidPaise > 0L) return "PARTIAL"
-    return if (invoice.dueDate != null && invoice.dueDate < System.currentTimeMillis()) "OVERDUE" else "UNPAID"
+    val dueDate = invoice.dueDate ?: return "UNPAID"
+    val dayAfterDue = Calendar.getInstance().apply {
+        timeInMillis = dueDate
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+        add(Calendar.DAY_OF_MONTH, 1)
+    }.timeInMillis
+    return if (nowMillis >= dayAfterDue) "OVERDUE" else "UNPAID"
 }
 
 private fun money(s: String): Long? = runCatching {
@@ -778,17 +788,44 @@ private fun sharePdf(context: Context, data: InvoiceWithItems, customer: String,
         var canvas = page.canvas
         var y = 52f
         fun draw(s: String, size: Float = 13f, bold: Boolean = false) {
-            if (y + size + 12f > 790f) {
-                pdf.finishPage(page)
-                pageNumber += 1
-                page = pdf.startPage(PdfDocument.PageInfo.Builder(595, 842, pageNumber).create())
-                canvas = page.canvas
-                y = 52f
-            }
             paint.textSize = size
             paint.isFakeBoldText = bold
-            canvas.drawText(s.take(78), 40f, y, paint)
-            y += size + 12f
+            val maxWidth = 515f
+            val wrapped = mutableListOf<String>()
+            var line = ""
+            for (word in s.split(Regex("\\s+")).filter { it.isNotEmpty() }) {
+                val candidate = if (line.isEmpty()) word else "$line $word"
+                if (paint.measureText(candidate) <= maxWidth) {
+                    line = candidate
+                } else {
+                    if (line.isNotEmpty()) wrapped += line
+                    line = ""
+                    var chunk = ""
+                    for (character in word) {
+                        val next = chunk + character
+                        if (chunk.isNotEmpty() && paint.measureText(next) > maxWidth) {
+                            wrapped += chunk
+                            chunk = character.toString()
+                        } else {
+                            chunk = next
+                        }
+                    }
+                    line = chunk
+                }
+            }
+            if (line.isNotEmpty()) wrapped += line
+            if (wrapped.isEmpty()) wrapped += ""
+            wrapped.forEach { row ->
+                if (y + size + 12f > 790f) {
+                    pdf.finishPage(page)
+                    pageNumber += 1
+                    page = pdf.startPage(PdfDocument.PageInfo.Builder(595, 842, pageNumber).create())
+                    canvas = page.canvas
+                    y = 52f
+                }
+                canvas.drawText(row, 40f, y, paint)
+                y += size + 12f
+            }
         }
         draw(if (name.isBlank()) "R-Billing" else name, 23f, true)
         if (address.isNotBlank()) draw(address)
