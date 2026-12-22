@@ -52,14 +52,20 @@ class BillingMainScreenTest {
 
         composeRule.onNodeWithText("Expenses").performClick()
         composeRule.onNodeWithText("Expense title").assertExists()
+        composeRule.onNodeWithText("Expense date (yyyy-MM-dd)").assertExists()
+        composeRule.onNodeWithText("Payment method").assertExists()
 
         composeRule.onNodeWithText("Quotes").performClick()
         composeRule.onNodeWithText("Quotation number").assertExists()
+        composeRule.onNodeWithText("Valid until (yyyy-MM-dd, optional)").assertExists()
+        composeRule.onNodeWithText("Quotation notes").assertExists()
 
         composeRule.onNodeWithText("Challans").performClick()
         composeRule.onNodeWithText("Delivery challan number").assertExists()
 
         composeRule.onNodeWithText("Reports").performClick()
         composeRule.onNodeWithText("Business summary • All time").assertExists()
+        composeRule.onNodeWithText("From date (yyyy-MM-dd)").assertExists()
+        composeRule.onNodeWithText("To date (yyyy-MM-dd)").assertExists()
     }
 }

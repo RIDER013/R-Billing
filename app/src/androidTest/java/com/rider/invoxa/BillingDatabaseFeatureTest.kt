@@ -14,6 +14,7 @@ import com.rider.invoxa.data.deleteInvoiceAndRestoreInventory
 import com.rider.invoxa.data.savePurchaseWithInventory
 import com.rider.invoxa.data.deletePurchaseAndRestoreInventory
 import com.rider.invoxa.data.updatePurchaseWithInventory
+import com.rider.invoxa.data.saveInvoiceFromChallan
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -216,6 +217,21 @@ class BillingDatabaseFeatureTest {
             assertNull(ops.getQuotationById(quotationId)?.convertedInvoiceId)
             assertEquals(2, ops.getChallanItems(challanId).size)
             assertEquals("Delivered goods", ops.getChallanItems(challanId).first().description)
+            val challanInvoiceId = saveInvoiceFromChallan(
+                db,
+                challanId,
+                Invoice(invoiceNumber = "RB-CHALLAN-QA", customerId = customerId, subtotalPaise = 5000, totalPaise = 5000, notes = "Converted from challan"),
+                listOf(
+                    InvoiceItem(invoiceId = 0, description = "Delivered goods", quantity = 2.0, unitPricePaise = 2000, lineTotalPaise = 4000),
+                    InvoiceItem(invoiceId = 0, description = "Accessories", quantity = 1.0, unitPricePaise = 1000, lineTotalPaise = 1000)
+                )
+            )
+            assertEquals(challanInvoiceId, ops.getChallanById(challanId)?.convertedInvoiceId)
+            assertEquals(5000L, db.invoiceDao().getById(challanInvoiceId)?.totalPaise)
+            val duplicateChallanConversion = runCatching {
+                saveInvoiceFromChallan(db, challanId, Invoice(invoiceNumber = "RB-CHALLAN-DUP", customerId = customerId), listOf(InvoiceItem(invoiceId = 0, description = "Delivered goods", quantity = 2.0, unitPricePaise = 0, lineTotalPaise = 0), InvoiceItem(invoiceId = 0, description = "Accessories", quantity = 1.0, unitPricePaise = 0, lineTotalPaise = 0)))
+            }
+            assertTrue(duplicateChallanConversion.isFailure)
             assertEquals(2, ops.getPurchaseItems(purchaseId).size)
             assertEquals("Operations stock", ops.getPurchaseItems(purchaseId).first().description)
             deletePurchaseAndRestoreInventory(db, purchaseId)
