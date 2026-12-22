@@ -62,6 +62,7 @@ private fun BillingApp(db: AppDatabase) {
     var customerQuery by rememberSaveable { mutableStateOf("") }
     var invoiceQuery by rememberSaveable { mutableStateOf("") }
     var paymentInvoice by remember { mutableStateOf<Invoice?>(null) }
+    var paymentHistoryInvoice by remember { mutableStateOf<Invoice?>(null) }
     var paymentText by remember { mutableStateOf("") }
     var businessName by rememberSaveable { mutableStateOf(context.getSharedPreferences("business_profile", 0).getString("name", "").orEmpty()) }
     var businessAddress by rememberSaveable { mutableStateOf(context.getSharedPreferences("business_profile", 0).getString("address", "").orEmpty()) }
@@ -231,6 +232,7 @@ private fun BillingApp(db: AppDatabase) {
                                         Row {
                                             TextButton(onClick = { shareInvoiceDetails(context, customer?.name ?: "Walk-in customer", invoice) }) { Text("Share") }
                                             TextButton(onClick = { paymentInvoice = invoice; paymentText = "" }) { Text("Payment") }
+                                            TextButton(onClick = { paymentHistoryInvoice = invoice }) { Text("Payment history") }
                                             TextButton(onClick = {
                                                 scope.launch {
                                                     runCatching { db.invoiceDao().getWithItems(invoice.id)?.let { sharePdf(context, it, customer?.name ?: "Walk-in customer", businessName, businessAddress, businessPhone, businessGstin) } }
@@ -280,6 +282,10 @@ private fun BillingApp(db: AppDatabase) {
         }
     }
 
+    paymentHistoryInvoice?.let { invoice ->
+        PaymentHistoryDialog(invoice = invoice, db = db, onDismiss = { paymentHistoryInvoice = null })
+    }
+
     paymentInvoice?.let { invoice ->
         AlertDialog(
             onDismissRequest = { paymentInvoice = null },
@@ -298,7 +304,10 @@ private fun BillingApp(db: AppDatabase) {
                         Toast.makeText(context, "Enter a valid amount within balance", Toast.LENGTH_LONG).show()
                     } else scope.launch {
                         val newPaid = invoice.paidPaise + amount
-                        db.invoiceDao().update(invoice.copy(paidPaise = newPaid, status = if (newPaid >= invoice.totalPaise) "PAID" else "PARTIAL"))
+                        db.withTransaction {
+                            db.paymentDao().insert(Payment(invoiceId = invoice.id, amountPaise = amount))
+                            db.invoiceDao().update(invoice.copy(paidPaise = newPaid, status = if (newPaid >= invoice.totalPaise) "PAID" else "PARTIAL"))
+                        }
                         paymentInvoice = null
                     }
                 }) { Text("Save") }
@@ -306,6 +315,34 @@ private fun BillingApp(db: AppDatabase) {
             dismissButton = { TextButton(onClick = { paymentInvoice = null }) { Text("Cancel") } }
         )
     }
+}
+
+@Composable
+private fun PaymentHistoryDialog(invoice: Invoice, db: AppDatabase, onDismiss: () -> Unit) {
+    var rows by remember(invoice.id) { mutableStateOf<List<Payment>>(emptyList()) }
+    var loadError by remember(invoice.id) { mutableStateOf<String?>(null) }
+    LaunchedEffect(invoice.id) {
+        runCatching { db.paymentDao().getForInvoice(invoice.id) }
+            .onSuccess { rows = it }
+            .onFailure { loadError = it.message ?: "Unable to load payment history" }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Payment history — ${invoice.invoiceNumber}") },
+        text = {
+            Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                Text("Total received: ${rupees(invoice.paidPaise)}")
+                if (loadError != null) Text(loadError!!)
+                if (rows.isEmpty() && loadError == null) Text("No payment records yet.")
+                rows.forEach { payment ->
+                    Divider()
+                    Text("${rupees(payment.amountPaise)}  •  ${dateText(payment.paidAt)}")
+                    if (payment.note.isNotBlank()) Text(payment.note)
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } }
+    )
 }
 
 @Composable
