@@ -38,7 +38,7 @@ import java.util.Date
 import java.util.Locale
 
 private enum class Screen { HOME, CUSTOMERS, CUSTOMER_FORM, INVOICES, INVOICE_FORM, BUSINESS, INVENTORY, PRODUCT_FORM, ASSISTANT }
-private data class DraftItem(val description: String = "", val quantity: String = "1", val price: String = "")
+private data class DraftItem(val description: String = "", val quantity: String = "1", val price: String = "", val productId: Long? = null)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -178,6 +178,7 @@ private fun BillingApp(db: AppDatabase) {
                 Screen.INVOICE_FORM -> {
                     InvoiceEditor(
                         customers = customers,
+                        products = products,
                         existing = invoiceDraft ?: invoices.firstOrNull { it.id == invoiceToEdit },
                         initialItems = duplicateItems,
                         loadItems = { id -> db.invoiceDao().getWithItems(id)?.items.orEmpty() },
@@ -185,8 +186,21 @@ private fun BillingApp(db: AppDatabase) {
                         onSave = { invoice, items ->
                             scope.launch {
                                 runCatching {
-                                    if (invoice.id == 0L) db.invoiceDao().insertInvoiceWithItems(invoice, items)
-                                    else db.invoiceDao().updateInvoiceWithItems(invoice, items)
+                                    db.withTransaction {
+                                        val previousItems = if (invoice.id > 0L) db.invoiceDao().getWithItems(invoice.id)?.items.orEmpty() else emptyList()
+                                        previousItems.filter { it.productId != null }.forEach { old ->
+                                            val product = db.productDao().getById(old.productId!!) ?: error("Linked product was deleted")
+                                            db.productDao().update(product.copy(stockQuantity = product.stockQuantity + old.quantity, updatedAt = System.currentTimeMillis()))
+                                        }
+                                        items.filter { it.productId != null }.groupBy { it.productId!! }.forEach { (productId, rows) ->
+                                            val product = db.productDao().getById(productId) ?: error("Selected product not found")
+                                            val required = rows.sumOf { it.quantity }
+                                            require(product.stockQuantity >= required) { "Insufficient stock for ${product.name}" }
+                                            db.productDao().update(product.copy(stockQuantity = product.stockQuantity - required, updatedAt = System.currentTimeMillis()))
+                                        }
+                                        if (invoice.id == 0L) db.invoiceDao().insertInvoiceWithItems(invoice, items)
+                                        else db.invoiceDao().updateInvoiceWithItems(invoice, items)
+                                    }
                                 }.onSuccess { invoiceDraft = null; duplicateItems = emptyList(); screen = Screen.INVOICES.name }
                                     .onFailure { Toast.makeText(context, "Save failed: ${it.message}", Toast.LENGTH_LONG).show() }
                             }
@@ -240,7 +254,16 @@ private fun BillingApp(db: AppDatabase) {
                                                 }
                                             }) { Text("PDF") }
                                             TextButton(onClick = {
-                                                scope.launch { runCatching { db.invoiceDao().delete(invoice) }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() } }
+                                                scope.launch { runCatching {
+                                                    db.withTransaction {
+                                                        val linked = db.invoiceDao().getWithItems(invoice.id)?.items.orEmpty()
+                                                        linked.filter { it.productId != null }.forEach { row ->
+                                                            val product = db.productDao().getById(row.productId!!) ?: return@forEach
+                                                            db.productDao().update(product.copy(stockQuantity = product.stockQuantity + row.quantity, updatedAt = System.currentTimeMillis()))
+                                                        }
+                                                        db.invoiceDao().delete(invoice)
+                                                    }
+                                                }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() } }
                                             }) { Text("Delete") }
                                         }
                                     }
@@ -367,6 +390,7 @@ private fun CustomerEditor(existing: Customer?, onCancel: () -> Unit, onSave: (C
 @Composable
 private fun InvoiceEditor(
     customers: List<Customer>,
+    products: List<Product>,
     existing: Invoice?,
     loadItems: suspend (Long) -> List<InvoiceItem>,
     initialItems: List<InvoiceItem> = emptyList(),
@@ -379,11 +403,11 @@ private fun InvoiceEditor(
     var discountText by rememberSaveable(existing?.id) { mutableStateOf(if (existing == null) "0" else (existing.discountPaise / 100.0).toString()) }
     var dueText by rememberSaveable(existing?.id) { mutableStateOf(existing?.dueDate?.let { dateText(it) }.orEmpty()) }
     var notes by rememberSaveable(existing?.id) { mutableStateOf(existing?.notes.orEmpty()) }
-    var items by remember(existing?.id, initialItems) { mutableStateOf(if (initialItems.isNotEmpty()) initialItems.map { DraftItem(it.description, it.quantity.toString(), (it.unitPricePaise / 100.0).toString()) } else listOf(DraftItem())) }
+    var items by remember(existing?.id, initialItems) { mutableStateOf(if (initialItems.isNotEmpty()) initialItems.map { DraftItem(it.description, it.quantity.toString(), (it.unitPricePaise / 100.0).toString(), it.productId) } else listOf(DraftItem())) }
     LaunchedEffect(existing?.id) {
         if (existing != null && existing.id > 0L) {
             val old = loadItems(existing.id)
-            if (old.isNotEmpty()) items = old.map { DraftItem(it.description, it.quantity.toString(), (it.unitPricePaise / 100.0).toString()) }
+            if (old.isNotEmpty()) items = old.map { DraftItem(it.description, it.quantity.toString(), (it.unitPricePaise / 100.0).toString(), it.productId) }
         }
     }
     val amounts = items.map { d ->
@@ -411,6 +435,22 @@ private fun InvoiceEditor(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("Item ${index + 1}")
                         if (items.size > 1) TextButton(onClick = { items = items.toMutableList().also { it.removeAt(index) } }) { Text("Remove") }
+                    }
+                    var productMenu by remember(index) { mutableStateOf(false) }
+                    OutlinedButton(onClick = { productMenu = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text(products.firstOrNull { it.id == item.productId }?.name ?: "Select inventory product (optional)")
+                    }
+                    DropdownMenu(productMenu, { productMenu = false }) {
+                        DropdownMenuItem(text = { Text("Custom item") }, onClick = {
+                            items = items.toMutableList().also { it[index] = item.copy(productId = null) }
+                            productMenu = false
+                        })
+                        products.forEach { product ->
+                            DropdownMenuItem(text = { Text("${product.name} • Stock ${product.stockQuantity} ${product.unit}") }, onClick = {
+                                items = items.toMutableList().also { it[index] = item.copy(description = product.name, productId = product.id) }
+                                productMenu = false
+                            })
+                        }
                     }
                     OutlinedTextField(item.description, { v -> items = items.toMutableList().also { it[index] = item.copy(description = v) } }, label = { Text("Description") }, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(item.quantity, { v -> items = items.toMutableList().also { it[index] = item.copy(quantity = v) } }, label = { Text("Quantity") }, modifier = Modifier.fillMaxWidth())
@@ -444,7 +484,7 @@ private fun InvoiceEditor(
             val rows = items.mapIndexed { i, d ->
                 val qty = d.quantity.toDouble()
                 val price = money(d.price)!!
-                InvoiceItem(invoiceId = inv.id, description = d.description.trim(), quantity = qty, unitPricePaise = price, lineTotalPaise = amounts[i].second)
+                InvoiceItem(invoiceId = inv.id, description = d.description.trim(), quantity = qty, unitPricePaise = price, lineTotalPaise = amounts[i].second, productId = d.productId)
             }
             onSave(inv, rows)
         }, enabled = valid, modifier = Modifier.fillMaxWidth()) { Text("Save invoice") }
@@ -549,7 +589,7 @@ private suspend fun createBackup(context: Context, db: AppDatabase): String {
         val items = db.invoiceDao().getWithItems(inv.id)?.items.orEmpty()
         val rows = JSONArray()
         items.forEach { it -> rows.put(JSONObject().put("id", it.id).put("invoiceId", it.invoiceId).put("description", it.description)
-            .put("quantity", it.quantity).put("unitPricePaise", it.unitPricePaise).put("lineTotalPaise", it.lineTotalPaise)) }
+            .put("quantity", it.quantity).put("unitPricePaise", it.unitPricePaise).put("lineTotalPaise", it.lineTotalPaise).put("productId", it.productId ?: JSONObject.NULL)) }
         val paymentRows = JSONArray()
         db.paymentDao().getForInvoice(inv.id).forEach { payment ->
             paymentRows.put(JSONObject().put("id", payment.id).put("invoiceId", payment.invoiceId)
@@ -599,7 +639,7 @@ private suspend fun restoreBackup(context: Context, db: AppDatabase, uri: Uri) {
         for (j in 0 until arr.length()) {
             val item = arr.getJSONObject(j)
             items += InvoiceItem(item.getLong("id"), item.getLong("invoiceId"), item.getString("description"),
-                item.optDouble("quantity", 1.0), item.optLong("unitPricePaise"), item.optLong("lineTotalPaise"))
+                item.optDouble("quantity", 1.0), item.optLong("unitPricePaise"), item.optLong("lineTotalPaise"), if (item.isNull("productId")) null else item.getLong("productId"))
         }
         val paymentArray = o.optJSONArray("payments")
         if (paymentArray != null) {

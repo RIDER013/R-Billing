@@ -23,5 +23,6 @@ data class InvoiceItem(
     val description: String,
     val quantity: Double = 1.0,
     val unitPricePaise: Long = 0,
-    val lineTotalPaise: Long = 0
+    val lineTotalPaise: Long = 0,
+    val productId: Long? = null
 )

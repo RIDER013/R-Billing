@@ -23,6 +23,9 @@ interface ProductDao {
     @Upsert
     suspend fun restoreAll(products: List<Product>)
 
+    @Query("SELECT * FROM products WHERE id = :id LIMIT 1")
+    suspend fun getById(id: Long): Product?
+
     @Query("SELECT * FROM products ORDER BY name COLLATE NOCASE")
     fun observeAll(): Flow<List<Product>>
 
