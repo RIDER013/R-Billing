@@ -227,6 +227,10 @@ class BillingDatabaseFeatureTest {
                 )
             )
             assertEquals(challanInvoiceId, ops.getChallanById(challanId)?.convertedInvoiceId)
+            val convertedChallanEdit = runCatching {
+                ops.updateChallanWithItems(ops.getChallanById(challanId)!!.copy(reference = "Cannot edit converted challan"), ops.getChallanItems(challanId))
+            }
+            assertTrue(convertedChallanEdit.isFailure)
             assertEquals(5000L, db.invoiceDao().getById(challanInvoiceId)?.totalPaise)
             val duplicateChallanConversion = runCatching {
                 saveInvoiceFromChallan(db, challanId, Invoice(invoiceNumber = "RB-CHALLAN-DUP", customerId = customerId), listOf(InvoiceItem(invoiceId = 0, description = "Delivered goods", quantity = 2.0, unitPricePaise = 0, lineTotalPaise = 0), InvoiceItem(invoiceId = 0, description = "Accessories", quantity = 1.0, unitPricePaise = 0, lineTotalPaise = 0)))

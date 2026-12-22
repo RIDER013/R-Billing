@@ -49,6 +49,8 @@ class BillingMainScreenTest {
 
         composeRule.onNodeWithText("Purchases").performClick()
         composeRule.onNodeWithText("Purchase number").assertExists()
+        composeRule.onNodeWithText("Purchase date (yyyy-MM-dd)").assertExists()
+        composeRule.onNodeWithText("Purchase notes (optional)").assertExists()
 
         composeRule.onNodeWithText("Expenses").performClick()
         composeRule.onNodeWithText("Expense title").assertExists()
@@ -62,10 +64,13 @@ class BillingMainScreenTest {
 
         composeRule.onNodeWithText("Challans").performClick()
         composeRule.onNodeWithText("Delivery challan number").assertExists()
+        composeRule.onNodeWithText("Reference / order number").assertExists()
+        composeRule.onNodeWithText("Challan notes").assertExists()
 
         composeRule.onNodeWithText("Reports").performClick()
         composeRule.onNodeWithText("Business summary • All time").assertExists()
         composeRule.onNodeWithText("From date (yyyy-MM-dd)").assertExists()
         composeRule.onNodeWithText("To date (yyyy-MM-dd)").assertExists()
+        composeRule.onNodeWithText("Share report").assertExists()
     }
 }
