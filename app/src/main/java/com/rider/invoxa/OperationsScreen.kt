@@ -1,6 +1,7 @@
 package com.rider.invoxa
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
@@ -12,6 +13,11 @@ import androidx.compose.ui.unit.dp
 import com.rider.invoxa.data.*
 import java.math.BigDecimal
 import java.math.RoundingMode
+
+private data class OperationLineDraft(val description: String = "", val quantity: String = "1", val unitPrice: String = "", val productId: Long? = null, val unit: String = "pcs")
+
+private fun parsePaise(value: String): Long? = value.toBigDecimalOrNull()?.takeIf { it.signum() >= 0 }?.multiply(BigDecimal(100))?.setScale(0, RoundingMode.HALF_UP)?.let { runCatching { it.longValueExact() }.getOrNull() }
+private fun parseLineTotal(quantity: Double, unitPricePaise: Long): Long? = runCatching { BigDecimal.valueOf(quantity).multiply(BigDecimal.valueOf(unitPricePaise)).setScale(0, RoundingMode.HALF_UP).longValueExact() }.getOrNull()
 
 @Composable
 internal fun OperationsScreen(
@@ -28,9 +34,9 @@ internal fun OperationsScreen(
     var tab by remember { mutableStateOf("Suppliers") }
     var supplierEditId by remember { mutableStateOf<Long?>(null) }; var supplierName by remember { mutableStateOf("") }; var supplierPhone by remember { mutableStateOf("") }; var supplierEmail by remember { mutableStateOf("") }; var supplierAddress by remember { mutableStateOf("") }; var supplierGstin by remember { mutableStateOf("") }
     var expenseEditId by remember { mutableStateOf<Long?>(null) }; var expenseName by remember { mutableStateOf("") }; var expenseCategory by remember { mutableStateOf("General") }; var expenseAmount by remember { mutableStateOf("") }
-    var purchaseNo by remember { mutableStateOf("PUR-${System.currentTimeMillis()}") }; var purchaseSupplierId by remember { mutableStateOf<Long?>(null) }; var purchaseProductId by remember { mutableStateOf<Long?>(null) }; var purchaseQty by remember { mutableStateOf("1") }; var purchasePrice by remember { mutableStateOf("") }; var purchaseTax by remember { mutableStateOf("0") }; var purchaseDiscount by remember { mutableStateOf("0") }; var purchasePaid by remember { mutableStateOf("0") }
-    var quoteNo by remember { mutableStateOf("QT-${System.currentTimeMillis()}") }; var quoteCustomerId by remember { mutableStateOf<Long?>(null) }; var quoteDesc by remember { mutableStateOf("") }; var quoteQty by remember { mutableStateOf("1") }; var quotePrice by remember { mutableStateOf("") }; var quoteTax by remember { mutableStateOf("0") }; var quoteDiscount by remember { mutableStateOf("0") }
-    var challanNo by remember { mutableStateOf("DC-${System.currentTimeMillis()}") }; var challanCustomerId by remember { mutableStateOf<Long?>(null) }; var challanDesc by remember { mutableStateOf("") }; var challanQty by remember { mutableStateOf("1") }
+    var purchaseNo by remember { mutableStateOf("PUR-${System.currentTimeMillis()}") }; var purchaseSupplierId by remember { mutableStateOf<Long?>(null) }; var purchaseLines by remember { mutableStateOf(listOf(OperationLineDraft())) }; var purchaseMenuIndex by remember { mutableStateOf<Int?>(null) }; var purchaseTax by remember { mutableStateOf("0") }; var purchaseDiscount by remember { mutableStateOf("0") }; var purchasePaid by remember { mutableStateOf("0") }
+    var quoteNo by remember { mutableStateOf("QT-${System.currentTimeMillis()}") }; var quoteCustomerId by remember { mutableStateOf<Long?>(null) }; var quoteLines by remember { mutableStateOf(listOf(OperationLineDraft())) }; var quoteTax by remember { mutableStateOf("0") }; var quoteDiscount by remember { mutableStateOf("0") }
+    var challanNo by remember { mutableStateOf("DC-${System.currentTimeMillis()}") }; var challanCustomerId by remember { mutableStateOf<Long?>(null) }; var challanLines by remember { mutableStateOf(listOf(OperationLineDraft())) }
     Column(Modifier.fillMaxSize()) {
         Text("Business Operations", style = MaterialTheme.typography.titleLarge)
         Column(Modifier.fillMaxWidth()) {
@@ -77,22 +83,33 @@ internal fun OperationsScreen(
                     DropdownMenuItem(text={Text("No supplier")},onClick={purchaseSupplierId=null;supplierMenu=false})
                     suppliers.forEach { supplier -> DropdownMenuItem(text={Text(supplier.name)},onClick={purchaseSupplierId=supplier.id;supplierMenu=false}) }
                 }
-                var productMenu by remember { mutableStateOf(false) }
-                OutlinedButton(onClick={productMenu=true},modifier=Modifier.fillMaxWidth()){Text(products.firstOrNull{it.id==purchaseProductId}?.name?: "Select inventory product")}
-                DropdownMenu(productMenu,{productMenu=false}){products.forEach{p->DropdownMenuItem(text={Text("${p.name} • Stock ${p.stockQuantity}")},onClick={purchaseProductId=p.id;productMenu=false})}}
-                OutlinedTextField(purchaseQty,{purchaseQty=it},label={Text("Quantity received")},modifier=Modifier.fillMaxWidth())
-                OutlinedTextField(purchasePrice,{purchasePrice=it},label={Text("Unit cost ₹")},modifier=Modifier.fillMaxWidth())
+                Column(Modifier.fillMaxWidth().heightIn(max=280.dp).verticalScroll(rememberScrollState())) {
+                    purchaseLines.forEachIndexed { index, line ->
+                        Text("Purchase item ${index + 1}", style=MaterialTheme.typography.labelLarge)
+                        OutlinedButton(onClick={purchaseMenuIndex=index},modifier=Modifier.fillMaxWidth()){Text(products.firstOrNull{it.id==line.productId}?.name?: "Link inventory product (optional)")}
+                        DropdownMenu(purchaseMenuIndex==index,{purchaseMenuIndex=null}) {
+                            products.forEach { p -> DropdownMenuItem(text={Text(p.name)},onClick={purchaseLines=purchaseLines.mapIndexed{ i, old -> if(i==index) old.copy(productId=p.id,description=p.name) else old };purchaseMenuIndex=null}) }
+                        }
+                        OutlinedTextField(line.description,{v->purchaseLines=purchaseLines.mapIndexed{i,old->if(i==index)old.copy(description=v)else old}},label={Text("Item description")},modifier=Modifier.fillMaxWidth())
+                        OutlinedTextField(line.quantity,{v->purchaseLines=purchaseLines.mapIndexed{i,old->if(i==index)old.copy(quantity=v)else old}},label={Text("Quantity received")},modifier=Modifier.fillMaxWidth())
+                        OutlinedTextField(line.unitPrice,{v->purchaseLines=purchaseLines.mapIndexed{i,old->if(i==index)old.copy(unitPrice=v)else old}},label={Text("Unit cost ₹")},modifier=Modifier.fillMaxWidth())
+                        if(purchaseLines.size>1) TextButton(onClick={purchaseLines=purchaseLines.filterIndexed{i,_->i!=index}}){Text("Remove item")}
+                    }
+                }
+                OutlinedButton(onClick={purchaseLines=purchaseLines+OperationLineDraft()},modifier=Modifier.fillMaxWidth()){Text("Add purchase item")}
                 OutlinedTextField(purchaseTax,{purchaseTax=it},label={Text("Purchase GST ₹")},modifier=Modifier.fillMaxWidth())
                 OutlinedTextField(purchaseDiscount,{purchaseDiscount=it},label={Text("Discount ₹")},modifier=Modifier.fillMaxWidth())
                 OutlinedTextField(purchasePaid,{purchasePaid=it},label={Text("Amount paid ₹")},modifier=Modifier.fillMaxWidth())
-                val qty=purchaseQty.toDoubleOrNull()?.takeIf{it>0&&it.isFinite()}
-                val price=purchasePrice.toBigDecimalOrNull()?.takeIf{it.signum()>=0}?.multiply(BigDecimal(100))?.setScale(0,RoundingMode.HALF_UP)?.let{runCatching{it.longValueExact()}.getOrNull()}
-                val tax=purchaseTax.toBigDecimalOrNull()?.takeIf{it.signum()>=0}?.multiply(BigDecimal(100))?.setScale(0,RoundingMode.HALF_UP)?.let{runCatching{it.longValueExact()}.getOrNull()}
-                val discount=purchaseDiscount.toBigDecimalOrNull()?.takeIf{it.signum()>=0}?.multiply(BigDecimal(100))?.setScale(0,RoundingMode.HALF_UP)?.let{runCatching{it.longValueExact()}.getOrNull()}
-                val paid=purchasePaid.toBigDecimalOrNull()?.takeIf{it.signum()>=0}?.multiply(BigDecimal(100))?.setScale(0,RoundingMode.HALF_UP)?.let{runCatching{it.longValueExact()}.getOrNull()}
-                val subtotal=if(qty!=null&&price!=null) runCatching{BigDecimal.valueOf(qty).multiply(BigDecimal.valueOf(price)).setScale(0,RoundingMode.HALF_UP).longValueExact()}.getOrNull() else null
-                val total=if(subtotal!=null&&tax!=null&&discount!=null) runCatching{Math.subtractExact(Math.addExact(subtotal,tax),discount)}.getOrNull()?.takeIf{it>=0} else null
-                Button(onClick={onAddPurchase(PurchaseInvoice(purchaseNumber=purchaseNo.trim(),supplierId=purchaseSupplierId,subtotalPaise=subtotal!!,taxPaise=tax!!,discountPaise=discount!!,totalPaise=total!!,paidPaise=paid!!),listOf(PurchaseItem(purchaseInvoiceId=0,productId=purchaseProductId,description=products.firstOrNull{it.id==purchaseProductId}?.name?: "Purchase item",quantity=qty!!,unitPricePaise=price!!,lineTotalPaise=subtotal)));purchaseNo="PUR-${System.currentTimeMillis()}";purchaseQty="1";purchasePrice="";purchaseTax="0";purchaseDiscount="0";purchasePaid="0"},enabled=purchaseNo.isNotBlank()&&qty!=null&&price!=null&&subtotal!=null&&tax!=null&&discount!=null&&total!=null&&paid!=null&&paid<=total,modifier=Modifier.fillMaxWidth()){Text("Save purchase + update stock")}
+                val purchaseRows = purchaseLines.mapNotNull { line ->
+                    val q=line.quantity.toDoubleOrNull()?.takeIf{it>0&&it.isFinite()}
+                    val p=parsePaise(line.unitPrice)
+                    val total=if(q!=null&&p!=null)parseLineTotal(q,p)else null
+                    if(line.description.isBlank()||q==null||p==null||total==null)null else PurchaseItem(purchaseInvoiceId=0,productId=line.productId,description=line.description.trim(),quantity=q,unitPricePaise=p,lineTotalPaise=total)
+                }
+                val subtotal=if(purchaseRows.size==purchaseLines.size)runCatching{purchaseRows.fold(0L){sum,row->Math.addExact(sum,row.lineTotalPaise)}}.getOrNull()else null
+                val tax=parsePaise(purchaseTax);val discount=parsePaise(purchaseDiscount);val paid=parsePaise(purchasePaid)
+                val total=if(subtotal!=null&&tax!=null&&discount!=null)runCatching{Math.subtractExact(Math.addExact(subtotal,tax),discount)}.getOrNull()?.takeIf{it>=0}else null
+                Button(onClick={onAddPurchase(PurchaseInvoice(purchaseNumber=purchaseNo.trim(),supplierId=purchaseSupplierId,subtotalPaise=subtotal!!,taxPaise=tax!!,discountPaise=discount!!,totalPaise=total!!,paidPaise=paid!!),purchaseRows);purchaseNo="PUR-${System.currentTimeMillis()}";purchaseLines=listOf(OperationLineDraft());purchaseTax="0";purchaseDiscount="0";purchasePaid="0"},enabled=purchaseNo.isNotBlank()&&purchaseLines.isNotEmpty()&&purchaseRows.size==purchaseLines.size&&subtotal!=null&&tax!=null&&discount!=null&&total!=null&&paid!=null&&paid<=total,modifier=Modifier.fillMaxWidth()){Text("Save purchase + update stock")}
                 LazyColumn(Modifier.weight(1f)){items(purchases,key={it.id}){p->ListItem(headlineContent={Text(p.purchaseNumber)},supportingContent={Text("Total ₹${"%.2f".format(p.totalPaise/100.0)} • Paid ₹${"%.2f".format(p.paidPaise/100.0)} • Due ₹${"%.2f".format((p.totalPaise-p.paidPaise).coerceAtLeast(0)/100.0)}")},trailingContent={TextButton(onClick={onDeletePurchase(p)}){Text("Delete")}})}}
             }
             "Quotes" -> {
@@ -100,60 +117,45 @@ internal fun OperationsScreen(
                 var customerMenu by remember { mutableStateOf(false) }
                 OutlinedButton(onClick={customerMenu=true},modifier=Modifier.fillMaxWidth()){Text(customers.firstOrNull{it.id==quoteCustomerId}?.name?: "Select customer")}
                 DropdownMenu(customerMenu,{customerMenu=false}){customers.forEach{c->DropdownMenuItem(text={Text(c.name)},onClick={quoteCustomerId=c.id;customerMenu=false})}}
-                OutlinedTextField(quoteDesc,{quoteDesc=it},label={Text("Item description")},modifier=Modifier.fillMaxWidth())
-                OutlinedTextField(quoteQty,{quoteQty=it},label={Text("Quantity")},modifier=Modifier.fillMaxWidth())
-                OutlinedTextField(quotePrice,{quotePrice=it},label={Text("Unit price ₹")},modifier=Modifier.fillMaxWidth())
+                Column(Modifier.fillMaxWidth().heightIn(max=280.dp).verticalScroll(rememberScrollState())) {
+                    quoteLines.forEachIndexed { index, line ->
+                        Text("Quotation item ${index + 1}", style=MaterialTheme.typography.labelLarge)
+                        OutlinedTextField(line.description,{v->quoteLines=quoteLines.mapIndexed{i,old->if(i==index)old.copy(description=v)else old}},label={Text("Item description")},modifier=Modifier.fillMaxWidth())
+                        OutlinedTextField(line.quantity,{v->quoteLines=quoteLines.mapIndexed{i,old->if(i==index)old.copy(quantity=v)else old}},label={Text("Quantity")},modifier=Modifier.fillMaxWidth())
+                        OutlinedTextField(line.unitPrice,{v->quoteLines=quoteLines.mapIndexed{i,old->if(i==index)old.copy(unitPrice=v)else old}},label={Text("Unit price ₹")},modifier=Modifier.fillMaxWidth())
+                        if(quoteLines.size>1) TextButton(onClick={quoteLines=quoteLines.filterIndexed{i,_->i!=index}}){Text("Remove item")}
+                    }
+                }
+                OutlinedButton(onClick={quoteLines=quoteLines+OperationLineDraft()},modifier=Modifier.fillMaxWidth()){Text("Add quotation item")}
                 OutlinedTextField(quoteTax,{quoteTax=it},label={Text("GST ₹")},modifier=Modifier.fillMaxWidth())
                 OutlinedTextField(quoteDiscount,{quoteDiscount=it},label={Text("Discount ₹")},modifier=Modifier.fillMaxWidth())
-                val qty=quoteQty.toDoubleOrNull()?.takeIf{it>0&&it.isFinite()}
-                val price=quotePrice.toBigDecimalOrNull()?.takeIf{it.signum()>=0}?.multiply(BigDecimal(100))?.setScale(0,RoundingMode.HALF_UP)?.let{runCatching{it.longValueExact()}.getOrNull()}
-                val subtotal=if(qty!=null&&price!=null) runCatching{BigDecimal.valueOf(qty).multiply(BigDecimal.valueOf(price)).setScale(0,RoundingMode.HALF_UP).longValueExact()}.getOrNull() else null
-                val tax=quoteTax.toBigDecimalOrNull()?.takeIf{it.signum()>=0}?.multiply(BigDecimal(100))?.setScale(0,RoundingMode.HALF_UP)?.let{runCatching{it.longValueExact()}.getOrNull()}
-                val discount=quoteDiscount.toBigDecimalOrNull()?.takeIf{it.signum()>=0}?.multiply(BigDecimal(100))?.setScale(0,RoundingMode.HALF_UP)?.let{runCatching{it.longValueExact()}.getOrNull()}
-                val total=if(subtotal!=null&&tax!=null&&discount!=null) runCatching{Math.subtractExact(Math.addExact(subtotal,tax),discount)}.getOrNull()?.takeIf{it>=0} else null
-                Button(onClick={onAddQuotation(Quotation(quotationNumber=quoteNo.trim(),customerId=quoteCustomerId,subtotalPaise=subtotal!!,taxPaise=tax!!,discountPaise=discount!!,totalPaise=total!!),listOf(QuotationItem(quotationId=0,description=quoteDesc.trim(),quantity=qty!!,unitPricePaise=price!!,lineTotalPaise=subtotal)));quoteNo="QT-${System.currentTimeMillis()}";quoteDesc="";quotePrice="";quoteTax="0";quoteDiscount="0"},enabled=quoteNo.isNotBlank()&&quoteDesc.isNotBlank()&&qty!=null&&price!=null&&subtotal!=null&&tax!=null&&discount!=null&&total!=null,modifier=Modifier.fillMaxWidth()){Text("Save quotation")}
-                LazyColumn(Modifier.weight(1f)){items(quotations,key={it.id}){q->ListItem(headlineContent={Text(q.quotationNumber)},supportingContent={Text("₹${"%.2f".format(q.totalPaise/100.0)} • ${if(q.convertedInvoiceId==null) "Not converted" else "Converted to invoice #${q.convertedInvoiceId}"}")},trailingContent={Row { if(q.convertedInvoiceId==null) TextButton(onClick={onConvertQuotation(q)}){Text("Convert")}; TextButton(onClick={onDeleteQuotation(q)}){Text("Delete")} }})}}
-            }
-            "Reports" -> {
-                val salesTotal = invoices.sumOf { it.totalPaise }
-                val salesTax = invoices.sumOf { it.taxPaise }
-                val received = invoices.sumOf { it.paidPaise }
-                val purchaseTotal = purchases.sumOf { it.totalPaise }
-                val purchaseTax = purchases.sumOf { it.taxPaise }
-                val purchasePaid = purchases.sumOf { it.paidPaise }
-                val expenseTotal = expenses.sumOf { it.amountPaise }
-                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-                    Text("Business summary • All time", style = MaterialTheme.typography.titleMedium)
-                    listOf(
-                        "Invoices" to invoices.size.toString(),
-                        "Sales total" to "₹${"%.2f".format(salesTotal / 100.0)}",
-                        "Payments received" to "₹${"%.2f".format(received / 100.0)}",
-                        "Outstanding" to "₹${"%.2f".format((salesTotal - received).coerceAtLeast(0) / 100.0)}",
-                        "Sales GST recorded" to "₹${"%.2f".format(salesTax / 100.0)}",
-                        "Purchases total" to "₹${"%.2f".format(purchaseTotal / 100.0)}",
-                        "Purchase payments" to "₹${"%.2f".format(purchasePaid / 100.0)}",
-                        "Purchase due" to "₹${"%.2f".format((purchaseTotal - purchasePaid).coerceAtLeast(0) / 100.0)}",
-                        "Purchase GST recorded" to "₹${"%.2f".format(purchaseTax / 100.0)}",
-                        "Expenses total" to "₹${"%.2f".format(expenseTotal / 100.0)}",
-                        "GST difference (sales − purchases)" to "₹${"%.2f".format((salesTax - purchaseTax) / 100.0)}"
-                    ).forEach { (label, value) ->
-                        ListItem(headlineContent = { Text(label) }, trailingContent = { Text(value, style = MaterialTheme.typography.titleSmall) })
-                    }
-                    Text("These are recorded totals, not a filed GST return or tax advice.", style = MaterialTheme.typography.bodySmall)
+                val quoteRows=quoteLines.mapNotNull{line->
+                    val q=line.quantity.toDoubleOrNull()?.takeIf{it>0&&it.isFinite()};val p=parsePaise(line.unitPrice);val total=if(q!=null&&p!=null)parseLineTotal(q,p)else null
+                    if(line.description.isBlank()||q==null||p==null||total==null)null else QuotationItem(quotationId=0,description=line.description.trim(),quantity=q,unitPricePaise=p,lineTotalPaise=total)
                 }
+                val subtotal=if(quoteRows.size==quoteLines.size)runCatching{quoteRows.fold(0L){sum,row->Math.addExact(sum,row.lineTotalPaise)}}.getOrNull()else null
+                val tax=parsePaise(quoteTax);val discount=parsePaise(quoteDiscount)
+                val total=if(subtotal!=null&&tax!=null&&discount!=null)runCatching{Math.subtractExact(Math.addExact(subtotal,tax),discount)}.getOrNull()?.takeIf{it>=0}else null
+                Button(onClick={onAddQuotation(Quotation(quotationNumber=quoteNo.trim(),customerId=quoteCustomerId,subtotalPaise=subtotal!!,taxPaise=tax!!,discountPaise=discount!!,totalPaise=total!!),quoteRows);quoteNo="QT-${System.currentTimeMillis()}";quoteLines=listOf(OperationLineDraft());quoteTax="0";quoteDiscount="0"},enabled=quoteNo.isNotBlank()&&quoteLines.isNotEmpty()&&quoteRows.size==quoteLines.size&&subtotal!=null&&tax!=null&&discount!=null&&total!=null,modifier=Modifier.fillMaxWidth()){Text("Save quotation")}
+                LazyColumn(Modifier.weight(1f)){items(quotations,key={it.id}){q->ListItem(headlineContent={Text(q.quotationNumber)},supportingContent={Text("₹${"%.2f".format(q.totalPaise/100.0)} • ${if(q.convertedInvoiceId==null) "Not converted" else "Converted to invoice #${q.convertedInvoiceId}"}")},trailingContent={Row { if(q.convertedInvoiceId==null) TextButton(onClick={onConvertQuotation(q)}){Text("Convert")}; TextButton(onClick={onDeleteQuotation(q)}){Text("Delete")} }})}}
             }
             "Challans" -> {
                 OutlinedTextField(challanNo,{challanNo=it},label={Text("Delivery challan number")},modifier=Modifier.fillMaxWidth())
                 var customerMenu by remember { mutableStateOf(false) }
                 OutlinedButton(onClick={customerMenu=true},modifier=Modifier.fillMaxWidth()){Text(customers.firstOrNull{it.id==challanCustomerId}?.name?: "Select customer")}
                 DropdownMenu(customerMenu,{customerMenu=false}){customers.forEach{c->DropdownMenuItem(text={Text(c.name)},onClick={challanCustomerId=c.id;customerMenu=false})}}
-                OutlinedTextField(challanDesc,{challanDesc=it},label={Text("Item description")},modifier=Modifier.fillMaxWidth())
-                OutlinedTextField(challanQty,{challanQty=it},label={Text("Quantity")},modifier=Modifier.fillMaxWidth())
-                val qty=challanQty.toDoubleOrNull()?.takeIf{it>0&&it.isFinite()}
-                Button(onClick={onAddChallan(DeliveryChallan(challanNumber=challanNo.trim(),customerId=challanCustomerId),listOf(DeliveryChallanItem(challanId=0,description=challanDesc.trim(),quantity=qty!!)));challanNo="DC-${System.currentTimeMillis()}";challanDesc=""},enabled=challanNo.isNotBlank()&&challanDesc.isNotBlank()&&qty!=null,modifier=Modifier.fillMaxWidth()){Text("Save delivery challan")}
+                Column(Modifier.fillMaxWidth().heightIn(max=280.dp).verticalScroll(rememberScrollState())) {
+                    challanLines.forEachIndexed { index, line ->
+                        Text("Challan item ${index + 1}", style=MaterialTheme.typography.labelLarge)
+                        OutlinedTextField(line.description,{v->challanLines=challanLines.mapIndexed{i,old->if(i==index)old.copy(description=v)else old}},label={Text("Item description")},modifier=Modifier.fillMaxWidth())
+                        OutlinedTextField(line.quantity,{v->challanLines=challanLines.mapIndexed{i,old->if(i==index)old.copy(quantity=v)else old}},label={Text("Quantity")},modifier=Modifier.fillMaxWidth())
+                        OutlinedTextField(line.unit,{v->challanLines=challanLines.mapIndexed{i,old->if(i==index)old.copy(unit=v)else old}},label={Text("Unit")},modifier=Modifier.fillMaxWidth())
+                        if(challanLines.size>1) TextButton(onClick={challanLines=challanLines.filterIndexed{i,_->i!=index}}){Text("Remove item")}
+                    }
+                }
+                OutlinedButton(onClick={challanLines=challanLines+OperationLineDraft()},modifier=Modifier.fillMaxWidth()){Text("Add challan item")}
+                val challanRows=challanLines.mapNotNull{line->val q=line.quantity.toDoubleOrNull()?.takeIf{it>0&&it.isFinite()};if(line.description.isBlank()||q==null)null else DeliveryChallanItem(challanId=0,description=line.description.trim(),quantity=q,unit=line.unit.trim().ifBlank{"pcs"})}
+                Button(onClick={onAddChallan(DeliveryChallan(challanNumber=challanNo.trim(),customerId=challanCustomerId),challanRows);challanNo="DC-${System.currentTimeMillis()}";challanLines=listOf(OperationLineDraft())},enabled=challanNo.isNotBlank()&&challanRows.size==challanLines.size&&challanRows.isNotEmpty(),modifier=Modifier.fillMaxWidth()){Text("Save delivery challan")}
                 LazyColumn(Modifier.weight(1f)){items(challans,key={it.id}){c->ListItem(headlineContent={Text(c.challanNumber)},supportingContent={Text("Delivery challan")},trailingContent={TextButton(onClick={onDeleteChallan(c)}){Text("Delete")}})}}
             }
-        }
-        TextButton(onClick=onBack){Text("Back to home")}
-    }
-}
+
