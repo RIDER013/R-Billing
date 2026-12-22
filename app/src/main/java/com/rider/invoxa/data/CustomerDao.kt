@@ -16,6 +16,9 @@ interface CustomerDao {
     @Update
     suspend fun update(customer: Customer)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun restoreAll(customers: List<Customer>)
+
     @Delete
     suspend fun delete(customer: Customer)
 
