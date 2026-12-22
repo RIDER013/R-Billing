@@ -161,10 +161,10 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-    override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val db = AppDatabase.getInstance(applicationContext)
         Checkout.preload(applicationContext)
+        SyncScheduler.schedule(this)
         setContent { MaterialTheme(colorScheme = lightColorScheme()) { BillingApp(db) } }
     }
 }
@@ -974,7 +974,7 @@ private fun CloudAccountScreen(context: Context, db: AppDatabase, onBack: () -> 
     }
 }
 
-private suspend fun createBackup(context: Context, db: AppDatabase): String {
+internal suspend fun createBackup(context: Context, db: AppDatabase): String {
     val customers = db.customerDao().observeAll()
     val invoiceRows = db.invoiceDao().observeAll()
     val customerList = customers.first()
@@ -1046,7 +1046,7 @@ private suspend fun createBackup(context: Context, db: AppDatabase): String {
         .put("quotations",quotationArray).put("challans",challanArray).toString(2)
 }
 
-private suspend fun restoreBackup(context: Context, db: AppDatabase, raw: String) {
+internal suspend fun restoreBackup(context: Context, db: AppDatabase, raw: String) {
     val root = JSONObject(raw)
     require(root.optString("format") == "r-billing-backup-v1") { "Unsupported backup format" }
     val customers = mutableListOf<Customer>()
