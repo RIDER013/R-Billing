@@ -41,5 +41,20 @@ class BillingMainScreenTest {
 
         composeRule.onNodeWithText("Business profile").performClick()
         composeRule.onNodeWithText("GSTIN").assertExists()
+
+        composeRule.onNodeWithText("Back").performClick()
+        composeRule.onNodeWithText("Business Operations").performClick()
+        composeRule.onNodeWithText("Supplier name").assertExists()
+        composeRule.onNodeWithText("Purchases").performClick()
+        composeRule.onNodeWithText("Purchase number").assertExists()
+        composeRule.onNodeWithText("Expenses").performClick()
+        composeRule.onNodeWithText("Expense title").assertExists()
+        composeRule.onNodeWithText("Quotes").performClick()
+        composeRule.onNodeWithText("Quotation number").assertExists()
+        composeRule.onNodeWithText("Challans").performClick()
+        composeRule.onNodeWithText("Delivery challan number").assertExists()
+        composeRule.onNodeWithText("Reports").performClick()
+        composeRule.onNodeWithText("Business summary • All time").assertExists()
+        composeRule.onNodeWithText("Back to home").performClick()
     }
 }
