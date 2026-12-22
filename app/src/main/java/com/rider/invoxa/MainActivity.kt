@@ -210,7 +210,7 @@ private fun BillingApp(db: AppDatabase) {
                                     Text(invoice.invoiceNumber, style = MaterialTheme.typography.titleMedium)
                                     Text(customer?.name ?: "Walk-in customer")
                                     Text("Total ${rupees(invoice.totalPaise)}  •  Paid ${rupees(invoice.paidPaise)}")
-                                    Text("Balance ${rupees(balance)}  •  ${invoice.status}")
+                                    Text("Balance ${rupees(balance)}  •  ${invoiceDisplayStatus(invoice)}")
                                     invoice.dueDate?.let { Text("Due: ${dateText(it)}") }
                                     Column {
                                         Row {
@@ -450,6 +450,12 @@ private fun InvoiceEditor(
         }, enabled = valid, modifier = Modifier.fillMaxWidth()) { Text("Save invoice") }
         TextButton(onClick = onCancel) { Text("Cancel") }
     }
+}
+
+private fun invoiceDisplayStatus(invoice: Invoice): String {
+    if (invoice.paidPaise >= invoice.totalPaise) return "PAID"
+    if (invoice.paidPaise > 0L) return "PARTIAL"
+    return if (invoice.dueDate != null && invoice.dueDate < System.currentTimeMillis()) "OVERDUE" else "UNPAID"
 }
 
 private fun money(s: String): Long? = runCatching {
