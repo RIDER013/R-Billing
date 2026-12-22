@@ -49,7 +49,7 @@ async function razorpay(env, path, init = {}) {
 async function handle(request, env) {
   const url = new URL(request.url);
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
-  if (request.method === "GET" && url.pathname === "/health") return json({ ok: true, service: "r-billing-api", gst: "placeholder" });
+  if (request.method === "GET" && url.pathname === "/health") return json({ ok: true, service: "r-billing-api", gst: "not_configured" });
 
   if (request.method === "POST" && url.pathname === "/razorpay/webhook") {
     const raw = await request.text();
@@ -63,9 +63,15 @@ async function handle(request, env) {
     if (!event || typeof event !== "object" || Array.isArray(event)) return json({ error: "Invalid webhook payload" }, 400);
     const eventId = request.headers.get("X-Razorpay-Event-Id") || crypto.randomUUID();
     if (!env.DB) return json({ error: "D1 database binding is required to process webhooks" }, 503);
+    if (!request.headers.get("X-Razorpay-Event-Id")?.trim()) {
+      return json({ error: "Missing Razorpay event ID" }, 400);
+    }
     {
-      await env.DB.prepare("INSERT OR IGNORE INTO webhook_events (event_id,event_type,received_at) VALUES (?,?,?)")
+      const inserted = await env.DB.prepare("INSERT OR IGNORE INTO webhook_events (event_id,event_type,received_at) VALUES (?,?,?)")
         .bind(eventId, event.event || "unknown", Date.now()).run();
+      if (Number(inserted.meta?.changes || 0) !== 1) {
+        return json({ received: true, duplicate: true });
+      }
       const payment = event.payload?.payment?.entity;
       if (payment?.id && payment?.order_id) {
         const order = await env.DB.prepare("SELECT amount_paise,currency FROM payment_orders WHERE razorpay_order_id=?")
