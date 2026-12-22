@@ -13,6 +13,9 @@ Worker URL: https://r-billing.ridergeming170.workers.dev
 5. Set the Razorpay webhook URL to `https://r-billing.ridergeming170.workers.dev/razorpay/webhook` and subscribe to `payment.captured`, `payment.failed`, and `order.paid`.
 6. Keep all Razorpay secrets in Worker secrets only. Never put them in Android source, Gradle config, Firebase, or GitHub.
 
+## Local validation
+Run `npm install`, `npm run check`, and `npm test` from this directory. The Node test suite checks the public health endpoint, CORS preflight, authentication rejection for order creation, and fail-closed webhook configuration. GitHub Actions runs these checks on every push.
+
 ## API
 - `GET /health` — public health check.
 - `POST /razorpay/orders` — Firebase ID token required; JSON: `{"amountPaise":10000,"invoiceId":"123"}`. Both fields are required; the invoice ID is stored with the Firebase user in D1.
