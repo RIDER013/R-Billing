@@ -57,7 +57,9 @@ async function handle(request, env) {
     if (!env.RAZORPAY_WEBHOOK_SECRET) return json({ error: "Webhook secret not configured" }, 503);
     const expected = await hmacSha256(env.RAZORPAY_WEBHOOK_SECRET, raw);
     if (!safeEqual(signature, expected)) return json({ error: "Invalid webhook signature" }, 400);
-    const event = JSON.parse(raw);
+    let event;
+    try { event = JSON.parse(raw); }
+    catch { return json({ error: "Invalid webhook JSON body" }, 400); }
     const eventId = request.headers.get("X-Razorpay-Event-Id") || crypto.randomUUID();
     if (!env.DB) return json({ error: "D1 database binding is required to process webhooks" }, 503);
     {
@@ -82,7 +84,9 @@ async function handle(request, env) {
   catch (error) { return json({ error: error.message }, 401); }
 
   if (request.method === "POST" && url.pathname === "/razorpay/orders") {
-    const input = await request.json();
+    let input;
+    try { input = await request.json(); }
+    catch { return json({ error: "Invalid JSON body" }, 400); }
     const amount = Number(input.amountPaise);
     if (!Number.isSafeInteger(amount) || amount < 100 || amount > 100000000) return json({ error: "amountPaise must be a valid amount in paise" }, 400);
     if (!env.DB) return json({ error: "D1 database binding is required before creating payment orders" }, 503);
@@ -96,7 +100,9 @@ async function handle(request, env) {
   }
 
   if (request.method === "POST" && url.pathname === "/razorpay/verify") {
-    const input = await request.json();
+    let input;
+    try { input = await request.json(); }
+    catch { return json({ error: "Invalid JSON body" }, 400); }
     const { razorpay_order_id: orderId, razorpay_payment_id: paymentId, razorpay_signature: signature } = input;
     if (![orderId, paymentId, signature].every(v => typeof v === "string" && v.length > 0)) return json({ error: "Missing payment verification fields" }, 400);
     if (!env.DB) return json({ error: "D1 database binding is required for payment ownership verification" }, 503);
