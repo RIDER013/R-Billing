@@ -112,7 +112,7 @@ private fun BillingApp(db: AppDatabase) {
                     OutlinedButton(onClick = { screen = Screen.BUSINESS.name }, modifier = Modifier.fillMaxWidth()) { Text("Business profile") }
                     OutlinedButton(onClick = {
                         scope.launch {
-                            runCatching { backupPayload = createBackup(db); exportLauncher.launch("r-billing-backup.json") }
+                            runCatching { backupPayload = createBackup(context, db); exportLauncher.launch("r-billing-backup.json") }
                                 .onFailure { Toast.makeText(context, "Backup failed: \${it.message}", Toast.LENGTH_LONG).show() }
                         }
                     }, modifier = Modifier.fillMaxWidth()) { Text("Export backup") }
@@ -423,12 +423,15 @@ private fun sharePdf(context: Context, data: InvoiceWithItems, customer: String,
     }, "Share invoice"))
 }
 
-private suspend fun createBackup(db: AppDatabase): String {
+private suspend fun createBackup(context: Context, db: AppDatabase): String {
     val customers = db.customerDao().observeAll()
     val invoiceRows = db.invoiceDao().observeAll()
     val customerList = customers.first()
     val invoiceList = invoiceRows.first()
-    val root = JSONObject().put("format", "r-billing-backup-v1")
+    val prefs = context.getSharedPreferences("business_profile", 0)
+    val profile = JSONObject().put("name", prefs.getString("name", "")).put("address", prefs.getString("address", ""))
+        .put("phone", prefs.getString("phone", "")).put("gstin", prefs.getString("gstin", ""))
+    val root = JSONObject().put("format", "r-billing-backup-v1").put("businessProfile", profile)
     val cArray = JSONArray()
     customerList.forEach { c ->
         cArray.put(JSONObject().put("id", c.id).put("name", c.name).put("phone", c.phone).put("email", c.email)
@@ -474,6 +477,14 @@ private suspend fun restoreBackup(context: Context, db: AppDatabase, uri: Uri) {
             items += InvoiceItem(item.getLong("id"), item.getLong("invoiceId"), item.getString("description"),
                 item.optDouble("quantity", 1.0), item.optLong("unitPricePaise"), item.optLong("lineTotalPaise"))
         }
+    }
+    val profile = root.optJSONObject("businessProfile")
+    if (profile != null) {
+        context.getSharedPreferences("business_profile", 0).edit()
+            .putString("name", profile.optString("name"))
+            .putString("address", profile.optString("address"))
+            .putString("phone", profile.optString("phone"))
+            .putString("gstin", profile.optString("gstin")).apply()
     }
     db.withTransaction {
         db.customerDao().restoreAll(customers)
