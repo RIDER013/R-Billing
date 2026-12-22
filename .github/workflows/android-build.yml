@@ -24,24 +24,31 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          accept-android-sdk-licenses: true
-
-      - name: Install Android build packages
+      - name: Accept Android SDK licenses and install build packages
+        shell: bash
         run: |
           set -euo pipefail
-          sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$SDK_ROOT"
+          export ANDROID_HOME="$SDK_ROOT"
+          export ANDROID_SDK_ROOT="$SDK_ROOT"
+          if command -v sdkmanager >/dev/null 2>&1; then
+            SDKMANAGER="$(command -v sdkmanager)"
+          else
+            SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager -print -quit)"
+          fi
+          test -x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
-      # TEMPORARILY DISABLED with YAML comments:
+      # TEMPORARILY DISABLED: emulator setup and launch testing will be restored
+      # after the Debug and signed Release APK builds are successful.
       # - name: Install Android emulator packages
       #   run: sdkmanager --install "emulator" "system-images;android-35;google_apis;x86_64"
       # - name: Inspect emulator / KVM
       #   run: test -x "${ANDROID_HOME}/emulator/emulator"
       # - name: Install and launch on Android emulator
       #   uses: reactivecircus/android-emulator-runner@v2
-      # Emulator installation and app launch testing will be restored after APK builds succeed.
 
       - name: Build debug APK
         run: gradle :app:assembleDebug
