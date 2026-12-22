@@ -17,6 +17,7 @@ suspend fun updatePurchaseWithInventory(
         "Invalid purchase item"
     }
     val subtotal = items.fold(0L) { total, item -> Math.addExact(total, item.lineTotalPaise) }
+    require(items.all { item -> runCatching { java.math.BigDecimal.valueOf(item.quantity).multiply(java.math.BigDecimal.valueOf(item.unitPricePaise)).setScale(0, java.math.RoundingMode.HALF_UP).longValueExact() == item.lineTotalPaise }.getOrDefault(false) }) { "Purchase line total does not match quantity and unit cost" }
     require(subtotal == purchase.subtotalPaise) { "Purchase subtotal does not match its items" }
     require(Math.subtractExact(Math.addExact(purchase.subtotalPaise, purchase.taxPaise), purchase.discountPaise) == purchase.totalPaise) {
         "Purchase total does not match subtotal, tax and discount"
