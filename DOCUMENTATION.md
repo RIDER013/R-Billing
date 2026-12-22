@@ -34,7 +34,7 @@ R-Billing is a native Android billing and small-business operations app designed
 
 ### 2.4 Suppliers and purchases
 - Create, edit and delete supplier records with contact and GSTIN details.
-- Record purchase invoices linked to suppliers and products.
+- Record purchase invoices with multiple item lines linked to suppliers and products.
 - Store purchase subtotal, GST/tax, discount, total, amount paid, due balance and item details.
 - Purchase save increases linked inventory quantities in the same database transaction.
 - Purchase deletion reverses the received quantities only when the current stock can be safely adjusted; otherwise deletion is blocked to protect stock integrity.
@@ -45,12 +45,12 @@ R-Billing is a native Android billing and small-business operations app designed
 - Expense totals are included in the business summary report.
 
 ### 2.6 Quotations
-- Create quotations with customer, item, quantity, unit price, GST/tax, discount and total.
+- Create multi-item quotations with customer, quantity, unit price, GST/tax, discount and total.
 - Convert a quotation into a new invoice while retaining its customer and financial line details.
 - Converted quotation records store the resulting invoice ID.
 
 ### 2.7 Delivery challans
-- Create and delete delivery challans with customer, challan number, date and item description/quantity.
+- Create and delete delivery challans with customer, challan number, date and multiple item description/quantity rows.
 - Challan records and items are stored locally.
 
 ### 2.8 Reports
