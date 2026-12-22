@@ -12,4 +12,10 @@ interface PaymentDao {
 
     @Query("SELECT * FROM payments WHERE invoiceId = :invoiceId ORDER BY paidAt DESC, id DESC")
     suspend fun getForInvoice(invoiceId: Long): List<Payment>
+
+    @androidx.room.Upsert
+    suspend fun restoreAll(payments: List<Payment>)
+
+    @Query("DELETE FROM payments")
+    suspend fun deleteAll()
 }

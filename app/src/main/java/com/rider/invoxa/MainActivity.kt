@@ -550,10 +550,17 @@ private suspend fun createBackup(context: Context, db: AppDatabase): String {
         val rows = JSONArray()
         items.forEach { it -> rows.put(JSONObject().put("id", it.id).put("invoiceId", it.invoiceId).put("description", it.description)
             .put("quantity", it.quantity).put("unitPricePaise", it.unitPricePaise).put("lineTotalPaise", it.lineTotalPaise)) }
+        val paymentRows = JSONArray()
+        db.paymentDao().getForInvoice(inv.id).forEach { payment ->
+            paymentRows.put(JSONObject().put("id", payment.id).put("invoiceId", payment.invoiceId)
+                .put("amountPaise", payment.amountPaise).put("paidAt", payment.paidAt)
+                .put("method", payment.method).put("note", payment.note))
+        }
         iArray.put(JSONObject().put("id", inv.id).put("invoiceNumber", inv.invoiceNumber).put("customerId", inv.customerId ?: JSONObject.NULL)
             .put("issueDate", inv.issueDate).put("dueDate", inv.dueDate ?: JSONObject.NULL).put("subtotalPaise", inv.subtotalPaise)
             .put("taxPaise", inv.taxPaise).put("discountPaise", inv.discountPaise).put("totalPaise", inv.totalPaise)
-            .put("notes", inv.notes).put("status", inv.status).put("createdAt", inv.createdAt).put("paidPaise", inv.paidPaise).put("items", rows))
+            .put("notes", inv.notes).put("status", inv.status).put("createdAt", inv.createdAt)
+            .put("paidPaise", inv.paidPaise).put("items", rows).put("payments", paymentRows))
     }
     return root.put("customers", cArray).put("invoices", iArray).put("products", pArray).toString(2)
 }
@@ -579,6 +586,7 @@ private suspend fun restoreBackup(context: Context, db: AppDatabase, uri: Uri) {
     }
     val invoices = mutableListOf<Invoice>()
     val items = mutableListOf<InvoiceItem>()
+    val payments = mutableListOf<Payment>()
     val ia = root.getJSONArray("invoices")
     for (i in 0 until ia.length()) {
         val o = ia.getJSONObject(i)
@@ -593,6 +601,32 @@ private suspend fun restoreBackup(context: Context, db: AppDatabase, uri: Uri) {
             items += InvoiceItem(item.getLong("id"), item.getLong("invoiceId"), item.getString("description"),
                 item.optDouble("quantity", 1.0), item.optLong("unitPricePaise"), item.optLong("lineTotalPaise"))
         }
+        val paymentArray = o.optJSONArray("payments")
+        if (paymentArray != null) {
+            for (j in 0 until paymentArray.length()) {
+                val payment = paymentArray.getJSONObject(j)
+                payments += Payment(payment.optLong("id"), payment.getLong("invoiceId"), payment.getLong("amountPaise"),
+                    payment.optLong("paidAt"), payment.optString("method", "OTHER"), payment.optString("note"))
+            }
+        }
+    }
+    require(customers.all { it.id > 0L && it.name.isNotBlank() }) { "Invalid customer in backup" }
+    require(customers.map { it.id }.distinct().size == customers.size) { "Duplicate customer IDs" }
+    require(products.all { it.id > 0L && it.name.isNotBlank() && it.unit.isNotBlank() && it.stockQuantity.isFinite() && it.stockQuantity >= 0.0 && it.lowStockThreshold.isFinite() && it.lowStockThreshold >= 0.0 }) { "Invalid product in backup" }
+    require(products.map { it.id }.distinct().size == products.size) { "Duplicate product IDs" }
+    require(invoices.all { it.id > 0L && it.invoiceNumber.isNotBlank() && it.subtotalPaise >= 0L && it.taxPaise >= 0L && it.discountPaise >= 0L && it.totalPaise >= 0L && it.paidPaise in 0L..it.totalPaise }) { "Invalid invoice in backup" }
+    require(invoices.map { it.id }.distinct().size == invoices.size) { "Duplicate invoice IDs" }
+    require(invoices.map { it.invoiceNumber }.distinct().size == invoices.size) { "Duplicate invoice numbers" }
+    val customerIds = customers.map { it.id }.toSet()
+    val invoiceIds = invoices.map { it.id }.toSet()
+    require(invoices.all { it.customerId == null || it.customerId in customerIds }) { "Invoice refers to a missing customer" }
+    require(items.all { it.id > 0L && it.invoiceId in invoiceIds && it.description.isNotBlank() && it.quantity.isFinite() && it.quantity > 0.0 && it.unitPricePaise >= 0L && it.lineTotalPaise >= 0L }) { "Invalid invoice item in backup" }
+    require(items.map { it.id }.distinct().size == items.size) { "Duplicate invoice item IDs" }
+    require(payments.all { it.invoiceId in invoiceIds && it.amountPaise > 0L }) { "Invalid payment in backup" }
+    require(payments.map { it.id }.distinct().size == payments.size) { "Duplicate payment IDs" }
+    invoices.forEach { invoice ->
+        val recorded = payments.filter { it.invoiceId == invoice.id }.sumOf { it.amountPaise }
+        require(recorded == invoice.paidPaise || (recorded == 0L && invoice.paidPaise > 0L)) { "Payment records do not match invoice ${invoice.invoiceNumber}" }
     }
     val profile = root.optJSONObject("businessProfile")
     if (profile != null) {
@@ -608,5 +642,7 @@ private suspend fun restoreBackup(context: Context, db: AppDatabase, uri: Uri) {
         invoices.forEach { db.invoiceDao().deleteItemsForInvoice(it.id) }
         db.invoiceDao().restoreInvoices(invoices)
         db.invoiceDao().restoreItems(items)
+        db.paymentDao().deleteAll()
+        db.paymentDao().restoreAll(payments)
     }
 }
