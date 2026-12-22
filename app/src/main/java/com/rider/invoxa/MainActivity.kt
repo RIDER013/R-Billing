@@ -284,7 +284,14 @@ private fun BillingApp(db: AppDatabase) {
                         onAdd = { productToEdit = null; screen = Screen.PRODUCT_FORM.name },
                         onEdit = { productToEdit = it.id; screen = Screen.PRODUCT_FORM.name },
                         onDelete = { product ->
-                            scope.launch { runCatching { db.productDao().delete(product) }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() } }
+                            scope.launch {
+    runCatching {
+        require(db.productDao().countInvoiceItemReferences(product.id) == 0) {
+            "This product is used in invoice history. Keep it for accurate records."
+        }
+        db.productDao().delete(product)
+    }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() }
+}
                         },
                         onBack = { screen = Screen.HOME.name }
                     )

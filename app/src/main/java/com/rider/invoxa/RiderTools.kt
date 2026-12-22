@@ -57,6 +57,15 @@ internal fun InventoryScreen(
             TextButton(onClick = onAdd) { Text("Add product") }
         }
         Text("Low-stock products: $lowStockCount")
+        Card(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+            Column(Modifier.padding(12.dp)) {
+                Text("Inventory summary", style = MaterialTheme.typography.titleMedium)
+                Text("Products: " + products.size)
+                Text("Total stock units: " + products.sumOf { it.stockQuantity })
+                Text("Products needing restock: " + products.count { it.stockQuantity <= it.lowStockThreshold })
+                Text("Stock value is not estimated because purchase-cost data is not stored.")
+            }
+        }
         products.forEach { product ->
             val low = product.stockQuantity <= product.lowStockThreshold
             Card(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {

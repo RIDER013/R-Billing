@@ -7,6 +7,7 @@ import com.rider.invoxa.data.AppDatabase
 import com.rider.invoxa.data.Customer
 import com.rider.invoxa.data.Invoice
 import com.rider.invoxa.data.InvoiceItem
+import com.rider.invoxa.data.Payment
 import com.rider.invoxa.data.Product
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -85,6 +86,11 @@ class BillingDatabaseFeatureTest {
                 Product(name = "QA product", sku = "QA-001", stockQuantity = 2.0, lowStockThreshold = 5.0)
             )
             assertEquals(1, db.productDao().observeLowStockCount().first())
+            assertEquals(1, db.productDao().countInvoiceItemReferences(productId))
+            val paymentId = db.paymentDao().insert(Payment(invoiceId = invoiceId, amountPaise = 12000, paidAt = 1_800_000_000_000L))
+            val paymentRows = db.paymentDao().getForInvoice(invoiceId)
+            assertEquals(12000L, paymentRows.single().amountPaise)
+            assertEquals(paymentId, paymentRows.single().id)
             db.productDao().update(Product(id = productId, name = "QA product", sku = "QA-001", stockQuantity = 12.0, lowStockThreshold = 5.0))
             assertEquals(0, db.productDao().observeLowStockCount().first())
 
