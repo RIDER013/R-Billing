@@ -19,14 +19,19 @@ if [[ "$BOOTED" != "1" ]]; then
   exit 1
 fi
 
+echo "Running R-Billing instrumented feature tests on Android API 36..."
+gradle :app:connectedDebugAndroidTest --stacktrace
+
+echo "Re-installing and launching the app for a final smoke check..."
 gradle :app:installDebug
+adb -s "$SERIAL" shell am force-stop com.rider.invoxa || true
 adb -s "$SERIAL" shell am start -n com.rider.invoxa/.MainActivity
-sleep 10
+sleep 5
 
 if ! adb -s "$SERIAL" shell pidof com.rider.invoxa >/dev/null 2>&1; then
-  echo "R-Billing process was not running after launch."
+  echo "R-Billing process was not running after feature tests."
   adb -s "$SERIAL" logcat -d -t 1000 || true
   exit 1
 fi
 
-echo "R-Billing installed and launched successfully on Android API 36."
+echo "R-Billing instrumented feature tests and final launch check completed."
