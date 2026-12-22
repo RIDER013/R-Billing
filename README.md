@@ -4,13 +4,21 @@ R-Billing is an offline-first native Android billing app for small businesses an
 
 ## Features
 - Customer records with name, phone, email, address and tax number.
-- Customer search by name, phone or email.
-- Create invoices with multiple line items.
-- Quantity, unit price, subtotal, tax/GST, discount and total calculations.
-- Invoice history with search by invoice number or customer name.
-- Dashboard showing customer count, invoice count and total billed amount.
-- Generate and share invoice PDFs.
-- Local Room database; core customer and invoice workflows work offline.
+- Customer search and customer-wise invoice history.
+- Create, edit and delete invoices with multiple line items.
+- Quantity, unit price, subtotal, GST/tax, discount and total calculations.
+- Optional due date and invoice notes.
+- Record full or partial payments with paid, partial and unpaid balance tracking.
+- Dashboard showing customer count, invoice count, total billed, received and outstanding amounts.
+- Business profile with business name, address, phone and GSTIN.
+- Invoice PDF generation and sharing with business details, item lines, totals and payment balance.
+- JSON backup export and restore using Android document picker.
+- Local Room database; core workflows work offline.
+
+## Data and privacy
+- Customer and invoice records are stored locally in the app's Room/SQLite database.
+- Database schema migration preserves existing invoice records when adding payment tracking.
+- Backup files contain business/customer/invoice data. Store exported backups securely and only share them with trusted recipients.
 
 ## Technology
 - Kotlin and native Android.
