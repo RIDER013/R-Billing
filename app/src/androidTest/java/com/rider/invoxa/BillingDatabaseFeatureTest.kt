@@ -13,6 +13,7 @@ import com.rider.invoxa.data.saveInvoiceWithInventory
 import com.rider.invoxa.data.deleteInvoiceAndRestoreInventory
 import com.rider.invoxa.data.savePurchaseWithInventory
 import com.rider.invoxa.data.deletePurchaseAndRestoreInventory
+import com.rider.invoxa.data.updatePurchaseWithInventory
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -226,6 +227,86 @@ class BillingDatabaseFeatureTest {
             ops.restoreExpenses(listOf(com.rider.invoxa.data.Expense(id = expenseId, title = "Rent", amountPaise = 250000)))
             assertEquals("RIDER Supplier", ops.observeSuppliers().first().first().name)
             assertEquals(250000L, ops.observeExpenseTotalPaise().first())
+        } finally {
+            db.close()
+        }
+    }
+
+
+    @Test
+    fun purchaseQuotationAndChallanEditTransactionsStayConsistent() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val ops = db.businessOperationsDao()
+            val productId = db.productDao().insert(Product(name = "Edit stock", stockQuantity = 10.0))
+            val customerId = db.customerDao().insert(Customer(name = "Edit customer"))
+            val supplierId = ops.insertSupplier(com.rider.invoxa.data.Supplier(name = "Edit supplier"))
+
+            val purchaseId = savePurchaseWithInventory(
+                db,
+                com.rider.invoxa.data.PurchaseInvoice(
+                    purchaseNumber = "PUR-EDIT-001", supplierId = supplierId,
+                    subtotalPaise = 2000, totalPaise = 2000
+                ),
+                listOf(com.rider.invoxa.data.PurchaseItem(
+                    purchaseInvoiceId = 0, productId = productId, description = "Old stock",
+                    quantity = 2.0, unitPricePaise = 1000, lineTotalPaise = 2000
+                ))
+            )
+            assertEquals(12.0, db.productDao().getById(productId)!!.stockQuantity, 0.0001)
+
+            updatePurchaseWithInventory(
+                db,
+                ops.observePurchases().first().single().copy(
+                    subtotalPaise = 4500, totalPaise = 4500, paidPaise = 1000
+                ),
+                listOf(com.rider.invoxa.data.PurchaseItem(
+                    purchaseInvoiceId = purchaseId, productId = productId, description = "Updated stock",
+                    quantity = 3.0, unitPricePaise = 1500, lineTotalPaise = 4500
+                ))
+            )
+            assertEquals(13.0, db.productDao().getById(productId)!!.stockQuantity, 0.0001)
+            assertEquals("Updated stock", ops.getPurchaseItems(purchaseId).single().description)
+
+            val quotationId = ops.addQuotationWithItems(
+                com.rider.invoxa.data.Quotation(
+                    quotationNumber = "QT-EDIT-001", customerId = customerId,
+                    subtotalPaise = 1000, totalPaise = 1000
+                ),
+                listOf(com.rider.invoxa.data.QuotationItem(
+                    quotationId = 0, description = "Old quote", quantity = 1.0,
+                    unitPricePaise = 1000, lineTotalPaise = 1000
+                ))
+            )
+            ops.updateQuotationWithItems(
+                ops.getQuotationById(quotationId)!!.copy(subtotalPaise = 2400, totalPaise = 2400),
+                listOf(com.rider.invoxa.data.QuotationItem(
+                    quotationId = quotationId, description = "Updated quote", quantity = 2.0,
+                    unitPricePaise = 1200, lineTotalPaise = 2400
+                ))
+            )
+            assertEquals("Updated quote", ops.getQuotationItems(quotationId).single().description)
+            assertEquals(2400L, ops.getQuotationById(quotationId)!!.totalPaise)
+
+            val challanId = ops.addChallanWithItems(
+                com.rider.invoxa.data.DeliveryChallan(challanNumber = "DC-EDIT-001", customerId = customerId),
+                listOf(com.rider.invoxa.data.DeliveryChallanItem(
+                    challanId = 0, description = "Old delivery", quantity = 1.0
+                ))
+            )
+            val originalChallan = ops.observeChallans().first().single()
+            ops.updateChallanWithItems(
+                originalChallan.copy(reference = "UPDATED-REF"),
+                listOf(com.rider.invoxa.data.DeliveryChallanItem(
+                    challanId = challanId, description = "Updated delivery", quantity = 4.0, unit = "box"
+                ))
+            )
+            assertEquals("UPDATED-REF", ops.observeChallans().first().single().reference)
+            assertEquals("Updated delivery", ops.getChallanItems(challanId).single().description)
+            assertEquals(4.0, ops.getChallanItems(challanId).single().quantity, 0.0001)
         } finally {
             db.close()
         }
