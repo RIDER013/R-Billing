@@ -1,0 +1,91 @@
+package com.rider.invoxa
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.rider.invoxa.data.*
+import java.math.BigDecimal
+import java.math.RoundingMode
+
+@Composable
+internal fun OperationsScreen(
+    suppliers: List<Supplier>, purchases: List<PurchaseInvoice>, expenses: List<Expense>,
+    quotations: List<Quotation>, challans: List<DeliveryChallan>, customers: List<Customer>, products: List<Product>,
+    onBack: () -> Unit, onAddSupplier: (Supplier) -> Unit, onDeleteSupplier: (Supplier) -> Unit,
+    onAddExpense: (Expense) -> Unit, onDeleteExpense: (Expense) -> Unit,
+    onAddPurchase: (PurchaseInvoice, List<PurchaseItem>) -> Unit,
+    onAddQuotation: (Quotation, List<QuotationItem>) -> Unit,
+    onAddChallan: (DeliveryChallan, List<DeliveryChallanItem>) -> Unit
+) {
+    var tab by remember { mutableStateOf("Suppliers") }
+    var supplierName by remember { mutableStateOf("") }; var supplierPhone by remember { mutableStateOf("") }; var supplierGstin by remember { mutableStateOf("") }
+    var expenseName by remember { mutableStateOf("") }; var expenseCategory by remember { mutableStateOf("General") }; var expenseAmount by remember { mutableStateOf("") }
+    var purchaseNo by remember { mutableStateOf("PUR-${System.currentTimeMillis()}") }; var purchaseProductId by remember { mutableStateOf<Long?>(null) }; var purchaseQty by remember { mutableStateOf("1") }; var purchasePrice by remember { mutableStateOf("") }
+    var quoteNo by remember { mutableStateOf("QT-${System.currentTimeMillis()}") }; var quoteCustomerId by remember { mutableStateOf<Long?>(null) }; var quoteDesc by remember { mutableStateOf("") }; var quoteQty by remember { mutableStateOf("1") }; var quotePrice by remember { mutableStateOf("") }
+    var challanNo by remember { mutableStateOf("DC-${System.currentTimeMillis()}") }; var challanCustomerId by remember { mutableStateOf<Long?>(null) }; var challanDesc by remember { mutableStateOf("") }; var challanQty by remember { mutableStateOf("1") }
+    Column(Modifier.fillMaxSize()) {
+        Text("Business Operations", style = MaterialTheme.typography.titleLarge)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            listOf("Suppliers", "Purchases", "Expenses", "Quotes", "Challans").forEach { t -> TextButton(onClick = { tab = t }) { Text(if (tab == t) "• $t" else t) } }
+        }
+        when (tab) {
+            "Suppliers" -> {
+                OutlinedTextField(supplierName, { supplierName = it }, label = { Text("Supplier name") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(supplierPhone, { supplierPhone = it }, label = { Text("Phone") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(supplierGstin, { supplierGstin = it }, label = { Text("GSTIN") }, modifier = Modifier.fillMaxWidth())
+                Button(onClick = { onAddSupplier(Supplier(name=supplierName.trim(), phone=supplierPhone.trim(), gstin=supplierGstin.trim())); supplierName=""; supplierPhone=""; supplierGstin="" }, enabled=supplierName.isNotBlank(), modifier=Modifier.fillMaxWidth()) { Text("Add supplier") }
+                LazyColumn(Modifier.weight(1f)) { items(suppliers, key={it.id}) { s -> ListItem(headlineContent={Text(s.name)}, supportingContent={Text("${s.phone}  ${s.gstin}")}, trailingContent={TextButton(onClick={onDeleteSupplier(s)}){Text("Delete")}}) } }
+            }
+            "Expenses" -> {
+                OutlinedTextField(expenseName,{expenseName=it},label={Text("Expense title")},modifier=Modifier.fillMaxWidth())
+                OutlinedTextField(expenseCategory,{expenseCategory=it},label={Text("Category")},modifier=Modifier.fillMaxWidth())
+                OutlinedTextField(expenseAmount,{expenseAmount=it},label={Text("Amount ₹")},modifier=Modifier.fillMaxWidth())
+                val amount = expenseAmount.toBigDecimalOrNull()?.takeIf{it.signum()>0}?.multiply(BigDecimal(100))?.setScale(0,RoundingMode.HALF_UP)?.let{runCatching{it.longValueExact()}.getOrNull()}
+                Button(onClick={onAddExpense(Expense(title=expenseName.trim(),category=expenseCategory.trim(),amountPaise=amount!!));expenseName="";expenseAmount=""},enabled=expenseName.isNotBlank()&&amount!=null,modifier=Modifier.fillMaxWidth()){Text("Save expense")}
+                Text("Total expenses: ₹${"%.2f".format(expenses.sumOf{it.amountPaise}/100.0)}")
+                LazyColumn(Modifier.weight(1f)){items(expenses,key={it.id}){e->ListItem(headlineContent={Text(e.title)},supportingContent={Text("${e.category} • ₹${"%.2f".format(e.amountPaise/100.0)}")},trailingContent={TextButton(onClick={onDeleteExpense(e)}){Text("Delete")}})}}
+            }
+            "Purchases" -> {
+                OutlinedTextField(purchaseNo,{purchaseNo=it},label={Text("Purchase number")},modifier=Modifier.fillMaxWidth())
+                var productMenu by remember { mutableStateOf(false) }
+                OutlinedButton(onClick={productMenu=true},modifier=Modifier.fillMaxWidth()){Text(products.firstOrNull{it.id==purchaseProductId}?.name?: "Select inventory product")}
+                DropdownMenu(productMenu,{productMenu=false}){products.forEach{p->DropdownMenuItem(text={Text("${p.name} • Stock ${p.stockQuantity}")},onClick={purchaseProductId=p.id;productMenu=false})}}
+                OutlinedTextField(purchaseQty,{purchaseQty=it},label={Text("Quantity received")},modifier=Modifier.fillMaxWidth())
+                OutlinedTextField(purchasePrice,{purchasePrice=it},label={Text("Unit cost ₹")},modifier=Modifier.fillMaxWidth())
+                val qty=purchaseQty.toDoubleOrNull()?.takeIf{it>0&&it.isFinite()}
+                val price=purchasePrice.toBigDecimalOrNull()?.takeIf{it.signum()>=0}?.multiply(BigDecimal(100))?.setScale(0,RoundingMode.HALF_UP)?.let{runCatching{it.longValueExact()}.getOrNull()}
+                Button(onClick={val total=Math.round(qty!!*price!!.toDouble());onAddPurchase(PurchaseInvoice(purchaseNumber=purchaseNo.trim(),subtotalPaise=total,totalPaise=total),listOf(PurchaseItem(purchaseInvoiceId=0,productId=purchaseProductId,description=products.firstOrNull{it.id==purchaseProductId}?.name?: "Purchase item",quantity=qty,unitPricePaise=price,lineTotalPaise=total)));purchaseNo="PUR-${System.currentTimeMillis()}";purchaseQty="1";purchasePrice=""},enabled=purchaseNo.isNotBlank()&&qty!=null&&price!=null,modifier=Modifier.fillMaxWidth()){Text("Save purchase + update stock")}
+                LazyColumn(Modifier.weight(1f)){items(purchases,key={it.id}){p->ListItem(headlineContent={Text(p.purchaseNumber)},supportingContent={Text("₹${"%.2f".format(p.totalPaise/100.0)}")})}}
+            }
+            "Quotes" -> {
+                OutlinedTextField(quoteNo,{quoteNo=it},label={Text("Quotation number")},modifier=Modifier.fillMaxWidth())
+                var customerMenu by remember { mutableStateOf(false) }
+                OutlinedButton(onClick={customerMenu=true},modifier=Modifier.fillMaxWidth()){Text(customers.firstOrNull{it.id==quoteCustomerId}?.name?: "Select customer")}
+                DropdownMenu(customerMenu,{customerMenu=false}){customers.forEach{c->DropdownMenuItem(text={Text(c.name)},onClick={quoteCustomerId=c.id;customerMenu=false})}}
+                OutlinedTextField(quoteDesc,{quoteDesc=it},label={Text("Item description")},modifier=Modifier.fillMaxWidth())
+                OutlinedTextField(quoteQty,{quoteQty=it},label={Text("Quantity")},modifier=Modifier.fillMaxWidth())
+                OutlinedTextField(quotePrice,{quotePrice=it},label={Text("Unit price ₹")},modifier=Modifier.fillMaxWidth())
+                val qty=quoteQty.toDoubleOrNull()?.takeIf{it>0&&it.isFinite()}
+                val price=quotePrice.toBigDecimalOrNull()?.takeIf{it.signum()>=0}?.multiply(BigDecimal(100))?.setScale(0,RoundingMode.HALF_UP)?.let{runCatching{it.longValueExact()}.getOrNull()}
+                Button(onClick={val total=Math.round(qty!!*price!!.toDouble());onAddQuotation(Quotation(quotationNumber=quoteNo.trim(),customerId=quoteCustomerId,subtotalPaise=total,totalPaise=total),listOf(QuotationItem(quotationId=0,description=quoteDesc.trim(),quantity=qty,unitPricePaise=price,lineTotalPaise=total)));quoteNo="QT-${System.currentTimeMillis()}";quoteDesc="";quotePrice=""},enabled=quoteNo.isNotBlank()&&quoteDesc.isNotBlank()&&qty!=null&&price!=null,modifier=Modifier.fillMaxWidth()){Text("Save quotation")}
+                LazyColumn(Modifier.weight(1f)){items(quotations,key={it.id}){q->ListItem(headlineContent={Text(q.quotationNumber)},supportingContent={Text("₹${"%.2f".format(q.totalPaise/100.0)}")})}}
+            }
+            "Challans" -> {
+                OutlinedTextField(challanNo,{challanNo=it},label={Text("Challan number")},modifier=Modifier.fillMaxWidth())
+                var customerMenu by remember { mutableStateOf(false) }
+                OutlinedButton(onClick={customerMenu=true},modifier=Modifier.fillMaxWidth()){Text(customers.firstOrNull{it.id==challanCustomerId}?.name?: "Select customer")}
+                DropdownMenu(customerMenu,{customerMenu=false}){customers.forEach{c->DropdownMenuItem(text={Text(c.name)},onClick={challanCustomerId=c.id;customerMenu=false})}}
+                OutlinedTextField(challanDesc,{challanDesc=it},label={Text("Item description")},modifier=Modifier.fillMaxWidth())
+                OutlinedTextField(challanQty,{challanQty=it},label={Text("Quantity")},modifier=Modifier.fillMaxWidth())
+                val qty=challanQty.toDoubleOrNull()?.takeIf{it>0&&it.isFinite()}
+                Button(onClick={onAddChallan(DeliveryChallan(challanNumber=challanNo.trim(),customerId=challanCustomerId),listOf(DeliveryChallanItem(challanId=0,description=challanDesc.trim(),quantity=qty!!)));challanNo="DC-${System.currentTimeMillis()}";challanDesc=""},enabled=challanNo.isNotBlank()&&challanDesc.isNotBlank()&&qty!=null,modifier=Modifier.fillMaxWidth()){Text("Save delivery challan")}
+                LazyColumn(Modifier.weight(1f)){items(challans,key={it.id}){c->ListItem(headlineContent={Text(c.challanNumber)},supportingContent={Text("Delivery challan")})}}
+            }
+        }
+        TextButton(onClick=onBack){Text("Back to home")}
+    }
+}

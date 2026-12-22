@@ -37,7 +37,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private enum class Screen { HOME, CUSTOMERS, CUSTOMER_FORM, INVOICES, INVOICE_FORM, BUSINESS, INVENTORY, PRODUCT_FORM, ASSISTANT }
+private enum class Screen { HOME, CUSTOMERS, CUSTOMER_FORM, INVOICES, INVOICE_FORM, BUSINESS, INVENTORY, PRODUCT_FORM, ASSISTANT, OPERATIONS }
 private data class DraftItem(val description: String = "", val quantity: String = "1", val price: String = "", val productId: Long? = null)
 
 class MainActivity : ComponentActivity() {
@@ -81,6 +81,12 @@ private fun BillingApp(db: AppDatabase) {
     val billed by db.invoiceDao().observeTotalPaise().collectAsState(initial = 0L)
     val paid by db.invoiceDao().observePaidPaise().collectAsState(initial = 0L)
     val outstanding by db.invoiceDao().observeOutstandingPaise().collectAsState(initial = 0L)
+    val operationsDao = db.businessOperationsDao()
+    val suppliers by operationsDao.observeSuppliers().collectAsState(initial = emptyList())
+    val purchases by operationsDao.observePurchases().collectAsState(initial = emptyList())
+    val expenses by operationsDao.observeExpenses().collectAsState(initial = emptyList())
+    val quotations by operationsDao.observeQuotations().collectAsState(initial = emptyList())
+    val challans by operationsDao.observeChallans().collectAsState(initial = emptyList())
 
     var backupPayload by remember { mutableStateOf("") }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -120,6 +126,7 @@ private fun BillingApp(db: AppDatabase) {
                     Button(onClick = { invoiceToEdit = null; invoiceDraft = null; duplicateItems = emptyList(); screen = Screen.INVOICE_FORM.name }, modifier = Modifier.fillMaxWidth()) { Text("Create invoice") }
                     Button(onClick = { screen = Screen.INVOICES.name }, modifier = Modifier.fillMaxWidth()) { Text("Invoice history") }
                     Button(onClick = { screen = Screen.INVENTORY.name }, modifier = Modifier.fillMaxWidth()) { Text("Inventory ($lowStockCount low stock)") }
+                    Button(onClick = { screen = Screen.OPERATIONS.name }, modifier = Modifier.fillMaxWidth()) { Text("Business Operations") }
                     OutlinedButton(onClick = { screen = Screen.ASSISTANT.name }, modifier = Modifier.fillMaxWidth()) { Text("RIDER Smart Assistant") }
                     OutlinedButton(onClick = { screen = Screen.BUSINESS.name }, modifier = Modifier.fillMaxWidth()) { Text("Business profile") }
                     OutlinedButton(onClick = {
@@ -129,6 +136,28 @@ private fun BillingApp(db: AppDatabase) {
                         }
                     }, modifier = Modifier.fillMaxWidth()) { Text("Export backup") }
                     OutlinedButton(onClick = { importLauncher.launch(arrayOf("application/json", "text/*")) }, modifier = Modifier.fillMaxWidth()) { Text("Restore backup") }
+                }
+                Screen.OPERATIONS -> {
+                    OperationsScreen(suppliers, purchases, expenses, quotations, challans, customers, products,
+                        onBack = { screen = Screen.HOME.name },
+                        onAddSupplier = { v -> scope.launch { runCatching { operationsDao.insertSupplier(v) }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() } } },
+                        onDeleteSupplier = { v -> scope.launch { runCatching { operationsDao.deleteSupplier(v) }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() } } },
+                        onAddExpense = { v -> scope.launch { runCatching { operationsDao.insertExpense(v) }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() } } },
+                        onDeleteExpense = { v -> scope.launch { runCatching { operationsDao.deleteExpense(v) }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() } } },
+                        onAddPurchase = { v, rows -> scope.launch { runCatching {
+                            db.withTransaction {
+                                operationsDao.addPurchaseWithItems(v, rows)
+                                rows.forEach { row -> row.productId?.let { id ->
+                                    val p = db.productDao().getById(id) ?: error("Purchase product not found")
+                                    val next = p.stockQuantity + row.quantity
+                                    require(next.isFinite()) { "Stock quantity overflow" }
+                                    db.productDao().update(p.copy(stockQuantity = next, updatedAt = System.currentTimeMillis()))
+                                } }
+                            }
+                        }.onFailure { Toast.makeText(context, "Purchase: ${it.message}", Toast.LENGTH_LONG).show() } } },
+                        onAddQuotation = { v, rows -> scope.launch { runCatching { operationsDao.addQuotationWithItems(v, rows) }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() } } },
+                        onAddChallan = { v, rows -> scope.launch { runCatching { operationsDao.addChallanWithItems(v, rows) }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() } } }
+                    )
                 }
                 Screen.BUSINESS -> {
                     Text("Business profile", style = MaterialTheme.typography.titleLarge)
