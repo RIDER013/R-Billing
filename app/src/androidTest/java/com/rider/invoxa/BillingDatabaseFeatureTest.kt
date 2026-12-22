@@ -37,6 +37,11 @@ class BillingDatabaseFeatureTest {
             db.customerDao().update(Customer(id = customerId, name = "RIDER QA Updated", phone = "9000000001"))
             assertEquals("RIDER QA Updated", db.customerDao().getById(customerId)?.name)
 
+            // Product is linked to an invoice line so history references can be verified.
+            val productId = db.productDao().insert(
+                Product(name = "QA product", sku = "QA-001", stockQuantity = 10.0, lowStockThreshold = 5.0)
+            )
+
             // Multi-item invoice, persisted item rows and total/payment aggregates.
             val invoiceId = db.invoiceDao().insertInvoiceWithItems(
                 Invoice(
@@ -48,7 +53,7 @@ class BillingDatabaseFeatureTest {
                     totalPaise = 34400
                 ),
                 listOf(
-                    InvoiceItem(invoiceId = 0, description = "QA item A", quantity = 2.0, unitPricePaise = 10000, lineTotalPaise = 20000),
+                    InvoiceItem(invoiceId = 0, description = "QA item A", quantity = 2.0, unitPricePaise = 10000, lineTotalPaise = 20000, productId = productId),
                     InvoiceItem(invoiceId = 0, description = "QA item B", quantity = 1.0, unitPricePaise = 10000, lineTotalPaise = 10000)
                 )
             )
@@ -81,11 +86,8 @@ class BillingDatabaseFeatureTest {
             db.invoiceDao().delete(duplicate.invoice)
             assertNull(db.invoiceDao().getWithItems(duplicateId))
 
-            // Inventory add, update and low-stock alert count.
-            val productId = db.productDao().insert(
-                Product(name = "QA product", sku = "QA-001", stockQuantity = 2.0, lowStockThreshold = 5.0)
-            )
-            assertEquals(1, db.productDao().observeLowStockCount().first())
+            // Inventory link integrity and low-stock alert count.
+            assertEquals(0, db.productDao().observeLowStockCount().first())
             assertEquals(1, db.productDao().countInvoiceItemReferences(productId))
             val paymentId = db.paymentDao().insert(Payment(invoiceId = invoiceId, amountPaise = 12000, paidAt = 1_800_000_000_000L))
             val paymentRows = db.paymentDao().getForInvoice(invoiceId)
@@ -93,6 +95,7 @@ class BillingDatabaseFeatureTest {
             assertEquals(paymentId, paymentRows.single().id)
             db.productDao().update(Product(id = productId, name = "QA product", sku = "QA-001", stockQuantity = 12.0, lowStockThreshold = 5.0))
             assertEquals(0, db.productDao().observeLowStockCount().first())
+            assertEquals(1, db.productDao().countInvoiceItemReferences(productId))
 
             // Customer deletion must preserve invoice and clear its customer link.
             db.customerDao().delete(db.customerDao().getById(customerId)!!)

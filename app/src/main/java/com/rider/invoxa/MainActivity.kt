@@ -666,14 +666,21 @@ private suspend fun restoreBackup(context: Context, db: AppDatabase, uri: Uri) {
     require(invoices.map { it.invoiceNumber }.distinct().size == invoices.size) { "Duplicate invoice numbers" }
     val customerIds = customers.map { it.id }.toSet()
     val invoiceIds = invoices.map { it.id }.toSet()
+    val productIds = products.map { it.id }.toSet()
     require(invoices.all { it.customerId == null || it.customerId in customerIds }) { "Invoice refers to a missing customer" }
-    require(items.all { it.id > 0L && it.invoiceId in invoiceIds && it.description.isNotBlank() && it.quantity.isFinite() && it.quantity > 0.0 && it.unitPricePaise >= 0L && it.lineTotalPaise >= 0L }) { "Invalid invoice item in backup" }
+    require(items.all { it.id > 0L && it.invoiceId in invoiceIds && (it.productId == null || it.productId in productIds) && it.description.isNotBlank() && it.quantity.isFinite() && it.quantity > 0.0 && it.unitPricePaise >= 0L && it.lineTotalPaise >= 0L }) { "Invalid invoice item or missing linked product in backup" }
     require(items.map { it.id }.distinct().size == items.size) { "Duplicate invoice item IDs" }
-    require(payments.all { it.invoiceId in invoiceIds && it.amountPaise > 0L }) { "Invalid payment in backup" }
+    require(payments.all { it.id > 0L && it.invoiceId in invoiceIds && it.amountPaise > 0L && it.method.isNotBlank() }) { "Invalid payment in backup" }
     require(payments.map { it.id }.distinct().size == payments.size) { "Duplicate payment IDs" }
     invoices.forEach { invoice ->
-        val recorded = payments.filter { it.invoiceId == invoice.id }.sumOf { it.amountPaise }
-        require(recorded == invoice.paidPaise || (recorded == 0L && invoice.paidPaise > 0L)) { "Payment records do not match invoice ${invoice.invoiceNumber}" }
+        val invoicePayments = payments.filter { it.invoiceId == invoice.id }
+        val recorded = invoicePayments.fold(0L) { total, payment ->
+            require(payment.amountPaise <= Long.MAX_VALUE - total) { "Payment total overflow for invoice ${invoice.invoiceNumber}" }
+            total + payment.amountPaise
+        }
+        require(recorded == invoice.paidPaise || (invoicePayments.isEmpty() && invoice.paidPaise > 0L)) {
+            "Payment records do not match invoice ${invoice.invoiceNumber}"
+        }
     }
     val profile = root.optJSONObject("businessProfile")
     if (profile != null) {
