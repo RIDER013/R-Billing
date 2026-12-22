@@ -77,28 +77,27 @@ jobs:
           disable-animations: true
           script: |
             set -euo pipefail
-            adb start-server
-            for attempt in $(seq 1 120); do
-              if adb devices | grep -Eq '^emulator-[0-9]+[[:space:]]+device$'; then
-                break
-              fi
-              sleep 5
-            done
             DEVICE="$(adb devices | awk '/^emulator-[0-9]+[[:space:]]+device$/ {print $1; exit}')"
-            test -n "$DEVICE"
+            if [ -z "$DEVICE" ]; then
+              echo "Emulator runner completed but no ready ADB device was listed."
+              adb devices -l || true
+              exit 1
+            fi
             adb -s "$DEVICE" wait-for-device
-            for attempt in $(seq 1 120); do
-              BOOTED="$(adb -s "$DEVICE" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
-              if [ "$BOOTED" = "1" ]; then
-                break
-              fi
-              sleep 5
-            done
-            test "$(adb -s "$DEVICE" shell getprop sys.boot_completed | tr -d '\r')" = "1"
+            BOOTED="$(adb -s "$DEVICE" shell getprop sys.boot_completed | tr -d '\r')"
+            if [ "$BOOTED" != "1" ]; then
+              echo "Emulator was present but Android boot was not complete."
+              adb -s "$DEVICE" logcat -d -t 300 || true
+              exit 1
+            fi
             gradle :app:installDebug
             adb -s "$DEVICE" shell am start -n com.rider.invoxa/.MainActivity
             sleep 10
-            adb -s "$DEVICE" shell pidof com.rider.invoxa
+            if ! adb -s "$DEVICE" shell pidof com.rider.invoxa; then
+              echo "R-Billing process was not running after launch."
+              adb -s "$DEVICE" logcat -d -t 500 || true
+              exit 1
+            fi
 
       - name: Collect emulator diagnostics
         if: always()
