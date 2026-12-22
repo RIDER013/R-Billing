@@ -29,6 +29,16 @@ import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.tasks.await
+import com.razorpay.Checkout
+import com.razorpay.PaymentData
+import com.razorpay.PaymentResultWithDataListener
+import java.net.HttpURLConnection
+import java.net.URL
+import java.io.OutputStreamWriter
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -42,10 +52,119 @@ import java.util.Locale
 private enum class Screen { HOME, CUSTOMERS, CUSTOMER_FORM, INVOICES, INVOICE_FORM, BUSINESS, INVENTORY, PRODUCT_FORM, ASSISTANT, OPERATIONS, CLOUD }
 private data class DraftItem(val description: String = "", val quantity: String = "1", val price: String = "", val productId: Long? = null)
 
-class MainActivity : ComponentActivity() {
+class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
+    private var pendingRazorpayInvoiceId: Long? = null
+    private var pendingRazorpayAmountPaise: Long = 0L
+
+    fun beginRazorpayPayment(invoiceId: Long, amountPaise: Long, customerName: String = "", customerEmail: String = "", customerPhone: String = "") {
+        lifecycleScope.launch {
+            try {
+                require(amountPaise >= 100L) { "Minimum online payment is ₹1.00" }
+                val user = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser
+                    ?: error("Sign in to your Firebase account before collecting online payments.")
+                val token = user.getIdToken(false).await().token ?: error("Could not get Firebase login token")
+                val order = postRazorpayApi("/razorpay/orders", token,
+                    JSONObject().put("amountPaise", amountPaise).put("invoiceId", invoiceId.toString()))
+                val orderId = order.getString("orderId")
+                val keyId = order.getString("keyId")
+                pendingRazorpayInvoiceId = invoiceId
+                pendingRazorpayAmountPaise = amountPaise
+                val options = JSONObject()
+                    .put("key", keyId)
+                    .put("order_id", orderId)
+                    .put("amount", order.getLong("amount").toString())
+                    .put("currency", order.optString("currency", "INR"))
+                    .put("name", "R-Billing")
+                    .put("description", "Invoice payment #$invoiceId")
+                val prefill = JSONObject()
+                if (customerName.isNotBlank()) prefill.put("name", customerName)
+                if (customerEmail.isNotBlank()) prefill.put("email", customerEmail)
+                if (customerPhone.isNotBlank()) prefill.put("contact", customerPhone)
+                options.put("prefill", prefill)
+                Checkout().open(this@MainActivity, options)
+            } catch (error: Exception) {
+                pendingRazorpayInvoiceId = null
+                pendingRazorpayAmountPaise = 0L
+                android.widget.Toast.makeText(this@MainActivity,
+                    "Online payment could not start: ${error.localizedMessage}", android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    override fun onPaymentSuccess(paymentId: String?, paymentData: PaymentData?) {
+        val invoiceId = pendingRazorpayInvoiceId
+        val amount = pendingRazorpayAmountPaise
+        val data = paymentData?.data
+        val orderId = data?.optString("razorpay_order_id").orEmpty()
+        val signature = data?.optString("razorpay_signature").orEmpty()
+        pendingRazorpayInvoiceId = null
+        pendingRazorpayAmountPaise = 0L
+        lifecycleScope.launch {
+            try {
+                require(invoiceId != null && amount > 0L && paymentId.orEmpty().isNotBlank() &&
+                    orderId.isNotBlank() && signature.isNotBlank()) { "Payment response is incomplete; invoice was not marked paid." }
+                val user = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser
+                    ?: error("Sign in again to verify this payment.")
+                val token = user.getIdToken(false).await().token ?: error("Could not get Firebase login token")
+                val verified = postRazorpayApi("/razorpay/verify", token,
+                    JSONObject().put("razorpay_order_id", orderId)
+                        .put("razorpay_payment_id", paymentId)
+                        .put("razorpay_signature", signature))
+                require(verified.optBoolean("verified") && verified.optString("status") == "captured") {
+                    "Payment is not server-verified as captured. Do not record it as received."
+                }
+                val db = com.rider.invoxa.data.AppDatabase.getInstance(applicationContext)
+                db.withTransaction {
+                    val invoice = db.invoiceDao().getById(invoiceId) ?: error("Invoice no longer exists")
+                    val balance = (invoice.totalPaise - invoice.paidPaise).coerceAtLeast(0L)
+                    require(amount <= balance) { "Invoice balance changed; payment needs manual reconciliation." }
+                    val paid = Math.addExact(invoice.paidPaise, amount)
+                    db.paymentDao().insert(com.rider.invoxa.data.Payment(
+                        invoiceId = invoiceId, amountPaise = amount, method = "Razorpay",
+                        note = "Verified online payment ID: $paymentId"
+                    ))
+                    db.invoiceDao().update(invoice.copy(paidPaise = paid,
+                        status = if (paid >= invoice.totalPaise) "PAID" else "PARTIAL"))
+                }
+                android.widget.Toast.makeText(this@MainActivity, "Razorpay payment verified and recorded.", android.widget.Toast.LENGTH_LONG).show()
+            } catch (error: Exception) {
+                android.widget.Toast.makeText(this@MainActivity,
+                    "Payment callback received but not recorded: ${error.localizedMessage}", android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    override fun onPaymentError(code: Int, description: String?, paymentData: PaymentData?) {
+        pendingRazorpayInvoiceId = null
+        pendingRazorpayAmountPaise = 0L
+        android.widget.Toast.makeText(this, "Online payment not completed: ${description ?: "Unknown error"}", android.widget.Toast.LENGTH_LONG).show()
+    }
+
+    private suspend fun postRazorpayApi(path: String, token: String, body: JSONObject): JSONObject =
+        withContext(Dispatchers.IO) {
+            val connection = (URL(BuildConfig.R_BILLING_API_BASE_URL.trimEnd('/') + path).openConnection() as HttpURLConnection)
+            try {
+                connection.requestMethod = "POST"
+                connection.connectTimeout = 20000
+                connection.readTimeout = 20000
+                connection.doOutput = true
+                connection.setRequestProperty("Authorization", "Bearer $token")
+                connection.setRequestProperty("Content-Type", "application/json")
+                OutputStreamWriter(connection.outputStream, Charsets.UTF_8).use { it.write(body.toString()) }
+                val code = connection.responseCode
+                val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                val response = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                val json = if (response.isBlank()) JSONObject() else JSONObject(response)
+                if (code !in 200..299) error(json.optString("error", "Payment server returned HTTP $code"))
+                json
+            } finally { connection.disconnect() }
+        }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val db = AppDatabase.getInstance(applicationContext)
+        Checkout.preload(applicationContext)
         setContent { MaterialTheme(colorScheme = lightColorScheme()) { BillingApp(db) } }
     }
 }
@@ -388,25 +507,41 @@ private fun BillingApp(db: AppDatabase) {
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    val amount = money(paymentText)
-                    val balance = (invoice.totalPaise - invoice.paidPaise).coerceAtLeast(0)
-                    if (amount == null || amount <= 0 || amount > balance) {
-                        Toast.makeText(context, "Enter a valid amount within balance", Toast.LENGTH_LONG).show()
-                    } else scope.launch {
-                        runCatching {
-                            db.withTransaction {
-                                val current = db.invoiceDao().getById(invoice.id) ?: error("Invoice no longer exists")
-                                val currentBalance = (current.totalPaise - current.paidPaise).coerceAtLeast(0L)
-                                require(amount <= currentBalance) { "Payment exceeds the latest invoice balance" }
-                                val newPaid = Math.addExact(current.paidPaise, amount)
-                                db.paymentDao().insert(Payment(invoiceId = current.id, amountPaise = amount, method = paymentMethod, note = paymentNote.trim()))
-                                db.invoiceDao().update(current.copy(paidPaise = newPaid, status = if (newPaid >= current.totalPaise) "PAID" else "PARTIAL"))
+                Column {
+                    TextButton(onClick = {
+                        val amount = money(paymentText)
+                        val balance = (invoice.totalPaise - invoice.paidPaise).coerceAtLeast(0)
+                        if (amount == null || amount <= 0 || amount > balance) {
+                            Toast.makeText(context, "Enter a valid amount within balance", Toast.LENGTH_LONG).show()
+                        } else scope.launch {
+                            runCatching {
+                                db.withTransaction {
+                                    val current = db.invoiceDao().getById(invoice.id) ?: error("Invoice no longer exists")
+                                    val currentBalance = (current.totalPaise - current.paidPaise).coerceAtLeast(0L)
+                                    require(amount <= currentBalance) { "Payment exceeds the latest invoice balance" }
+                                    val newPaid = Math.addExact(current.paidPaise, amount)
+                                    db.paymentDao().insert(Payment(invoiceId = current.id, amountPaise = amount, method = paymentMethod, note = paymentNote.trim()))
+                                    db.invoiceDao().update(current.copy(paidPaise = newPaid, status = if (newPaid >= current.totalPaise) "PAID" else "PARTIAL"))
+                                }
+                            }.onSuccess { paymentInvoice = null }
+                                .onFailure { Toast.makeText(context, "Payment failed: ${it.message}", Toast.LENGTH_LONG).show() }
+                        }
+                    }) { Text("Save offline payment") }
+                    TextButton(onClick = {
+                        val amount = money(paymentText)
+                        val balance = (invoice.totalPaise - invoice.paidPaise).coerceAtLeast(0L)
+                        if (amount == null || amount <= 0L || amount > balance) {
+                            Toast.makeText(context, "Enter a valid amount within balance", Toast.LENGTH_LONG).show()
+                        } else {
+                            val activity = context as? MainActivity
+                            if (activity == null) Toast.makeText(context, "Online checkout is unavailable here.", Toast.LENGTH_LONG).show()
+                            else {
+                                activity.beginRazorpayPayment(invoice.id, amount)
+                                paymentInvoice = null
                             }
-                        }.onSuccess { paymentInvoice = null }
-                            .onFailure { Toast.makeText(context, "Payment failed: ${it.message}", Toast.LENGTH_LONG).show() }
-                    }
-                }) { Text("Save") }
+                        }
+                    }) { Text("Pay online with Razorpay") }
+                }
             },
             dismissButton = { TextButton(onClick = { paymentInvoice = null }) { Text("Cancel") } }
         )
