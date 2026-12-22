@@ -100,10 +100,10 @@ async function handle(request, env) {
     const { razorpay_order_id: orderId, razorpay_payment_id: paymentId, razorpay_signature: signature } = input;
     if (![orderId, paymentId, signature].every(v => typeof v === "string" && v.length > 0)) return json({ error: "Missing payment verification fields" }, 400);
     if (env.DB) {
-      const row = await env.DB.prepare("SELECT user_id,amount_paise,currency,payment_status,payment_id FROM payment_orders WHERE razorpay_order_id=?").bind(orderId).first();
+      const row = await env.DB.prepare("SELECT user_id,invoice_id,amount_paise,currency,payment_status,payment_id FROM payment_orders WHERE razorpay_order_id=?").bind(orderId).first();
       if (!row || row.user_id !== uid) return json({ error: "Order not found for this user" }, 404);
       if (row.payment_status === "captured") {
-        if (row.payment_id === paymentId) return json({ verified: true, paymentId, orderId, status: "captured" });
+        if (row.payment_id === paymentId) return json({ verified: true, paymentId, orderId, invoiceId: row.invoice_id, amountPaise: row.amount_paise, status: "captured" });
         return json({ error: "This order is already captured with another payment" }, 409);
       }
     } else return json({ error: "D1 database binding is required for payment ownership verification" }, 503);
@@ -116,7 +116,7 @@ async function handle(request, env) {
     }
     await env.DB.prepare("UPDATE payment_orders SET payment_id=?,payment_status='captured',updated_at=? WHERE razorpay_order_id=? AND user_id=? AND payment_status='created'")
       .bind(paymentId, Date.now(), orderId, uid).run();
-    return json({ verified: true, paymentId, orderId, status: "captured" });
+    return json({ verified: true, paymentId, orderId, invoiceId: row.invoice_id, amountPaise: row.amount_paise, status: "captured" });
   }
 
   if (request.method === "POST" && url.pathname === "/gst/einvoice") {
