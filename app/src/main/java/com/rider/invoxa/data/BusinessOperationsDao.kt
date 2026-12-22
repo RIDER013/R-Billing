@@ -49,6 +49,7 @@ interface BusinessOperationsDao {
     suspend fun insertQuotationItems(values: List<QuotationItem>)
     @Query("SELECT * FROM quotations ORDER BY issueDate DESC, id DESC")
     fun observeQuotations(): Flow<List<Quotation>>
+    @Query("DELETE FROM quotation_items WHERE quotationId = :id") suspend fun deleteQuotationItems(id: Long)
     @Query("SELECT * FROM quotations WHERE id = :id LIMIT 1") suspend fun getQuotationById(id: Long): Quotation?
     @Query("SELECT * FROM quotation_items WHERE quotationId = :id")
     suspend fun getQuotationItems(id: Long): List<QuotationItem>
@@ -60,6 +61,8 @@ interface BusinessOperationsDao {
     suspend fun insertChallan(value: DeliveryChallan): Long
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertChallanItems(values: List<DeliveryChallanItem>)
+    @Query("DELETE FROM delivery_challan_items WHERE challanId = :id") suspend fun deleteChallanItems(id: Long)
+    @Update suspend fun updateChallan(value: DeliveryChallan)
     @Query("SELECT * FROM delivery_challans ORDER BY challanDate DESC, id DESC")
     fun observeChallans(): Flow<List<DeliveryChallan>>
     @Query("SELECT * FROM delivery_challan_items WHERE challanId = :id")
@@ -83,6 +86,30 @@ interface BusinessOperationsDao {
     @Query("DELETE FROM delivery_challan_items") suspend fun deleteAllChallanItems()
     @Query("DELETE FROM delivery_challans") suspend fun deleteAllChallans()
     @Query("DELETE FROM suppliers") suspend fun deleteAllSuppliers()
+
+    @Transaction
+    suspend fun updatePurchaseWithItems(invoice: PurchaseInvoice, items: List<PurchaseItem>) {
+        require(invoice.id > 0L && items.isNotEmpty()) { "Purchase and items are required" }
+        updatePurchase(invoice)
+        deletePurchaseItems(invoice.id)
+        insertPurchaseItems(items.map { it.copy(id = 0, purchaseInvoiceId = invoice.id) })
+    }
+
+    @Transaction
+    suspend fun updateQuotationWithItems(value: Quotation, items: List<QuotationItem>) {
+        require(value.id > 0L && value.convertedInvoiceId == null && items.isNotEmpty()) { "Only an unconverted quotation with items can be edited" }
+        updateQuotation(value)
+        deleteQuotationItems(value.id)
+        insertQuotationItems(items.map { it.copy(id = 0, quotationId = value.id) })
+    }
+
+    @Transaction
+    suspend fun updateChallanWithItems(value: DeliveryChallan, items: List<DeliveryChallanItem>) {
+        require(value.id > 0L && items.isNotEmpty()) { "Challan and items are required" }
+        updateChallan(value)
+        deleteChallanItems(value.id)
+        insertChallanItems(items.map { it.copy(id = 0, challanId = value.id) })
+    }
 
     @Transaction
     suspend fun addPurchaseWithItems(invoice: PurchaseInvoice, items: List<PurchaseItem>): Long {
