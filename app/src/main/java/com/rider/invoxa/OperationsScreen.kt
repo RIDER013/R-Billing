@@ -19,6 +19,7 @@ internal fun OperationsScreen(
     onAddExpense: (Expense) -> Unit, onDeleteExpense: (Expense) -> Unit,
     onAddPurchase: (PurchaseInvoice, List<PurchaseItem>) -> Unit,
     onAddQuotation: (Quotation, List<QuotationItem>) -> Unit,
+    onConvertQuotation: (Quotation) -> Unit,
     onAddChallan: (DeliveryChallan, List<DeliveryChallanItem>) -> Unit
 ) {
     var tab by remember { mutableStateOf("Suppliers") }
@@ -72,7 +73,7 @@ internal fun OperationsScreen(
                 val qty=quoteQty.toDoubleOrNull()?.takeIf{it>0&&it.isFinite()}
                 val price=quotePrice.toBigDecimalOrNull()?.takeIf{it.signum()>=0}?.multiply(BigDecimal(100))?.setScale(0,RoundingMode.HALF_UP)?.let{runCatching{it.longValueExact()}.getOrNull()}
                 Button(onClick={val total=Math.round(qty!!*price!!.toDouble());onAddQuotation(Quotation(quotationNumber=quoteNo.trim(),customerId=quoteCustomerId,subtotalPaise=total,totalPaise=total),listOf(QuotationItem(quotationId=0,description=quoteDesc.trim(),quantity=qty,unitPricePaise=price,lineTotalPaise=total)));quoteNo="QT-${System.currentTimeMillis()}";quoteDesc="";quotePrice=""},enabled=quoteNo.isNotBlank()&&quoteDesc.isNotBlank()&&qty!=null&&price!=null,modifier=Modifier.fillMaxWidth()){Text("Save quotation")}
-                LazyColumn(Modifier.weight(1f)){items(quotations,key={it.id}){q->ListItem(headlineContent={Text(q.quotationNumber)},supportingContent={Text("₹${"%.2f".format(q.totalPaise/100.0)}")})}}
+                LazyColumn(Modifier.weight(1f)){items(quotations,key={it.id}){q->ListItem(headlineContent={Text(q.quotationNumber)},supportingContent={Text("₹${"%.2f".format(q.totalPaise/100.0)} • ${if(q.convertedInvoiceId==null) "Not converted" else "Converted to invoice #${q.convertedInvoiceId}"}")},trailingContent={if(q.convertedInvoiceId==null) TextButton(onClick={onConvertQuotation(q)}){Text("Convert")}})}}
             }
             "Challans" -> {
                 OutlinedTextField(challanNo,{challanNo=it},label={Text("Challan number")},modifier=Modifier.fillMaxWidth())
