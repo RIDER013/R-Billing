@@ -59,7 +59,8 @@ async function handle(request, env) {
     if (!safeEqual(signature, expected)) return json({ error: "Invalid webhook signature" }, 400);
     const event = JSON.parse(raw);
     const eventId = request.headers.get("X-Razorpay-Event-Id") || crypto.randomUUID();
-    if (env.DB) {
+    if (!env.DB) return json({ error: "D1 database binding is required to process webhooks" }, 503);
+    {
       await env.DB.prepare("INSERT OR IGNORE INTO webhook_events (event_id,event_type,received_at) VALUES (?,?,?)")
         .bind(eventId, event.event || "unknown", Date.now()).run();
       const payment = event.payload?.payment?.entity;
@@ -68,7 +69,7 @@ async function handle(request, env) {
           .bind(payment.order_id).first();
         if (order && Number(payment.amount) === Number(order.amount_paise) && payment.currency === order.currency) {
           const nextStatus = payment.status === "captured" ? "captured" : (payment.status || event.event);
-          await env.DB.prepare("UPDATE payment_orders SET payment_id=?,payment_status=?,updated_at=? WHERE razorpay_order_id=?")
+          await env.DB.prepare("UPDATE payment_orders SET payment_id=?,payment_status=?,updated_at=? WHERE razorpay_order_id=? AND payment_status != 'captured'")
             .bind(payment.id, nextStatus, Date.now(), payment.order_id).run();
         }
       }
@@ -85,7 +86,8 @@ async function handle(request, env) {
     const amount = Number(input.amountPaise);
     if (!Number.isSafeInteger(amount) || amount < 100 || amount > 100000000) return json({ error: "amountPaise must be a valid amount in paise" }, 400);
     if (!env.DB) return json({ error: "D1 database binding is required before creating payment orders" }, 503);
-    const invoiceId = String(input.invoiceId || "").slice(0, 80);
+    const invoiceId = String(input.invoiceId || "").trim().slice(0, 80);
+    if (!invoiceId) return json({ error: "invoiceId is required" }, 400);
     const receipt = `rb_${crypto.randomUUID().replaceAll("-", "").slice(0, 24)}`;
     const order = await razorpay(env, "orders", { method: "POST", body: JSON.stringify({ amount, currency: "INR", receipt, notes: { firebase_uid: uid, invoice_id: invoiceId } }) });
     await env.DB.prepare("INSERT INTO payment_orders (razorpay_order_id,user_id,invoice_id,amount_paise,currency,payment_status,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)")
