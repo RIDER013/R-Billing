@@ -31,6 +31,8 @@ interface BusinessOperationsDao {
     fun observePurchases(): Flow<List<PurchaseInvoice>>
     @Query("SELECT * FROM purchase_items WHERE purchaseInvoiceId = :id")
     suspend fun getPurchaseItems(id: Long): List<PurchaseItem>
+    @Query("SELECT * FROM purchase_items")
+    fun observeAllPurchaseItems(): Flow<List<PurchaseItem>>
     @Query("SELECT COALESCE(SUM(totalPaise), 0) FROM purchase_invoices")
     fun observePurchaseTotalPaise(): Flow<Long>
     @Query("SELECT COALESCE(SUM(amountPaise), 0) FROM expenses")
@@ -53,6 +55,8 @@ interface BusinessOperationsDao {
     @Query("SELECT * FROM quotations WHERE id = :id LIMIT 1") suspend fun getQuotationById(id: Long): Quotation?
     @Query("SELECT * FROM quotation_items WHERE quotationId = :id")
     suspend fun getQuotationItems(id: Long): List<QuotationItem>
+    @Query("SELECT * FROM quotation_items")
+    fun observeAllQuotationItems(): Flow<List<QuotationItem>>
     @Update suspend fun updateQuotation(value: Quotation)
     @Query("DELETE FROM quotations WHERE id = :id") suspend fun deleteQuotation(id: Long)
     @Query("UPDATE quotations SET convertedInvoiceId = NULL WHERE convertedInvoiceId = :invoiceId") suspend fun clearQuotationInvoiceReferences(invoiceId: Long)
@@ -67,6 +71,8 @@ interface BusinessOperationsDao {
     fun observeChallans(): Flow<List<DeliveryChallan>>
     @Query("SELECT * FROM delivery_challan_items WHERE challanId = :id")
     suspend fun getChallanItems(id: Long): List<DeliveryChallanItem>
+    @Query("SELECT * FROM delivery_challan_items")
+    fun observeAllChallanItems(): Flow<List<DeliveryChallanItem>>
     @Query("DELETE FROM delivery_challans WHERE id = :id") suspend fun deleteChallan(id: Long)
 
     @Upsert suspend fun restoreSuppliers(values: List<Supplier>)

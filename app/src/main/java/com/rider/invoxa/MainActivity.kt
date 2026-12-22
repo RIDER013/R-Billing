@@ -89,6 +89,9 @@ private fun BillingApp(db: AppDatabase) {
     val expenses by operationsDao.observeExpenses().collectAsState(initial = emptyList())
     val quotations by operationsDao.observeQuotations().collectAsState(initial = emptyList())
     val challans by operationsDao.observeChallans().collectAsState(initial = emptyList())
+    val purchaseItems by operationsDao.observeAllPurchaseItems().collectAsState(initial = emptyList())
+    val quotationItems by operationsDao.observeAllQuotationItems().collectAsState(initial = emptyList())
+    val challanItems by operationsDao.observeAllChallanItems().collectAsState(initial = emptyList())
 
     var backupPayload by remember { mutableStateOf("") }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -159,7 +162,11 @@ private fun BillingApp(db: AppDatabase) {
                             runCatching { convertQuotationToInvoice(db, quote.id) }
                                 .onFailure { Toast.makeText(context, "Convert quotation: ${it.message}", Toast.LENGTH_LONG).show() }
                         } },
-                        onAddChallan = { v, rows -> scope.launch { runCatching { operationsDao.addChallanWithItems(v, rows) }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() } } }
+                        onAddChallan = { v, rows -> scope.launch { runCatching { operationsDao.addChallanWithItems(v, rows) }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() } } },
+                        purchaseItems = purchaseItems, quotationItems = quotationItems, challanItems = challanItems,
+                        onUpdatePurchase = { v, rows -> scope.launch { runCatching { updatePurchaseWithInventory(db, v, rows) }.onFailure { Toast.makeText(context, "Purchase update: ${it.message}", Toast.LENGTH_LONG).show() } } },
+                        onUpdateQuotation = { v, rows -> scope.launch { runCatching { operationsDao.updateQuotationWithItems(v, rows) }.onFailure { Toast.makeText(context, "Quotation update: ${it.message}", Toast.LENGTH_LONG).show() } } },
+                        onUpdateChallan = { v, rows -> scope.launch { runCatching { operationsDao.updateChallanWithItems(v, rows) }.onFailure { Toast.makeText(context, "Challan update: ${it.message}", Toast.LENGTH_LONG).show() } } }
                     )
                 }
                 Screen.BUSINESS -> {
