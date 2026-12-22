@@ -1,4 +1,4 @@
-name: Android build and emulator smoke test
+name: Android APK build
 
 on:
   push:
@@ -24,102 +24,24 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Set up Android SDK command-line tools
+      - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
           accept-android-sdk-licenses: true
-          packages: platform-tools
 
-#       - name: Install Android SDK and emulator packages
-#         run: |
-#           set -euo pipefail
-#           sdkmanager --install \
-#             "platform-tools" \
-#             "emulator" \
-#             "platforms;android-35" \
-#             "system-images;android-35;google_apis;x86_64"
-# #       - name: Inspect Android SDK and KVM
-#         run: |
-#           echo "ANDROID_HOME=${ANDROID_HOME:-unset}"
-#           echo "ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-unset}"
-#           test -x "${ANDROID_HOME}/emulator/emulator"
-#           "${ANDROID_HOME}/emulator/emulator" -version
-#           "${ANDROID_HOME}/emulator/emulator" -accel-check || true
-#           if [ -e /dev/kvm ]; then
-#             ls -l /dev/kvm
-#             id
-#           else
-#             echo "WARNING: /dev/kvm is unavailable; emulator may use software acceleration"
-#           fi
-#           "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --list_installed || true
-# 
-#       - name: Build debug APK
-        run: gradle :app:assembleDebug
+      - name: Install Android build packages
+        run: |
+          set -euo pipefail
+          sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
-#       - name: Install and launch on Android emulator
-#         uses: reactivecircus/android-emulator-runner@v2
-#         with:
-#           api-level: 35
-#           target: google_apis
-#           arch: x86_64
-#           profile: pixel_2
-#           emulator-boot-timeout: 900
-#           emulator-options: -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim
-#           disable-animations: true
-#           script: |
-#             set -euo pipefail
-# 
-#             echo "Waiting for ADB device..."
-#             adb wait-for-device
-# 
-#             echo "Waiting for Android boot completion..."
-#             booted=""
-#             for attempt in $(seq 1 180); do
-#               booted="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
-#               if [ "$booted" = "1" ]; then
-#                 break
-#               fi
-#               sleep 2
-#             done
-# 
-#             if [ "$booted" != "1" ]; then
-#               echo "FAIL: Android did not report sys.boot_completed=1"
-#               adb devices -l || true
-#               adb shell getprop || true
-#               exit 1
-#             fi
-# 
-#             echo "ADB device is ready:"
-#             adb devices -l
-#             adb shell getprop ro.build.version.release
-#             adb shell getprop ro.build.version.sdk
-# 
-#             echo "Installing generated APK..."
-#             adb install -r app/build/outputs/apk/debug/app-debug.apk
-# 
-#             adb logcat -c
-#             echo "Launching com.rider.invoxa..."
-#             adb shell monkey -p com.rider.invoxa -c android.intent.category.LAUNCHER 1
-#             sleep 10
-# 
-#             app_pid="$(adb shell pidof com.rider.invoxa | tr -d '\r')"
-#             if [ -z "$app_pid" ]; then
-#               echo "FAIL: app process did not remain running after launch"
-#               adb logcat -d -s AndroidRuntime:E
-#               exit 1
-#             fi
-# 
-#             runtime_logs="$(adb logcat -d -s AndroidRuntime:E)"
-#             if printf '%s' "$runtime_logs" | grep -q "FATAL EXCEPTION"; then
-#               echo "FAIL: AndroidRuntime fatal exception detected"
-#               printf '%s\n' "$runtime_logs"
-#               exit 1
-#             fi
-# 
-#             echo "PASS: APK installed; app process $app_pid remained alive for 10 seconds; no AndroidRuntime fatal exception detected."
-# 
-#       # Emulator install, boot and launch smoke-test steps are temporarily commented out.
-      # First produce and verify APK build artifacts; emulator testing will be re-enabled afterward.
+      # TEMPORARILY DISABLED with YAML comments:
+      # - name: Install Android emulator packages
+      #   run: sdkmanager --install "emulator" "system-images;android-35;google_apis;x86_64"
+      # - name: Inspect emulator / KVM
+      #   run: test -x "${ANDROID_HOME}/emulator/emulator"
+      # - name: Install and launch on Android emulator
+      #   uses: reactivecircus/android-emulator-runner@v2
+      # Emulator installation and app launch testing will be restored after APK builds succeed.
 
       - name: Build debug APK
         run: gradle :app:assembleDebug
