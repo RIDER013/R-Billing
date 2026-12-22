@@ -1,0 +1,99 @@
+package com.rider.invoxa
+
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.rider.invoxa.data.AppDatabase
+import com.rider.invoxa.data.Customer
+import com.rider.invoxa.data.Invoice
+import com.rider.invoxa.data.InvoiceItem
+import com.rider.invoxa.data.Product
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class BillingDatabaseFeatureTest {
+
+    @Test
+    fun customerInvoicePaymentDuplicateInventoryAndDashboardFlows() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+
+        try {
+            // Customer create, search, update and delete.
+            val customerId = db.customerDao().insert(
+                Customer(name = "RIDER QA Customer", phone = "9000000001", email = "qa@example.test")
+            )
+            assertEquals("RIDER QA Customer", db.customerDao().getById(customerId)?.name)
+            assertEquals(1, db.customerDao().search("9000000001").first().size)
+            db.customerDao().update(Customer(id = customerId, name = "RIDER QA Updated", phone = "9000000001"))
+            assertEquals("RIDER QA Updated", db.customerDao().getById(customerId)?.name)
+
+            // Multi-item invoice, persisted item rows and total/payment aggregates.
+            val invoiceId = db.invoiceDao().insertInvoiceWithItems(
+                Invoice(
+                    invoiceNumber = "RB-QA-001",
+                    customerId = customerId,
+                    subtotalPaise = 30000,
+                    taxPaise = 5400,
+                    discountPaise = 1000,
+                    totalPaise = 34400
+                ),
+                listOf(
+                    InvoiceItem(invoiceId = 0, description = "QA item A", quantity = 2.0, unitPricePaise = 10000, lineTotalPaise = 20000),
+                    InvoiceItem(invoiceId = 0, description = "QA item B", quantity = 1.0, unitPricePaise = 10000, lineTotalPaise = 10000)
+                )
+            )
+            val saved = db.invoiceDao().getWithItems(invoiceId)
+            assertNotNull(saved)
+            assertEquals(2, saved!!.items.size)
+            assertEquals(34400L, saved.invoice.totalPaise)
+
+            db.invoiceDao().update(saved.invoice.copy(paidPaise = 12000, status = "PARTIAL"))
+            assertEquals(12000L, db.invoiceDao().observePaidPaise().first())
+            assertEquals(22400L, db.invoiceDao().observeOutstandingPaise().first())
+            db.invoiceDao().update(saved.invoice.copy(paidPaise = 34400, status = "PAID"))
+            assertEquals(0L, db.invoiceDao().observeOutstandingPaise().first())
+
+            // Duplicate invoice uses a fresh primary key and invoice number.
+            val duplicateId = db.invoiceDao().insertInvoiceWithItems(
+                saved.invoice.copy(id = 0, invoiceNumber = "RB-QA-002", paidPaise = 0, status = "UNPAID"),
+                saved.items.map { it.copy(id = 0, invoiceId = 0) }
+            )
+            assertNotNull(db.invoiceDao().getWithItems(duplicateId))
+            assertEquals(2, db.invoiceDao().observeCount().first())
+
+            // Invoice update replaces item rows; delete cascades item rows.
+            val duplicate = db.invoiceDao().getWithItems(duplicateId)!!
+            db.invoiceDao().updateInvoiceWithItems(
+                duplicate.invoice.copy(notes = "Updated by emulator test"),
+                listOf(InvoiceItem(invoiceId = duplicateId, description = "Replacement", quantity = 3.0, unitPricePaise = 500, lineTotalPaise = 1500))
+            )
+            assertEquals("Replacement", db.invoiceDao().getWithItems(duplicateId)!!.items.single().description)
+            db.invoiceDao().delete(duplicate.invoice)
+            assertNull(db.invoiceDao().getWithItems(duplicateId))
+
+            // Inventory add, update and low-stock alert count.
+            val productId = db.productDao().insert(
+                Product(name = "QA product", sku = "QA-001", stockQuantity = 2.0, lowStockThreshold = 5.0)
+            )
+            assertEquals(1, db.productDao().observeLowStockCount().first())
+            db.productDao().update(Product(id = productId, name = "QA product", sku = "QA-001", stockQuantity = 12.0, lowStockThreshold = 5.0))
+            assertEquals(0, db.productDao().observeLowStockCount().first())
+
+            // Customer deletion must preserve invoice and clear its customer link.
+            db.customerDao().delete(db.customerDao().getById(customerId)!!)
+            assertNull(db.customerDao().getById(customerId))
+            assertNull(db.invoiceDao().getById(invoiceId)?.customerId)
+        } finally {
+            db.close()
+        }
+    }
+}
