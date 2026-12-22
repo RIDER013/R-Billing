@@ -39,7 +39,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private enum class Screen { HOME, CUSTOMERS, CUSTOMER_FORM, INVOICES, INVOICE_FORM, BUSINESS, INVENTORY, PRODUCT_FORM, ASSISTANT, OPERATIONS }
+private enum class Screen { HOME, CUSTOMERS, CUSTOMER_FORM, INVOICES, INVOICE_FORM, BUSINESS, INVENTORY, PRODUCT_FORM, ASSISTANT, OPERATIONS, CLOUD }
 private data class DraftItem(val description: String = "", val quantity: String = "1", val price: String = "", val productId: Long? = null)
 
 class MainActivity : ComponentActivity() {
@@ -105,7 +105,10 @@ private fun BillingApp(db: AppDatabase) {
     }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
-            runCatching { restoreBackup(context, db, uri) }
+            runCatching {
+                val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: error("Cannot read backup")
+                restoreBackup(context, db, raw)
+            }
                 .onSuccess { Toast.makeText(context, "Backup imported", Toast.LENGTH_LONG).show() }
                 .onFailure { Toast.makeText(context, "Restore failed: ${it.message}", Toast.LENGTH_LONG).show() }
         }
@@ -136,6 +139,7 @@ private fun BillingApp(db: AppDatabase) {
                     Button(onClick = { screen = Screen.OPERATIONS.name }, modifier = Modifier.fillMaxWidth()) { Text("Business Operations") }
                     OutlinedButton(onClick = { screen = Screen.ASSISTANT.name }, modifier = Modifier.fillMaxWidth()) { Text("RIDER Smart Assistant") }
                     OutlinedButton(onClick = { screen = Screen.BUSINESS.name }, modifier = Modifier.fillMaxWidth()) { Text("Business profile") }
+                    OutlinedButton(onClick = { screen = Screen.CLOUD.name }, modifier = Modifier.fillMaxWidth()) { Text("Cloud account & backup") }
                     OutlinedButton(onClick = {
                         scope.launch {
                             runCatching { backupPayload = createBackup(context, db); exportLauncher.launch("r-billing-backup.json") }
@@ -144,6 +148,11 @@ private fun BillingApp(db: AppDatabase) {
                     }, modifier = Modifier.fillMaxWidth()) { Text("Export backup") }
                     OutlinedButton(onClick = { importLauncher.launch(arrayOf("application/json", "text/*")) }, modifier = Modifier.fillMaxWidth()) { Text("Restore backup") }
                 }
+                Screen.CLOUD -> CloudAccountScreen(
+                    context = context,
+                    db = db,
+                    onBack = { screen = Screen.HOME.name }
+                )
                 Screen.OPERATIONS -> {
                     OperationsScreen(suppliers, purchases, expenses, quotations, challans, invoices, customers, products,
                         onBack = { screen = Screen.HOME.name },
@@ -653,6 +662,103 @@ private fun sharePdf(context: Context, data: InvoiceWithItems, customer: String,
     }, "Share invoice"))
 }
 
+
+@Composable
+private fun CloudAccountScreen(context: Context, db: AppDatabase, onBack: () -> Unit) {
+    val auth = remember { com.google.firebase.auth.FirebaseAuth.getInstance() }
+    val firestore = remember { com.google.firebase.firestore.FirebaseFirestore.getInstance() }
+    val scope = rememberCoroutineScope()
+    var email by rememberSaveable { mutableStateOf("") }
+    var password by rememberSaveable { mutableStateOf("") }
+    var currentUser by remember { mutableStateOf(auth.currentUser) }
+    var busy by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("Sign in or create an account to use cloud backup.") }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+        Text("Cloud account & backup", style = MaterialTheme.typography.headlineSmall)
+        Spacer(Modifier.height(8.dp))
+        Text("Your local billing data stays on this device unless you choose to upload or restore a cloud backup.")
+        Spacer(Modifier.height(12.dp))
+        if (currentUser == null) {
+            OutlinedTextField(email, { email = it }, label = { Text("Email") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            OutlinedTextField(password, { password = it }, label = { Text("Password") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            Button(enabled = !busy && email.isNotBlank() && password.length >= 6, onClick = {
+                busy = true
+                auth.signInWithEmailAndPassword(email.trim(), password).addOnCompleteListener { task ->
+                    busy = false
+                    if (task.isSuccessful) {
+                        currentUser = auth.currentUser
+                        status = "Signed in. Cloud backup is available."
+                    } else status = task.exception?.localizedMessage ?: "Sign-in failed."
+                }
+            }, modifier = Modifier.fillMaxWidth()) { Text("Sign in") }
+            OutlinedButton(enabled = !busy && email.isNotBlank() && password.length >= 6, onClick = {
+                busy = true
+                auth.createUserWithEmailAndPassword(email.trim(), password).addOnCompleteListener { task ->
+                    busy = false
+                    if (task.isSuccessful) {
+                        currentUser = auth.currentUser
+                        status = "Account created and signed in."
+                    } else status = task.exception?.localizedMessage ?: "Account creation failed."
+                }
+            }, modifier = Modifier.fillMaxWidth()) { Text("Create account") }
+            Text("Password must contain at least 6 characters.")
+        } else {
+            Text("Signed in as: ${currentUser?.email.orEmpty()}")
+            Button(enabled = !busy, onClick = {
+                busy = true
+                scope.launch {
+                    try {
+                        val payload = createBackup(context, db)
+                        require(payload.toByteArray(Charsets.UTF_8).size <= 850_000) {
+                            "Backup is too large for a single cloud document. Export it as a local JSON file."
+                        }
+                        firestore.collection("users").document(currentUser!!.uid)
+                            .collection("backups").document("latest")
+                            .set(mapOf("format" to "r-billing-cloud-v1", "payload" to payload,
+                                "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()))
+                            .addOnSuccessListener { status = "Cloud backup uploaded successfully."; busy = false }
+                            .addOnFailureListener { status = it.localizedMessage ?: "Cloud upload failed."; busy = false }
+                    } catch (e: Exception) {
+                        status = e.localizedMessage ?: "Cloud backup failed."
+                        busy = false
+                    }
+                }
+            }, modifier = Modifier.fillMaxWidth()) { Text("Upload cloud backup") }
+            OutlinedButton(enabled = !busy, onClick = {
+                busy = true
+                firestore.collection("users").document(currentUser!!.uid)
+                    .collection("backups").document("latest").get()
+                    .addOnSuccessListener { doc ->
+                        val payload = doc.getString("payload")
+                        if (payload.isNullOrBlank()) {
+                            status = "No cloud backup found."
+                            busy = false
+                        } else {
+                            scope.launch {
+                                runCatching { restoreBackup(context, db, payload) }
+                                    .onSuccess { status = "Cloud backup restored. Current local records were replaced." }
+                                    .onFailure { status = "Restore failed: ${it.localizedMessage}" }
+                                busy = false
+                            }
+                        }
+                    }
+                    .addOnFailureListener { status = it.localizedMessage ?: "Cloud download failed."; busy = false }
+            }, modifier = Modifier.fillMaxWidth()) { Text("Restore cloud backup") }
+            OutlinedButton(enabled = !busy, onClick = {
+                auth.signOut()
+                currentUser = null
+                status = "Signed out."
+            }, modifier = Modifier.fillMaxWidth()) { Text("Sign out") }
+        }
+        Spacer(Modifier.height(12.dp))
+        if (busy) CircularProgressIndicator()
+        Text(status, style = MaterialTheme.typography.bodyMedium)
+        Spacer(Modifier.height(12.dp))
+        OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back") }
+    }
+}
+
 private suspend fun createBackup(context: Context, db: AppDatabase): String {
     val customers = db.customerDao().observeAll()
     val invoiceRows = db.invoiceDao().observeAll()
@@ -725,8 +831,7 @@ private suspend fun createBackup(context: Context, db: AppDatabase): String {
         .put("quotations",quotationArray).put("challans",challanArray).toString(2)
 }
 
-private suspend fun restoreBackup(context: Context, db: AppDatabase, uri: Uri) {
-    val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: error("Cannot read backup")
+private suspend fun restoreBackup(context: Context, db: AppDatabase, raw: String) {
     val root = JSONObject(raw)
     require(root.optString("format") == "r-billing-backup-v1") { "Unsupported backup format" }
     val customers = mutableListOf<Customer>()
