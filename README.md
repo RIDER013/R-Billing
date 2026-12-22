@@ -11,13 +11,18 @@ R-Billing is an offline-first native Android billing app for small businesses an
 - Record full or partial payments with paid, partial and unpaid balance tracking.
 - Dashboard showing customer count, invoice count, total billed, received and outstanding amounts.
 - Business profile with business name, address, phone and GSTIN.
-- Invoice PDF generation and sharing with business details, item lines, totals and payment balance.
-- JSON backup export and restore using Android document picker.
+- Invoice PDF generation, invoice-detail sharing and customer payment-reminder message sharing.
+- Duplicate an existing invoice into a fresh unpaid invoice with a new invoice number.
+- Product inventory with editable stock quantity, SKU, unit and configurable low-stock threshold.
+- Low-stock dashboard counts and stock alerts.
+- RIDER Smart Assistant with offline, rule-based outstanding, overdue-payment and low-stock insights; it does not use a generative AI model or API key.
+- JSON backup export and restore using Android document picker, including product inventory.
 - Local Room database; core workflows work offline.
 
 ## Data and privacy
 - Customer and invoice records are stored locally in the app's Room/SQLite database.
-- Database schema migration preserves existing invoice records when adding payment tracking.
+- Database migrations preserve existing invoice records when adding payment tracking and the product inventory table.
+- Inventory quantities are maintained manually; invoice line items are not yet linked to inventory for automatic stock deduction.
 - Backup files contain business/customer/invoice data. Store exported backups securely and only share them with trusted recipients.
 
 ## Technology
@@ -30,5 +35,5 @@ R-Billing is an offline-first native Android billing app for small businesses an
 ## Build
 Open the project in Android Studio with Android SDK 35 installed, sync Gradle, then build the app using the debug variant.
 
-## AI support
-No cloud AI or API-key requirement is included in this release. Local AI support should only be added after a compatible on-device model and device requirements are verified.
+## Assistant scope
+The current RIDER Smart Assistant uses local rules and saved app data to surface payment and stock insights. It is not a generative AI model, and it requires no cloud service or API key.
