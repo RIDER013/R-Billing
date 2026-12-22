@@ -1130,7 +1130,7 @@ internal suspend fun createBackup(context: Context, db: AppDatabase): String = d
         ops.getChallanItems(v.id).forEach { item -> rows.put(JSONObject().put("id",item.id).put("challanId",item.challanId).put("description",item.description).put("quantity",item.quantity).put("unit",item.unit)) }
         challanArray.put(JSONObject().put("id",v.id).put("challanNumber",v.challanNumber).put("customerId",v.customerId ?: JSONObject.NULL).put("challanDate",v.challanDate).put("reference",v.reference).put("notes",v.notes).put("convertedInvoiceId",v.convertedInvoiceId ?: JSONObject.NULL).put("items",rows))
     }
-    return root.put("customers", cArray).put("invoices", iArray).put("products", pArray)
+    root.put("customers", cArray).put("invoices", iArray).put("products", pArray)
         .put("suppliers",supplierArray).put("purchases",purchaseArray).put("expenses",expenseArray)
         .put("quotations",quotationArray).put("challans",challanArray).toString(2)
 }
