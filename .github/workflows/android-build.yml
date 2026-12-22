@@ -7,6 +7,20 @@ on:
     branches: [main]
 
 jobs:
+  worker-check:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate Worker JavaScript and Wrangler config
+        run: |
+          node --check worker/src/index.js
+          python -c "import tomllib; tomllib.load(open('worker/wrangler.toml', 'rb'))"
+
   android-check:
     runs-on: ubuntu-24.04
     timeout-minutes: 70
