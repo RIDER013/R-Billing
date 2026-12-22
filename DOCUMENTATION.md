@@ -35,7 +35,7 @@ R-Billing is a native Android billing and small-business operations app designed
 ### 2.4 Suppliers and purchases
 - Create, edit and delete supplier records with contact and GSTIN details.
 - Record purchase invoices linked to suppliers and products.
-- Store purchase subtotal, GST/tax, discount, total and item details.
+- Store purchase subtotal, GST/tax, discount, total, amount paid, due balance and item details.
 - Purchase save increases linked inventory quantities in the same database transaction.
 - Purchase deletion reverses the received quantities only when the current stock can be safely adjusted; otherwise deletion is blocked to protect stock integrity.
 
@@ -54,7 +54,7 @@ R-Billing is a native Android billing and small-business operations app designed
 - Challan records and items are stored locally.
 
 ### 2.8 Reports
-- Show recorded sales, payments received, outstanding balance, sales GST, purchase totals, purchase GST, expenses and the difference between recorded sales and purchase GST.
+- Show recorded sales, payments received, outstanding balance, sales GST, purchase totals, purchase payments and dues, purchase GST, expenses and the difference between recorded sales and purchase GST.
 - Reports are all-time summaries in the current version.
 - These summaries are operational records, not official GST returns or tax advice.
 
