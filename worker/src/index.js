@@ -60,6 +60,7 @@ async function handle(request, env) {
     let event;
     try { event = JSON.parse(raw); }
     catch { return json({ error: "Invalid webhook JSON body" }, 400); }
+    if (!event || typeof event !== "object" || Array.isArray(event)) return json({ error: "Invalid webhook payload" }, 400);
     const eventId = request.headers.get("X-Razorpay-Event-Id") || crypto.randomUUID();
     if (!env.DB) return json({ error: "D1 database binding is required to process webhooks" }, 503);
     {
@@ -87,6 +88,7 @@ async function handle(request, env) {
     let input;
     try { input = await request.json(); }
     catch { return json({ error: "Invalid JSON body" }, 400); }
+    if (!input || typeof input !== "object" || Array.isArray(input)) return json({ error: "Request body must be a JSON object" }, 400);
     const amount = Number(input.amountPaise);
     if (!Number.isSafeInteger(amount) || amount < 100 || amount > 100000000) return json({ error: "amountPaise must be a valid amount in paise" }, 400);
     if (!env.DB) return json({ error: "D1 database binding is required before creating payment orders" }, 503);
@@ -103,6 +105,7 @@ async function handle(request, env) {
     let input;
     try { input = await request.json(); }
     catch { return json({ error: "Invalid JSON body" }, 400); }
+    if (!input || typeof input !== "object" || Array.isArray(input)) return json({ error: "Request body must be a JSON object" }, 400);
     const { razorpay_order_id: orderId, razorpay_payment_id: paymentId, razorpay_signature: signature } = input;
     if (![orderId, paymentId, signature].every(v => typeof v === "string" && v.length > 0)) return json({ error: "Missing payment verification fields" }, 400);
     if (!env.DB) return json({ error: "D1 database binding is required for payment ownership verification" }, 503);
