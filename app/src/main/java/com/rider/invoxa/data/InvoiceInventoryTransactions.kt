@@ -41,6 +41,7 @@ suspend fun deleteInvoiceAndRestoreInventory(db: AppDatabase, invoiceId: Long) {
             require(restored.isFinite() && updatedStock.isFinite() && updatedStock >= product.stockQuantity) { "Inventory quantity overflow" }
             db.productDao().update(product.copy(stockQuantity = updatedStock, updatedAt = System.currentTimeMillis()))
         }
+        db.businessOperationsDao().clearQuotationInvoiceReferences(invoiceId)
         db.invoiceDao().delete(data.invoice)
     }
 }

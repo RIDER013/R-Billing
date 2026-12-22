@@ -53,6 +53,7 @@ interface BusinessOperationsDao {
     suspend fun getQuotationItems(id: Long): List<QuotationItem>
     @Update suspend fun updateQuotation(value: Quotation)
     @Query("DELETE FROM quotations WHERE id = :id") suspend fun deleteQuotation(id: Long)
+    @Query("UPDATE quotations SET convertedInvoiceId = NULL WHERE convertedInvoiceId = :invoiceId") suspend fun clearQuotationInvoiceReferences(invoiceId: Long)
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertChallan(value: DeliveryChallan): Long

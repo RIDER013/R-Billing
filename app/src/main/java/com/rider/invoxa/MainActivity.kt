@@ -825,6 +825,7 @@ private suspend fun restoreBackup(context: Context, db: AppDatabase, uri: Uri) {
     }) { "Purchase line total does not match quantity and unit cost" }
     require(expenses.all { it.id > 0L && it.title.isNotBlank() && it.amountPaise > 0L } && expenses.map { it.id }.distinct().size == expenses.size) { "Invalid expenses in backup" }
     require(quotations.all { it.id > 0L && it.quotationNumber.isNotBlank() && it.totalPaise >= 0L && (it.customerId == null || it.customerId in customerIds) } && quotations.map { it.id }.distinct().size == quotations.size && quotations.map { it.quotationNumber }.distinct().size == quotations.size) { "Invalid quotations in backup" }
+    require(quotations.all { it.convertedInvoiceId == null || it.convertedInvoiceId in invoiceIds }) { "Quotation refers to a missing converted invoice" }
     require(quotationItems.all { it.id > 0L && quotations.any { q -> q.id == it.quotationId } && it.description.isNotBlank() && it.quantity.isFinite() && it.quantity > 0 && it.unitPricePaise >= 0 && it.lineTotalPaise >= 0 }) { "Invalid quotation items" }
     require(quotationItems.map { it.id }.distinct().size == quotationItems.size) { "Duplicate quotation item IDs" }
     require(quotations.all { quotation ->
