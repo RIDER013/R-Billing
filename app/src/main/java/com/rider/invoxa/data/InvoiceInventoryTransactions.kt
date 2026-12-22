@@ -15,8 +15,9 @@ suspend fun saveInvoiceWithInventory(db: AppDatabase, invoice: Invoice, items: L
         previousItems.filter { it.productId != null }.groupBy { it.productId!! }.forEach { (productId, rows) ->
             val product = db.productDao().getById(productId) ?: error("Previously linked product was deleted")
             val restored = rows.sumOf { it.quantity }
-            require(restored.isFinite() && product.stockQuantity + restored >= product.stockQuantity) { "Inventory quantity overflow" }
-            db.productDao().update(product.copy(stockQuantity = product.stockQuantity + restored, updatedAt = System.currentTimeMillis()))
+            val updatedStock = product.stockQuantity + restored
+            require(restored.isFinite() && updatedStock.isFinite() && updatedStock >= product.stockQuantity) { "Inventory quantity overflow" }
+            db.productDao().update(product.copy(stockQuantity = updatedStock, updatedAt = System.currentTimeMillis()))
         }
         items.filter { it.productId != null }.groupBy { it.productId!! }.forEach { (productId, rows) ->
             val product = db.productDao().getById(productId) ?: error("Selected product not found")
@@ -36,8 +37,9 @@ suspend fun deleteInvoiceAndRestoreInventory(db: AppDatabase, invoiceId: Long) {
         data.items.filter { it.productId != null }.groupBy { it.productId!! }.forEach { (productId, rows) ->
             val product = db.productDao().getById(productId) ?: return@forEach
             val restored = rows.sumOf { it.quantity }
-            require(restored.isFinite() && product.stockQuantity + restored >= product.stockQuantity) { "Inventory quantity overflow" }
-            db.productDao().update(product.copy(stockQuantity = product.stockQuantity + restored, updatedAt = System.currentTimeMillis()))
+            val updatedStock = product.stockQuantity + restored
+            require(restored.isFinite() && updatedStock.isFinite() && updatedStock >= product.stockQuantity) { "Inventory quantity overflow" }
+            db.productDao().update(product.copy(stockQuantity = updatedStock, updatedAt = System.currentTimeMillis()))
         }
         db.invoiceDao().delete(data.invoice)
     }
