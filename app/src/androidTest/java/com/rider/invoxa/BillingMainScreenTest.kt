@@ -1,0 +1,44 @@
+package com.rider.invoxa
+
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class BillingMainScreenTest {
+    @get:Rule
+    val composeRule = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    fun appLaunchesAndPrimaryFeatureScreensOpen() {
+        composeRule.onNodeWithText("R-Billing").assertExists()
+        composeRule.onNodeWithText("Customers").assertExists()
+        composeRule.onNodeWithText("Create invoice").assertExists()
+        composeRule.onNodeWithText("Invoice history").assertExists()
+        composeRule.onNodeWithText("Inventory (0 low stock)").assertExists()
+        composeRule.onNodeWithText("RIDER Smart Assistant").assertExists()
+        composeRule.onNodeWithText("Business profile").assertExists()
+
+        composeRule.onNodeWithText("Customers").performClick()
+        composeRule.onNodeWithText("Search name, phone or email").assertExists()
+        composeRule.onNodeWithText("Back").performClick()
+
+        composeRule.onNodeWithText("Invoice history").performClick()
+        composeRule.onNodeWithText("Search invoice or customer").assertExists()
+        composeRule.onNodeWithText("Back").performClick()
+
+        composeRule.onNodeWithText("Inventory (0 low stock)").performClick()
+        composeRule.onNodeWithText("Low-stock products: 0").assertExists()
+        composeRule.onNodeWithText("Back").performClick()
+
+        composeRule.onNodeWithText("RIDER Smart Assistant").performClick()
+        composeRule.onNodeWithText("Offline insights • No API key or internet required").assertExists()
+        composeRule.onNodeWithText("Back").performClick()
+
+        composeRule.onNodeWithText("Business profile").performClick()
+        composeRule.onNodeWithText("GSTIN").assertExists()
+    }
+}
