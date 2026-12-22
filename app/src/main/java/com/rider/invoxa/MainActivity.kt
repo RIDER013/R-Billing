@@ -822,16 +822,38 @@ private fun CloudAccountScreen(context: Context, db: AppDatabase, onBack: () -> 
     var conflict by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Sign in or create an account to use cloud backup and sync.") }
 
-    suspend fun uploadLocal(userId: String, payload: String) {
+    suspend fun uploadLocal(userId: String, payload: String, expectedRemoteHash: String? = null) {
         require(payload.toByteArray(Charsets.UTF_8).size <= 850_000) {
             "Cloud snapshot is too large for one Firestore document. Export a local JSON backup."
         }
         val hash = cloudPayloadHash(payload)
-        firestore.collection("users").document(userId).collection("backups").document("latest")
-            .set(mapOf("format" to "r-billing-cloud-v1", "payload" to payload, "sha256" to hash,
+        val ref = firestore.collection("users").document(userId).collection("backups").document("latest")
+        firestore.runTransaction { transaction ->
+            val current = transaction.get(ref)
+            val currentPayload = current.getString("payload")
+            val currentHash = current.getString("sha256")
+                ?: currentPayload?.let { cloudPayloadHash(it) }
+            if (expectedRemoteHash != null) {
+                val expectedMatches = if (expectedRemoteHash.isEmpty()) {
+                    currentPayload.isNullOrBlank()
+                } else {
+                    currentHash == expectedRemoteHash
+                }
+                check(expectedMatches) {
+                    "Cloud snapshot changed on another device. Run Sync now and resolve the conflict before uploading."
+                }
+            }
+            transaction.set(ref, mapOf(
+                "format" to "r-billing-cloud-v1",
+                "payload" to payload,
+                "sha256" to hash,
                 "revision" to com.google.firebase.firestore.FieldValue.increment(1),
-                "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp())).await()
-        context.getSharedPreferences("cloud_sync", 0).edit().putString("last_hash_$userId", hash).apply()
+                "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
+            ))
+            true
+        }.await()
+        context.getSharedPreferences("cloud_sync", 0).edit()
+            .putString("last_hash_$userId", hash).putBoolean("conflict_$userId", false).apply()
     }
 
     suspend fun restoreRemote(userId: String, payload: String, hash: String) {
@@ -884,7 +906,7 @@ private fun CloudAccountScreen(context: Context, db: AppDatabase, onBack: () -> 
                         val doc = firestore.collection("users").document(uid).collection("backups").document("latest").get().await()
                         val remotePayload = doc.getString("payload")
                         if (remotePayload.isNullOrBlank()) {
-                            uploadLocal(uid, localPayload)
+                            uploadLocal(uid, localPayload, expectedRemoteHash = "")
                             status = "First cloud sync complete: this device was uploaded."
                         } else {
                             val remoteHash = doc.getString("sha256") ?: cloudPayloadHash(remotePayload)
@@ -899,7 +921,7 @@ private fun CloudAccountScreen(context: Context, db: AppDatabase, onBack: () -> 
                                     status = "Cloud changes downloaded and restored to this device."
                                 }
                                 baseline.isNotBlank() && remoteHash == baseline -> {
-                                    uploadLocal(uid, localPayload)
+                                    uploadLocal(uid, localPayload, expectedRemoteHash = remoteHash)
                                     status = "This device's changes uploaded to cloud."
                                 }
                                 else -> {
