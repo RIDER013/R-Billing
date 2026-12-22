@@ -617,6 +617,12 @@ private suspend fun createBackup(context: Context, db: AppDatabase): String {
     val customerList = customers.first()
     val invoiceList = invoiceRows.first()
     val productList = db.productDao().observeAll().first()
+    val ops = db.businessOperationsDao()
+    val supplierList = ops.observeSuppliers().first()
+    val purchaseList = ops.observePurchases().first()
+    val expenseList = ops.observeExpenses().first()
+    val quotationList = ops.observeQuotations().first()
+    val challanList = ops.observeChallans().first()
     val prefs = context.getSharedPreferences("business_profile", 0)
     val profile = JSONObject().put("name", prefs.getString("name", "")).put("address", prefs.getString("address", ""))
         .put("phone", prefs.getString("phone", "")).put("gstin", prefs.getString("gstin", ""))
@@ -650,7 +656,31 @@ private suspend fun createBackup(context: Context, db: AppDatabase): String {
             .put("notes", inv.notes).put("status", inv.status).put("createdAt", inv.createdAt)
             .put("paidPaise", inv.paidPaise).put("items", rows).put("payments", paymentRows))
     }
-    return root.put("customers", cArray).put("invoices", iArray).put("products", pArray).toString(2)
+    val supplierArray = JSONArray()
+    supplierList.forEach { v -> supplierArray.put(JSONObject().put("id",v.id).put("name",v.name).put("phone",v.phone).put("email",v.email).put("address",v.address).put("gstin",v.gstin).put("createdAt",v.createdAt)) }
+    val purchaseArray = JSONArray()
+    purchaseList.forEach { v ->
+        val rows = JSONArray()
+        ops.getPurchaseItems(v.id).forEach { item -> rows.put(JSONObject().put("id",item.id).put("purchaseInvoiceId",item.purchaseInvoiceId).put("productId",item.productId ?: JSONObject.NULL).put("description",item.description).put("quantity",item.quantity).put("unitPricePaise",item.unitPricePaise).put("lineTotalPaise",item.lineTotalPaise)) }
+        purchaseArray.put(JSONObject().put("id",v.id).put("purchaseNumber",v.purchaseNumber).put("supplierId",v.supplierId ?: JSONObject.NULL).put("purchaseDate",v.purchaseDate).put("subtotalPaise",v.subtotalPaise).put("taxPaise",v.taxPaise).put("discountPaise",v.discountPaise).put("totalPaise",v.totalPaise).put("paidPaise",v.paidPaise).put("notes",v.notes).put("createdAt",v.createdAt).put("items",rows))
+    }
+    val expenseArray = JSONArray()
+    expenseList.forEach { v -> expenseArray.put(JSONObject().put("id",v.id).put("title",v.title).put("category",v.category).put("amountPaise",v.amountPaise).put("expenseDate",v.expenseDate).put("paymentMethod",v.paymentMethod).put("note",v.note)) }
+    val quotationArray = JSONArray()
+    quotationList.forEach { v ->
+        val rows = JSONArray()
+        ops.getQuotationItems(v.id).forEach { item -> rows.put(JSONObject().put("id",item.id).put("quotationId",item.quotationId).put("description",item.description).put("quantity",item.quantity).put("unitPricePaise",item.unitPricePaise).put("lineTotalPaise",item.lineTotalPaise)) }
+        quotationArray.put(JSONObject().put("id",v.id).put("quotationNumber",v.quotationNumber).put("customerId",v.customerId ?: JSONObject.NULL).put("issueDate",v.issueDate).put("validUntil",v.validUntil ?: JSONObject.NULL).put("subtotalPaise",v.subtotalPaise).put("taxPaise",v.taxPaise).put("discountPaise",v.discountPaise).put("totalPaise",v.totalPaise).put("notes",v.notes).put("convertedInvoiceId",v.convertedInvoiceId ?: JSONObject.NULL).put("items",rows))
+    }
+    val challanArray = JSONArray()
+    challanList.forEach { v ->
+        val rows = JSONArray()
+        ops.getChallanItems(v.id).forEach { item -> rows.put(JSONObject().put("id",item.id).put("challanId",item.challanId).put("description",item.description).put("quantity",item.quantity).put("unit",item.unit)) }
+        challanArray.put(JSONObject().put("id",v.id).put("challanNumber",v.challanNumber).put("customerId",v.customerId ?: JSONObject.NULL).put("challanDate",v.challanDate).put("reference",v.reference).put("notes",v.notes).put("convertedInvoiceId",v.convertedInvoiceId ?: JSONObject.NULL).put("items",rows))
+    }
+    return root.put("customers", cArray).put("invoices", iArray).put("products", pArray)
+        .put("suppliers",supplierArray).put("purchases",purchaseArray).put("expenses",expenseArray)
+        .put("quotations",quotationArray).put("challans",challanArray).toString(2)
 }
 
 private suspend fun restoreBackup(context: Context, db: AppDatabase, uri: Uri) {
@@ -698,6 +728,16 @@ private suspend fun restoreBackup(context: Context, db: AppDatabase, uri: Uri) {
             }
         }
     }
+    val suppliers = mutableListOf<Supplier>()
+    root.optJSONArray("suppliers")?.let { a -> for (i in 0 until a.length()) { val o=a.getJSONObject(i); suppliers += Supplier(o.getLong("id"),o.getString("name"),o.optString("phone"),o.optString("email"),o.optString("address"),o.optString("gstin"),o.optLong("createdAt")) } }
+    val purchases = mutableListOf<PurchaseInvoice>(); val purchaseItems = mutableListOf<PurchaseItem>()
+    root.optJSONArray("purchases")?.let { a -> for (i in 0 until a.length()) { val o=a.getJSONObject(i); purchases += PurchaseInvoice(o.getLong("id"),o.getString("purchaseNumber"),if(o.isNull("supplierId")) null else o.getLong("supplierId"),o.optLong("purchaseDate"),o.optLong("subtotalPaise"),o.optLong("taxPaise"),o.optLong("discountPaise"),o.optLong("totalPaise"),o.optLong("paidPaise"),o.optString("notes"),o.optLong("createdAt")); val rows=o.optJSONArray("items"); if(rows!=null) for(j in 0 until rows.length()){val x=rows.getJSONObject(j);purchaseItems+=PurchaseItem(x.getLong("id"),x.getLong("purchaseInvoiceId"),if(x.isNull("productId"))null else x.getLong("productId"),x.getString("description"),x.getDouble("quantity"),x.getLong("unitPricePaise"),x.getLong("lineTotalPaise"))} } }
+    val expenses = mutableListOf<Expense>()
+    root.optJSONArray("expenses")?.let { a -> for(i in 0 until a.length()){val o=a.getJSONObject(i);expenses+=Expense(o.getLong("id"),o.getString("title"),o.optString("category","Other"),o.getLong("amountPaise"),o.optLong("expenseDate"),o.optString("paymentMethod","Cash"),o.optString("note"))} }
+    val quotations = mutableListOf<Quotation>(); val quotationItems = mutableListOf<QuotationItem>()
+    root.optJSONArray("quotations")?.let { a -> for(i in 0 until a.length()){val o=a.getJSONObject(i);quotations+=Quotation(o.getLong("id"),o.getString("quotationNumber"),if(o.isNull("customerId"))null else o.getLong("customerId"),o.optLong("issueDate"),if(o.isNull("validUntil"))null else o.getLong("validUntil"),o.optLong("subtotalPaise"),o.optLong("taxPaise"),o.optLong("discountPaise"),o.optLong("totalPaise"),o.optString("notes"),if(o.isNull("convertedInvoiceId"))null else o.getLong("convertedInvoiceId"));val rows=o.optJSONArray("items");if(rows!=null)for(j in 0 until rows.length()){val x=rows.getJSONObject(j);quotationItems+=QuotationItem(x.getLong("id"),x.getLong("quotationId"),x.getString("description"),x.getDouble("quantity"),x.getLong("unitPricePaise"),x.getLong("lineTotalPaise"))}}}
+    val challans = mutableListOf<DeliveryChallan>(); val challanItems = mutableListOf<DeliveryChallanItem>()
+    root.optJSONArray("challans")?.let { a -> for(i in 0 until a.length()){val o=a.getJSONObject(i);challans+=DeliveryChallan(o.getLong("id"),o.getString("challanNumber"),if(o.isNull("customerId"))null else o.getLong("customerId"),o.optLong("challanDate"),o.optString("reference"),o.optString("notes"),if(o.isNull("convertedInvoiceId"))null else o.getLong("convertedInvoiceId"));val rows=o.optJSONArray("items");if(rows!=null)for(j in 0 until rows.length()){val x=rows.getJSONObject(j);challanItems+=DeliveryChallanItem(x.getLong("id"),x.getLong("challanId"),x.getString("description"),x.getDouble("quantity"),x.optString("unit","pcs"))}}}
     require(customers.all { it.id > 0L && it.name.isNotBlank() }) { "Invalid customer in backup" }
     require(customers.map { it.id }.distinct().size == customers.size) { "Duplicate customer IDs" }
     require(products.all { it.id > 0L && it.name.isNotBlank() && it.unit.isNotBlank() && it.stockQuantity.isFinite() && it.stockQuantity >= 0.0 && it.lowStockThreshold.isFinite() && it.lowStockThreshold >= 0.0 }) { "Invalid product in backup" }
@@ -736,6 +776,15 @@ private suspend fun restoreBackup(context: Context, db: AppDatabase, uri: Uri) {
             "Payment records do not match invoice ${invoice.invoiceNumber}"
         }
     }
+    require(suppliers.all { it.id > 0L && it.name.isNotBlank() } && suppliers.map { it.id }.distinct().size == suppliers.size) { "Invalid suppliers in backup" }
+    require(purchases.all { it.id > 0L && it.purchaseNumber.isNotBlank() && it.totalPaise >= 0L && it.paidPaise in 0L..it.totalPaise && (it.supplierId == null || suppliers.any { s -> s.id == it.supplierId }) }) { "Invalid purchases in backup" }
+    require(purchases.map { it.id }.distinct().size == purchases.size && purchases.map { it.purchaseNumber }.distinct().size == purchases.size) { "Duplicate purchase records" }
+    require(purchaseItems.all { it.id > 0L && purchases.any { p -> p.id == it.purchaseInvoiceId } && (it.productId == null || it.productId in productIds) && it.description.isNotBlank() && it.quantity.isFinite() && it.quantity > 0 && it.unitPricePaise >= 0 && it.lineTotalPaise >= 0 }) { "Invalid purchase items" }
+    require(expenses.all { it.id > 0L && it.title.isNotBlank() && it.amountPaise > 0L } && expenses.map { it.id }.distinct().size == expenses.size) { "Invalid expenses in backup" }
+    require(quotations.all { it.id > 0L && it.quotationNumber.isNotBlank() && it.totalPaise >= 0L && (it.customerId == null || it.customerId in customerIds) } && quotations.map { it.id }.distinct().size == quotations.size && quotations.map { it.quotationNumber }.distinct().size == quotations.size) { "Invalid quotations in backup" }
+    require(quotationItems.all { it.id > 0L && quotations.any { q -> q.id == it.quotationId } && it.description.isNotBlank() && it.quantity.isFinite() && it.quantity > 0 && it.unitPricePaise >= 0 && it.lineTotalPaise >= 0 }) { "Invalid quotation items" }
+    require(challans.all { it.id > 0L && it.challanNumber.isNotBlank() && (it.customerId == null || it.customerId in customerIds) } && challans.map { it.id }.distinct().size == challans.size && challans.map { it.challanNumber }.distinct().size == challans.size) { "Invalid delivery challans in backup" }
+    require(challanItems.all { it.id > 0L && challans.any { c -> c.id == it.challanId } && it.description.isNotBlank() && it.quantity.isFinite() && it.quantity > 0 }) { "Invalid delivery challan items" }
     val profile = root.optJSONObject("businessProfile")
     if (profile != null) {
         context.getSharedPreferences("business_profile", 0).edit()
@@ -747,6 +796,11 @@ private suspend fun restoreBackup(context: Context, db: AppDatabase, uri: Uri) {
     db.withTransaction {
         // Restore is a full replacement, not an upsert that leaves records absent
         // from the selected backup behind.
+        val ops = db.businessOperationsDao()
+        ops.deleteAllPurchaseItems(); ops.deleteAllPurchases()
+        ops.deleteAllQuotationItems(); ops.deleteAllQuotations()
+        ops.deleteAllChallanItems(); ops.deleteAllChallans()
+        ops.deleteAllExpenses(); ops.deleteAllSuppliers()
         db.invoiceDao().deleteAll()
         db.paymentDao().deleteAll()
         db.customerDao().deleteAll()
@@ -756,5 +810,13 @@ private suspend fun restoreBackup(context: Context, db: AppDatabase, uri: Uri) {
         db.invoiceDao().restoreInvoices(invoices)
         db.invoiceDao().restoreItems(items)
         db.paymentDao().restoreAll(payments)
+        ops.restoreSuppliers(suppliers)
+        ops.restorePurchases(purchases)
+        ops.restorePurchaseItems(purchaseItems)
+        ops.restoreExpenses(expenses)
+        ops.restoreQuotations(quotations)
+        ops.restoreQuotationItems(quotationItems)
+        ops.restoreChallans(challans)
+        ops.restoreChallanItems(challanItems)
     }
 }
