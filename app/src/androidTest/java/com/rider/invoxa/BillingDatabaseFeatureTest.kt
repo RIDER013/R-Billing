@@ -236,6 +236,9 @@ class BillingDatabaseFeatureTest {
                 saveInvoiceFromChallan(db, challanId, Invoice(invoiceNumber = "RB-CHALLAN-DUP", customerId = customerId), listOf(InvoiceItem(invoiceId = 0, description = "Delivered goods", quantity = 2.0, unitPricePaise = 0, lineTotalPaise = 0), InvoiceItem(invoiceId = 0, description = "Accessories", quantity = 1.0, unitPricePaise = 0, lineTotalPaise = 0)))
             }
             assertTrue(duplicateChallanConversion.isFailure)
+            deleteInvoiceAndRestoreInventory(db, challanInvoiceId)
+            assertNull(ops.getChallanById(challanId)?.convertedInvoiceId)
+            assertNull(db.invoiceDao().getById(challanInvoiceId))
             assertEquals(2, ops.getPurchaseItems(purchaseId).size)
             assertEquals("Operations stock", ops.getPurchaseItems(purchaseId).first().description)
             deletePurchaseAndRestoreInventory(db, purchaseId)

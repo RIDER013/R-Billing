@@ -48,6 +48,7 @@ suspend fun deleteInvoiceAndRestoreInventory(db: AppDatabase, invoiceId: Long) {
             db.productDao().update(product.copy(stockQuantity = updatedStock, updatedAt = System.currentTimeMillis()))
         }
         db.businessOperationsDao().clearQuotationInvoiceReferences(invoiceId)
+        db.businessOperationsDao().clearChallanInvoiceReferences(invoiceId)
         db.invoiceDao().delete(data.invoice)
     }
 }

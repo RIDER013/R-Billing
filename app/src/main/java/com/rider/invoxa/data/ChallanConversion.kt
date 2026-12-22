@@ -5,7 +5,8 @@ import androidx.room.withTransaction
 /**
  * Creates an invoice draft from a delivery challan after the user has reviewed
  * and entered selling prices in InvoiceEditor. The invoice and conversion link
- * are committed together; challan quantities are not treated as stock changes.
+ * are committed together. Only inventory products explicitly linked in the
+ * invoice editor have stock deducted.
  */
 suspend fun saveInvoiceFromChallan(
     db: AppDatabase,
@@ -36,7 +37,7 @@ suspend fun saveInvoiceFromChallan(
             db.productDao().update(product.copy(stockQuantity = product.stockQuantity - quantity, updatedAt = System.currentTimeMillis()))
         }
         sourceItems.zip(items).forEach { (source, target) ->
-            require(source.description == target.description && source.quantity == target.quantity) {
+            require((source.description == target.description || target.productId != null) && source.quantity == target.quantity) {
                 "Invoice draft no longer matches delivery challan items"
             }
         }
