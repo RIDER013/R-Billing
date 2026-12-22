@@ -10,7 +10,7 @@ R-Billing is an offline-first native Android billing and small-business operatio
 - Invoice PDF generation, invoice sharing and payment reminder sharing.
 - Product inventory with SKU, barcode, unit, stock quantity and configurable low-stock threshold.
 - Barcode scanning from the invoice editor to add a matching inventory product as a bill item.
-- Purchase invoices with multiple item lines, supplier links, purchase date, notes, GST, discount and paid/due amounts; received purchase quantities update inventory atomically.
+- Purchase invoices with multiple item lines, supplier links, purchase date, notes, GST, discount and paid/due amounts; received purchase quantities update inventory atomically and purchase details can be shared as text.
 - Supplier records with contact and GSTIN details; add, edit and delete.
 - Expense records with category, amount, date, payment method and notes; add, edit and delete.
 - Multi-item quotations with issue/valid-until dates, notes, tax and discount totals; edit, share as text and convert a quotation into an invoice.

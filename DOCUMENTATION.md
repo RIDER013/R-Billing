@@ -38,6 +38,7 @@ R-Billing is a native Android billing and small-business operations app designed
 - Store purchase date, notes, subtotal, GST/tax, discount, total, amount paid, due balance and item details.
 - Purchase save increases linked inventory quantities in the same database transaction.
 - Purchase deletion reverses the received quantities only when the current stock can be safely adjusted; otherwise deletion is blocked to protect stock integrity.
+- Share purchase invoice details, line items, tax, discount, paid amount and due balance through Android text sharing.
 
 ### 2.5 Expenses
 - Record expenses with title, category, amount, date, payment method and note.
