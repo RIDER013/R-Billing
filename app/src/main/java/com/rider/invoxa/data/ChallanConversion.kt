@@ -22,9 +22,13 @@ suspend fun saveInvoiceFromChallan(
         require(invoice.customerId == challan.customerId) { "Invoice customer does not match delivery challan" }
         val sourceItems = dao.getChallanItems(challanId)
         require(sourceItems.isNotEmpty() && sourceItems.size == items.size) { "Delivery challan items do not match invoice draft" }
+        require(invoice.invoiceNumber.isNotBlank() && invoice.subtotalPaise >= 0L && invoice.taxPaise >= 0L && invoice.discountPaise >= 0L && invoice.paidPaise == 0L) { "Invalid invoice totals from delivery challan" }
         require(items.all { it.description.isNotBlank() && it.quantity.isFinite() && it.quantity > 0.0 && it.unitPricePaise >= 0L && it.lineTotalPaise >= 0L }) {
             "Invalid invoice item from delivery challan"
         }
+        require(items.all { item -> runCatching { java.math.BigDecimal.valueOf(item.quantity).multiply(java.math.BigDecimal.valueOf(item.unitPricePaise)).setScale(0, java.math.RoundingMode.HALF_UP).longValueExact() == item.lineTotalPaise }.getOrDefault(false) }) { "Invoice line total does not match quantity and unit price" }
+        val subtotal = items.fold(0L) { sum, item -> Math.addExact(sum, item.lineTotalPaise) }
+        require(subtotal == invoice.subtotalPaise && Math.subtractExact(Math.addExact(subtotal, invoice.taxPaise), invoice.discountPaise) == invoice.totalPaise) { "Invoice totals do not match challan invoice items" }
         items.filter { it.productId != null }.groupBy { it.productId!! }.forEach { (productId, rows) ->
             val product = db.productDao().getById(productId) ?: error("Selected inventory product not found")
             val quantity = rows.sumOf { it.quantity }

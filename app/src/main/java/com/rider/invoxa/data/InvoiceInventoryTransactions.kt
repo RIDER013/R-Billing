@@ -8,7 +8,13 @@ import androidx.room.withTransaction
  */
 suspend fun saveInvoiceWithInventory(db: AppDatabase, invoice: Invoice, items: List<InvoiceItem>): Long {
     require(items.isNotEmpty()) { "Invoice must contain at least one item" }
-    require(items.all { it.quantity.isFinite() && it.quantity > 0.0 }) { "Invalid invoice quantity" }
+    require(invoice.invoiceNumber.isNotBlank()) { "Invoice number is required" }
+    require(items.all { it.description.isNotBlank() && it.quantity.isFinite() && it.quantity > 0.0 && it.unitPricePaise >= 0L && it.lineTotalPaise >= 0L }) { "Invalid invoice item" }
+    require(items.all { item -> runCatching { java.math.BigDecimal.valueOf(item.quantity).multiply(java.math.BigDecimal.valueOf(item.unitPricePaise)).setScale(0, java.math.RoundingMode.HALF_UP).longValueExact() == item.lineTotalPaise }.getOrDefault(false) }) { "Invoice line total does not match quantity and unit price" }
+    val calculatedSubtotal = items.fold(0L) { total, item -> Math.addExact(total, item.lineTotalPaise) }
+    require(invoice.subtotalPaise == calculatedSubtotal && invoice.taxPaise >= 0L && invoice.discountPaise >= 0L) { "Invalid invoice subtotal, tax or discount" }
+    require(Math.subtractExact(Math.addExact(invoice.subtotalPaise, invoice.taxPaise), invoice.discountPaise) == invoice.totalPaise) { "Invoice total does not match subtotal, tax and discount" }
+    require(invoice.paidPaise in 0L..invoice.totalPaise) { "Invalid invoice paid amount" }
     var savedInvoiceId = invoice.id
     db.withTransaction {
         val previousItems = if (invoice.id > 0L) db.invoiceDao().getWithItems(invoice.id)?.items.orEmpty() else emptyList()

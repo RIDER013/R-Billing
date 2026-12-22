@@ -490,16 +490,18 @@ private fun InvoiceEditor(
     val amounts = items.map { d ->
         val qty = d.quantity.toDoubleOrNull()?.takeIf { it.isFinite() && it > 0 } ?: 0.0
         val price = money(d.price) ?: 0L
-        qty to (qty * price).toLong()
+        val lineTotal = runCatching { BigDecimal.valueOf(qty).multiply(BigDecimal.valueOf(price)).setScale(0, RoundingMode.HALF_UP).longValueExact() }.getOrNull() ?: -1L
+        qty to lineTotal
     }
-    val subtotal = amounts.sumOf { it.second }
+    val subtotal = runCatching { amounts.fold(0L) { sum, row -> Math.addExact(sum, row.second) } }.getOrDefault(-1L)
     val rate = taxText.toDoubleOrNull()
     val taxValid = rate != null && rate.isFinite() && rate in 0.0..100.0
-    val tax = if (taxValid) (subtotal * rate!! / 100.0).toLong() else 0L
+    val tax = if (taxValid && subtotal >= 0L) runCatching { BigDecimal.valueOf(subtotal).multiply(BigDecimal.valueOf(rate!!)).divide(BigDecimal(100)).setScale(0, RoundingMode.HALF_UP).longValueExact() }.getOrDefault(-1L) else -1L
     val discount = money(discountText)
-    val valid = items.isNotEmpty() && items.all { it.description.isNotBlank() && (it.quantity.toDoubleOrNull()?.let { q -> q.isFinite() && q > 0 } == true) && money(it.price) != null } &&
-        taxValid && discount != null && discount <= subtotal + tax &&
-        (existing == null || existing.id == 0L || subtotal + tax - discount >= existing.paidPaise) &&
+    val computedTotal = if (subtotal >= 0L && tax >= 0L && discount != null) runCatching { Math.subtractExact(Math.addExact(subtotal, tax), discount) }.getOrNull() else null
+    val valid = items.isNotEmpty() && amounts.all { it.second >= 0L } && subtotal >= 0L && items.all { it.description.isNotBlank() && (it.quantity.toDoubleOrNull()?.let { q -> q.isFinite() && q > 0 } == true) && money(it.price) != null } &&
+        taxValid && tax >= 0L && discount != null && computedTotal != null && computedTotal >= 0L &&
+        (existing == null || existing.id == 0L || computedTotal >= existing.paidPaise) &&
         (dueText.isBlank() || parseDate(dueText) != null)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Text(if (existing == null || existing.id == 0L) "Create invoice" else "Edit invoice", style = MaterialTheme.typography.titleLarge)
