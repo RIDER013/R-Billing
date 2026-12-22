@@ -4,9 +4,9 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.ext.junit.rules.activityScenarioRule
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -26,7 +26,7 @@ class BillingUserFlowTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Emulator QA customer").assertExists()
         composeRule.waitUntil(timeoutMillis = 5_000) { composeRule.onAllNodesWithText("Back").fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithText("Back").performScrollTo().performClick()
+        composeRule.onNodeWithText("Back").performClick()
 
         composeRule.onNodeWithText("Inventory (0 low stock)").performClick()
         composeRule.onNodeWithText("Add product").performClick()
@@ -35,7 +35,7 @@ class BillingUserFlowTest {
         composeRule.onNodeWithText("Current stock").performTextInput("10")
         composeRule.onNodeWithText("Low-stock alert level").performTextInput("2")
         composeRule.onNodeWithText("Barcode").performTextInput("8900000000099")
-        composeRule.onNodeWithText("Save product").performScrollTo().performClick()
+        composeRule.onNodeWithText("Save product").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Emulator QA product").assertExists()
         composeRule.onNodeWithText("Back").performClick()
@@ -48,7 +48,7 @@ class BillingUserFlowTest {
         composeRule.onNodeWithText("Unit price ₹").performTextInput("100")
         composeRule.onNodeWithText("GST / Tax %").performTextInput("18")
         composeRule.onNodeWithText("Discount ₹").performTextInput("0")
-        composeRule.onNodeWithText("Save invoice").performScrollTo().performClick()
+        composeRule.onNodeWithText("Save invoice").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Invoice history").assertExists()
         composeRule.onNodeWithText("QA service").assertExists()
