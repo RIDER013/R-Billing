@@ -1,4 +1,4 @@
-name: Android APK build
+name: Android APK and AAB build
 
 on:
   push:
@@ -26,7 +26,6 @@ jobs:
           npm install --no-package-lock --ignore-scripts
           npm run check
           npm test
-
       - name: Validate Wrangler configuration
         run: python -c "import tomllib; tomllib.load(open('worker/wrangler.toml', 'rb'))"
 
@@ -36,18 +35,15 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
-
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-
       - name: Accept Android SDK licenses and install build packages
         shell: bash
         run: |
@@ -64,12 +60,10 @@ jobs:
           test -x "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null || true
           "$SDKMANAGER" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0" "emulator" "system-images;android-36;google_apis;x86_64"
-
       - name: Build debug APK
         id: build-debug
         run: gradle :app:assembleDebug
-
-      - name: Build signed release APK
+      - name: Build release APK and Android App Bundle
         id: build-release
         if: github.event_name == 'push'
         env:
@@ -80,16 +74,16 @@ jobs:
           ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/r-billing-upload.jks
         run: |
           set -euo pipefail
-          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
-            echo "release_available=false" >> "$GITHUB_OUTPUT"
-            echo "Signed release skipped: configure the four Android signing secrets in GitHub repository settings."
-            exit 0
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
+            test -s "$ANDROID_KEYSTORE_PATH"
+            gradle :app:assembleRelease :app:bundleRelease
+            echo "release_signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Release signing secrets are not configured; building an unsigned AAB for validation only."
+            gradle :app:bundleRelease
+            echo "release_signed=false" >> "$GITHUB_OUTPUT"
           fi
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
-          test -s "$ANDROID_KEYSTORE_PATH"
-          gradle :app:assembleRelease
-          echo "release_available=true" >> "$GITHUB_OUTPUT"
-
       - name: Enable KVM hardware acceleration
         shell: bash
         run: |
@@ -104,7 +98,6 @@ jobs:
           ls -l /dev/kvm
           test -r /dev/kvm
           test -w /dev/kvm
-
       - name: Install and launch on Android 16 emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -117,7 +110,6 @@ jobs:
           disable-animations: true
           disable-linux-hw-accel: false
           script: bash .github/scripts/emulator-smoke-test.sh
-
       - name: Collect emulator diagnostics
         if: always()
         shell: bash
@@ -130,7 +122,6 @@ jobs:
           if [ -f "$HOME/.android/adb.log" ]; then
             cp "$HOME/.android/adb.log" "$RUNNER_TEMP/emulator-diagnostics/" || true
           fi
-
       - name: Upload emulator diagnostics
         if: always()
         uses: actions/upload-artifact@v4
@@ -139,7 +130,6 @@ jobs:
           path: ${{ runner.temp }}/emulator-diagnostics/
           if-no-files-found: warn
           retention-days: 7
-
       - name: Upload debug APK artifact
         if: always() && steps.build-debug.outcome == 'success'
         uses: actions/upload-artifact@v4
@@ -148,9 +138,16 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
-
+      - name: Upload release AAB artifact
+        if: always() && github.event_name == 'push' && steps.build-release.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: R-Billing-release-aab-${{ steps.build-release.outputs.release_signed == 'true' && 'signed' || 'unsigned-validation-only' }}
+          path: app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 14
       - name: Upload signed release APK artifact
-        if: always() && github.event_name == 'push' && steps.build-release.outputs.release_available == 'true'
+        if: always() && github.event_name == 'push' && steps.build-release.outputs.release_signed == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: R-Billing-release-apk
