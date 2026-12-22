@@ -86,8 +86,10 @@ internal fun RiderAssistantScreen(
 ) {
     val now = System.currentTimeMillis()
     val pending = invoices.filter { it.totalPaise > it.paidPaise }
-    val overdue = pending.filter { it.dueDate != null && it.dueDate!! < now }
-    val dueSoon = pending.filter { it.dueDate != null && it.dueDate!! >= now && it.dueDate!! <= now + 7L * 24 * 60 * 60 * 1000 }
+    val today = formatDate(now)
+    val weekFromNow = formatDate(now + 7L * 24 * 60 * 60 * 1000)
+    val overdue = pending.filter { it.dueDate != null && formatDate(it.dueDate) < today }
+    val dueSoon = pending.filter { it.dueDate != null && formatDate(it.dueDate) >= today && formatDate(it.dueDate) <= weekFromNow }
     val lowStock = products.filter { it.stockQuantity <= it.lowStockThreshold }
     val outstanding = pending.sumOf { (it.totalPaise - it.paidPaise).coerceAtLeast(0L) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -111,7 +113,7 @@ internal fun RiderAssistantScreen(
                     Text(invoice.invoiceNumber)
                     Text("$customerName • Balance ${formatRupees((invoice.totalPaise - invoice.paidPaise).coerceAtLeast(0L))}")
                     val dueDate = invoice.dueDate ?: now
-                    Text(if (dueDate < now) "Overdue since ${formatDate(dueDate)}" else "Due ${formatDate(dueDate)}")
+                    Text(if (formatDate(dueDate) < today) "Overdue since ${formatDate(dueDate)}" else "Due ${formatDate(dueDate)}")
                     TextButton(onClick = { onRemind(invoice, customerName) }) { Text("Share payment reminder") }
                 }
             }
