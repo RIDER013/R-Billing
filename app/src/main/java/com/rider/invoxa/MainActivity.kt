@@ -113,14 +113,19 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
                 require(verified.optBoolean("verified") && verified.optString("status") == "captured") {
                     "Payment is not server-verified as captured. Do not record it as received."
                 }
+                val verifiedInvoiceId = verified.optString("invoiceId").toLongOrNull()
+                val verifiedAmountPaise = verified.optLong("amountPaise", -1L)
+                require(verifiedInvoiceId == invoiceId && verifiedAmountPaise == amount && verifiedAmountPaise > 0L) {
+                    "Server-verified payment details do not match the pending invoice and amount."
+                }
                 val db = com.rider.invoxa.data.AppDatabase.getInstance(applicationContext)
                 db.withTransaction {
                     val invoice = db.invoiceDao().getById(invoiceId) ?: error("Invoice no longer exists")
                     val balance = (invoice.totalPaise - invoice.paidPaise).coerceAtLeast(0L)
-                    require(amount <= balance) { "Invoice balance changed; payment needs manual reconciliation." }
-                    val paid = Math.addExact(invoice.paidPaise, amount)
+                    require(verifiedAmountPaise <= balance) { "Invoice balance changed; payment needs manual reconciliation." }
+                    val paid = Math.addExact(invoice.paidPaise, verifiedAmountPaise)
                     db.paymentDao().insert(com.rider.invoxa.data.Payment(
-                        invoiceId = invoiceId, amountPaise = amount, method = "Razorpay",
+                        invoiceId = invoiceId, amountPaise = verifiedAmountPaise, method = "Razorpay",
                         note = "Verified online payment ID: $paymentId"
                     ))
                     db.invoiceDao().update(invoice.copy(paidPaise = paid,
