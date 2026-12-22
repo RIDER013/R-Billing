@@ -133,12 +133,12 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
                     // The Worker verification endpoint is idempotent. Avoid recording the same
                     // captured Razorpay payment twice if the checkout callback is replayed.
                     if (db.paymentDao().findRazorpayPaymentByNote(paymentNote) == null) {
-                        val invoice = db.invoiceDao().getById(invoiceId) ?: error("Invoice no longer exists")
+                        val invoice = db.invoiceDao().getById(verifiedInvoiceId) ?: error("Invoice no longer exists")
                         val balance = (invoice.totalPaise - invoice.paidPaise).coerceAtLeast(0L)
                         require(verifiedAmountPaise <= balance) { "Invoice balance changed; payment needs manual reconciliation." }
                         val paid = Math.addExact(invoice.paidPaise, verifiedAmountPaise)
                         db.paymentDao().insert(com.rider.invoxa.data.Payment(
-                            invoiceId = invoiceId, amountPaise = verifiedAmountPaise, method = "Razorpay",
+                            invoiceId = verifiedInvoiceId, amountPaise = verifiedAmountPaise, method = "Razorpay",
                             note = paymentNote
                         ))
                         db.invoiceDao().update(invoice.copy(paidPaise = paid,
