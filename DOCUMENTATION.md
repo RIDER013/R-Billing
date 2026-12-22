@@ -35,27 +35,29 @@ R-Billing is a native Android billing and small-business operations app designed
 ### 2.4 Suppliers and purchases
 - Create, edit and delete supplier records with contact and GSTIN details.
 - Record purchase invoices with multiple item lines linked to suppliers and products.
-- Store purchase subtotal, GST/tax, discount, total, amount paid, due balance and item details.
+- Store purchase date, notes, subtotal, GST/tax, discount, total, amount paid, due balance and item details.
 - Purchase save increases linked inventory quantities in the same database transaction.
 - Purchase deletion reverses the received quantities only when the current stock can be safely adjusted; otherwise deletion is blocked to protect stock integrity.
 
 ### 2.5 Expenses
 - Record expenses with title, category, amount, date, payment method and note.
-- Add, edit and delete expense records.
+- Add, edit and delete expense records; all fields are editable.
 - Expense totals are included in the business summary report.
 
 ### 2.6 Quotations
-- Create multi-item quotations with customer, quantity, unit price, GST/tax, discount and total.
+- Create and edit multi-item quotations with customer, issue date, optional valid-until date, quantity, unit price, GST/tax, discount, notes and total.
+- Share quotation details and line totals through Android text sharing.
 - Convert a quotation into a new invoice while retaining its customer and financial line details.
 - Converted quotation records store the resulting invoice ID.
 
 ### 2.7 Delivery challans
-- Create and delete delivery challans with customer, challan number, date and multiple item description/quantity rows.
+- Create, edit and delete delivery challans with customer, challan number, date, reference/order number, notes and multiple item description/quantity rows.
+- Share challan details and item quantities through Android text sharing.
 - Challan records and items are stored locally.
 
 ### 2.8 Reports
 - Show recorded sales, payments received, outstanding balance, sales GST, purchase totals, purchase payments and dues, purchase GST, expenses and the difference between recorded sales and purchase GST.
-- Reports are all-time summaries in the current version.
+- Optional from/to date filters apply to invoice issue dates, purchase dates and expense dates. Payments received are summed from invoices in the selected invoice-date range; they are not filtered by individual payment receipt date.
 - These summaries are operational records, not official GST returns or tax advice.
 
 ### 2.9 RIDER Smart Assistant

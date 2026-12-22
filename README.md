@@ -10,12 +10,12 @@ R-Billing is an offline-first native Android billing and small-business operatio
 - Invoice PDF generation, invoice sharing and payment reminder sharing.
 - Product inventory with SKU, barcode, unit, stock quantity and configurable low-stock threshold.
 - Barcode scanning from the invoice editor to add a matching inventory product as a bill item.
-- Purchase invoices with multiple item lines, supplier links, GST, discount and paid/due amounts; received purchase quantities update inventory atomically.
+- Purchase invoices with multiple item lines, supplier links, purchase date, notes, GST, discount and paid/due amounts; received purchase quantities update inventory atomically.
 - Supplier records with contact and GSTIN details; add, edit and delete.
-- Expense records with categories and amount; add, edit and delete.
-- Multi-item quotations with tax and discount totals; convert a quotation into an invoice.
-- Delivery challans with customers and multiple item lines.
-- Business summary reports for sales, payments, outstanding amounts, purchase dues, recorded sales/purchase GST and expenses.
+- Expense records with category, amount, date, payment method and notes; add, edit and delete.
+- Multi-item quotations with issue/valid-until dates, notes, tax and discount totals; edit, share as text and convert a quotation into an invoice.
+- Delivery challans with customers, reference/order number, notes and multiple item lines; edit and share challan details as text.
+- Business summary reports with optional from/to date filters for invoice-date sales, purchase-date purchases and expense-date expenses, including payments recorded against filtered invoices, outstanding amounts, GST totals and expenses.
 - RIDER Smart Assistant with offline, rule-based outstanding, overdue-payment and low-stock insights. It is not a generative AI model.
 - JSON backup export and restore for customers, products, invoices, payments, suppliers, purchases, expenses, quotations and delivery challans.
 - Local Room/SQLite storage; core billing and operations do not require an API key or account.
