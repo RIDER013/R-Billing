@@ -112,7 +112,7 @@ private fun BillingApp(db: AppDatabase) {
                     }
                     Spacer(Modifier.height(10.dp))
                     Button(onClick = { screen = Screen.CUSTOMERS.name }, modifier = Modifier.fillMaxWidth()) { Text("Customers") }
-                    Button(onClick = { invoiceToEdit = null; screen = Screen.INVOICE_FORM.name }, modifier = Modifier.fillMaxWidth()) { Text("Create invoice") }
+                    Button(onClick = { invoiceToEdit = null; invoiceDraft = null; duplicateItems = emptyList(); screen = Screen.INVOICE_FORM.name }, modifier = Modifier.fillMaxWidth()) { Text("Create invoice") }
                     Button(onClick = { screen = Screen.INVOICES.name }, modifier = Modifier.fillMaxWidth()) { Text("Invoice history") }
                     Button(onClick = { screen = Screen.INVENTORY.name }, modifier = Modifier.fillMaxWidth()) { Text("Inventory ($lowStockCount low stock)") }
                     OutlinedButton(onClick = { screen = Screen.ASSISTANT.name }, modifier = Modifier.fillMaxWidth()) { Text("RIDER Smart Assistant") }
@@ -247,6 +247,30 @@ private fun BillingApp(db: AppDatabase) {
                         Spacer(Modifier.weight(1f))
                         Button(onClick = { invoiceToEdit = null; invoiceDraft = null; duplicateItems = emptyList(); screen = Screen.INVOICE_FORM.name }) { Text("New invoice") }
                     }
+                }
+                Screen.INVENTORY -> {
+                    InventoryScreen(
+                        products = products,
+                        lowStockCount = lowStockCount,
+                        onAdd = { productToEdit = null; screen = Screen.PRODUCT_FORM.name },
+                        onEdit = { productToEdit = it.id; screen = Screen.PRODUCT_FORM.name },
+                        onDelete = { product ->
+                            scope.launch { runCatching { db.productDao().delete(product) }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() } }
+                        },
+                        onBack = { screen = Screen.HOME.name }
+                    )
+                }
+                Screen.PRODUCT_FORM -> {
+                    ProductEditor(products.firstOrNull { it.id == productToEdit }, onCancel = { screen = Screen.INVENTORY.name }) { product ->
+                        scope.launch {
+                            runCatching { if (product.id == 0L) db.productDao().insert(product) else db.productDao().update(product) }
+                                .onSuccess { screen = Screen.INVENTORY.name }
+                                .onFailure { Toast.makeText(context, "Product save failed: ${it.message}", Toast.LENGTH_LONG).show() }
+                        }
+                    }
+                }
+                Screen.ASSISTANT -> {
+                    RiderAssistantScreen(invoices, customers, products, onRemind = { invoice, customerName -> sharePaymentReminder(context, customerName, invoice) }, onBack = { screen = Screen.HOME.name })
                 }
             }
         }
