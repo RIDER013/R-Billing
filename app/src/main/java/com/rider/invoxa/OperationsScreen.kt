@@ -20,6 +20,7 @@ internal fun OperationsScreen(
     quotations: List<Quotation>, challans: List<DeliveryChallan>, invoices: List<Invoice>, customers: List<Customer>, products: List<Product>,
     onBack: () -> Unit, onAddSupplier: (Supplier) -> Unit, onDeleteSupplier: (Supplier) -> Unit,
     onAddExpense: (Expense) -> Unit, onDeleteExpense: (Expense) -> Unit,
+    onDeletePurchase: (PurchaseInvoice) -> Unit, onDeleteQuotation: (Quotation) -> Unit, onDeleteChallan: (DeliveryChallan) -> Unit,
     onAddPurchase: (PurchaseInvoice, List<PurchaseItem>) -> Unit,
     onAddQuotation: (Quotation, List<QuotationItem>) -> Unit,
     onConvertQuotation: (Quotation) -> Unit,
@@ -69,7 +70,7 @@ internal fun OperationsScreen(
                 val qty=purchaseQty.toDoubleOrNull()?.takeIf{it>0&&it.isFinite()}
                 val price=purchasePrice.toBigDecimalOrNull()?.takeIf{it.signum()>=0}?.multiply(BigDecimal(100))?.setScale(0,RoundingMode.HALF_UP)?.let{runCatching{it.longValueExact()}.getOrNull()}
                 Button(onClick={val total=Math.round(qty!!*price!!.toDouble());onAddPurchase(PurchaseInvoice(purchaseNumber=purchaseNo.trim(),supplierId=purchaseSupplierId,subtotalPaise=total,totalPaise=total),listOf(PurchaseItem(purchaseInvoiceId=0,productId=purchaseProductId,description=products.firstOrNull{it.id==purchaseProductId}?.name?: "Purchase item",quantity=qty,unitPricePaise=price,lineTotalPaise=total)));purchaseNo="PUR-${System.currentTimeMillis()}";purchaseQty="1";purchasePrice=""},enabled=purchaseNo.isNotBlank()&&qty!=null&&price!=null,modifier=Modifier.fillMaxWidth()){Text("Save purchase + update stock")}
-                LazyColumn(Modifier.weight(1f)){items(purchases,key={it.id}){p->ListItem(headlineContent={Text(p.purchaseNumber)},supportingContent={Text("₹${"%.2f".format(p.totalPaise/100.0)}")})}}
+                LazyColumn(Modifier.weight(1f)){items(purchases,key={it.id}){p->ListItem(headlineContent={Text(p.purchaseNumber)},supportingContent={Text("₹${"%.2f".format(p.totalPaise/100.0)}")},trailingContent={TextButton(onClick={onDeletePurchase(p)}){Text("Delete")}})}}
             }
             "Quotes" -> {
                 OutlinedTextField(quoteNo,{quoteNo=it},label={Text("Quotation number")},modifier=Modifier.fillMaxWidth())
@@ -82,7 +83,7 @@ internal fun OperationsScreen(
                 val qty=quoteQty.toDoubleOrNull()?.takeIf{it>0&&it.isFinite()}
                 val price=quotePrice.toBigDecimalOrNull()?.takeIf{it.signum()>=0}?.multiply(BigDecimal(100))?.setScale(0,RoundingMode.HALF_UP)?.let{runCatching{it.longValueExact()}.getOrNull()}
                 Button(onClick={val total=Math.round(qty!!*price!!.toDouble());onAddQuotation(Quotation(quotationNumber=quoteNo.trim(),customerId=quoteCustomerId,subtotalPaise=total,totalPaise=total),listOf(QuotationItem(quotationId=0,description=quoteDesc.trim(),quantity=qty,unitPricePaise=price,lineTotalPaise=total)));quoteNo="QT-${System.currentTimeMillis()}";quoteDesc="";quotePrice=""},enabled=quoteNo.isNotBlank()&&quoteDesc.isNotBlank()&&qty!=null&&price!=null,modifier=Modifier.fillMaxWidth()){Text("Save quotation")}
-                LazyColumn(Modifier.weight(1f)){items(quotations,key={it.id}){q->ListItem(headlineContent={Text(q.quotationNumber)},supportingContent={Text("₹${"%.2f".format(q.totalPaise/100.0)} • ${if(q.convertedInvoiceId==null) "Not converted" else "Converted to invoice #${q.convertedInvoiceId}"}")},trailingContent={if(q.convertedInvoiceId==null) TextButton(onClick={onConvertQuotation(q)}){Text("Convert")}})}}
+                LazyColumn(Modifier.weight(1f)){items(quotations,key={it.id}){q->ListItem(headlineContent={Text(q.quotationNumber)},supportingContent={Text("₹${"%.2f".format(q.totalPaise/100.0)} • ${if(q.convertedInvoiceId==null) "Not converted" else "Converted to invoice #${q.convertedInvoiceId}"}")},trailingContent={Row { if(q.convertedInvoiceId==null) TextButton(onClick={onConvertQuotation(q)}){Text("Convert")}; TextButton(onClick={onDeleteQuotation(q)}){Text("Delete")} }})}}
             }
             "Reports" -> {
                 val salesTotal = invoices.sumOf { it.totalPaise }
@@ -118,7 +119,7 @@ internal fun OperationsScreen(
                 OutlinedTextField(challanQty,{challanQty=it},label={Text("Quantity")},modifier=Modifier.fillMaxWidth())
                 val qty=challanQty.toDoubleOrNull()?.takeIf{it>0&&it.isFinite()}
                 Button(onClick={onAddChallan(DeliveryChallan(challanNumber=challanNo.trim(),customerId=challanCustomerId),listOf(DeliveryChallanItem(challanId=0,description=challanDesc.trim(),quantity=qty!!)));challanNo="DC-${System.currentTimeMillis()}";challanDesc=""},enabled=challanNo.isNotBlank()&&challanDesc.isNotBlank()&&qty!=null,modifier=Modifier.fillMaxWidth()){Text("Save delivery challan")}
-                LazyColumn(Modifier.weight(1f)){items(challans,key={it.id}){c->ListItem(headlineContent={Text(c.challanNumber)},supportingContent={Text("Delivery challan")})}}
+                LazyColumn(Modifier.weight(1f)){items(challans,key={it.id}){c->ListItem(headlineContent={Text(c.challanNumber)},supportingContent={Text("Delivery challan")},trailingContent={TextButton(onClick={onDeleteChallan(c)}){Text("Delete")}})}}
             }
         }
         TextButton(onClick=onBack){Text("Back to home")}

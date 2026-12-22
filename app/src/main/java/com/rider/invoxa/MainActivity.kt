@@ -144,6 +144,18 @@ private fun BillingApp(db: AppDatabase) {
                         onDeleteSupplier = { v -> scope.launch { runCatching { operationsDao.deleteSupplier(v) }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() } } },
                         onAddExpense = { v -> scope.launch { runCatching { operationsDao.insertExpense(v) }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() } } },
                         onDeleteExpense = { v -> scope.launch { runCatching { operationsDao.deleteExpense(v) }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() } } },
+                        onDeletePurchase = { v -> scope.launch { runCatching {
+                            db.withTransaction {
+                                operationsDao.getPurchaseItems(v.id).forEach { row -> row.productId?.let { id ->
+                                    val p = db.productDao().getById(id) ?: error("Purchase product missing; cannot reverse stock")
+                                    require(p.stockQuantity >= row.quantity) { "Current stock is lower than purchase quantity; purchase cannot be deleted safely" }
+                                    db.productDao().update(p.copy(stockQuantity = p.stockQuantity - row.quantity, updatedAt = System.currentTimeMillis()))
+                                } }
+                                operationsDao.deletePurchase(v.id)
+                            }
+                        }.onFailure { Toast.makeText(context, "Delete purchase: ${it.message}", Toast.LENGTH_LONG).show() } } },
+                        onDeleteQuotation = { v -> scope.launch { runCatching { operationsDao.deleteQuotation(v.id) }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() } } },
+                        onDeleteChallan = { v -> scope.launch { runCatching { operationsDao.deleteChallan(v.id) }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() } } },
                         onAddPurchase = { v, rows -> scope.launch { runCatching {
                             db.withTransaction {
                                 operationsDao.addPurchaseWithItems(v, rows)

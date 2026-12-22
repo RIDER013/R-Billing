@@ -24,6 +24,7 @@ interface BusinessOperationsDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertPurchaseItems(values: List<PurchaseItem>)
     @Update suspend fun updatePurchase(value: PurchaseInvoice)
+    @Query("DELETE FROM purchase_invoices WHERE id = :id") suspend fun deletePurchase(id: Long)
     @Query("DELETE FROM purchase_items WHERE purchaseInvoiceId = :id")
     suspend fun deletePurchaseItems(id: Long)
     @Query("SELECT * FROM purchase_invoices ORDER BY purchaseDate DESC, id DESC")
@@ -51,6 +52,7 @@ interface BusinessOperationsDao {
     @Query("SELECT * FROM quotation_items WHERE quotationId = :id")
     suspend fun getQuotationItems(id: Long): List<QuotationItem>
     @Update suspend fun updateQuotation(value: Quotation)
+    @Query("DELETE FROM quotations WHERE id = :id") suspend fun deleteQuotation(id: Long)
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertChallan(value: DeliveryChallan): Long
@@ -60,6 +62,7 @@ interface BusinessOperationsDao {
     fun observeChallans(): Flow<List<DeliveryChallan>>
     @Query("SELECT * FROM delivery_challan_items WHERE challanId = :id")
     suspend fun getChallanItems(id: Long): List<DeliveryChallanItem>
+    @Query("DELETE FROM delivery_challans WHERE id = :id") suspend fun deleteChallan(id: Long)
 
     @Upsert suspend fun restoreSuppliers(values: List<Supplier>)
     @Upsert suspend fun restorePurchases(values: List<PurchaseInvoice>)
