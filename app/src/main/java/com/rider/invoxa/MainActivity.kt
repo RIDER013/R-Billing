@@ -64,6 +64,9 @@ private fun BillingApp(db: AppDatabase) {
     var paymentInvoice by remember { mutableStateOf<Invoice?>(null) }
     var paymentHistoryInvoice by remember { mutableStateOf<Invoice?>(null) }
     var paymentText by remember { mutableStateOf("") }
+    var paymentMethod by remember { mutableStateOf("Cash") }
+    var paymentNote by remember { mutableStateOf("") }
+    var paymentMethodMenu by remember { mutableStateOf(false) }
     var businessName by rememberSaveable { mutableStateOf(context.getSharedPreferences("business_profile", 0).getString("name", "").orEmpty()) }
     var businessAddress by rememberSaveable { mutableStateOf(context.getSharedPreferences("business_profile", 0).getString("address", "").orEmpty()) }
     var businessPhone by rememberSaveable { mutableStateOf(context.getSharedPreferences("business_profile", 0).getString("phone", "").orEmpty()) }
@@ -245,7 +248,7 @@ private fun BillingApp(db: AppDatabase) {
                                         }
                                         Row {
                                             TextButton(onClick = { shareInvoiceDetails(context, customer?.name ?: "Walk-in customer", invoice) }) { Text("Share") }
-                                            TextButton(onClick = { paymentInvoice = invoice; paymentText = "" }) { Text("Payment") }
+                                            TextButton(onClick = { paymentInvoice = invoice; paymentText = ""; paymentMethod = "Cash"; paymentNote = "" }) { Text("Payment") }
                                             TextButton(onClick = { paymentHistoryInvoice = invoice }) { Text("Payment history") }
                                             TextButton(onClick = {
                                                 scope.launch {
@@ -324,6 +327,21 @@ private fun BillingApp(db: AppDatabase) {
                 Column {
                     Text("Balance: ${rupees((invoice.totalPaise - invoice.paidPaise).coerceAtLeast(0))}")
                     OutlinedTextField(paymentText, { paymentText = it }, label = { Text("Amount received (₹)") })
+                    Spacer(Modifier.height(8.dp))
+                    Box {
+                        OutlinedButton(onClick = { paymentMethodMenu = true }, modifier = Modifier.fillMaxWidth()) {
+                            Text("Payment method: $paymentMethod")
+                        }
+                        DropdownMenu(paymentMethodMenu, { paymentMethodMenu = false }) {
+                            listOf("Cash", "UPI", "Bank transfer", "Card", "Cheque", "Other").forEach { method ->
+                                DropdownMenuItem(text = { Text(method) }, onClick = {
+                                    paymentMethod = method
+                                    paymentMethodMenu = false
+                                })
+                            }
+                        }
+                    }
+                    OutlinedTextField(paymentNote, { paymentNote = it }, label = { Text("Note (optional)") }, modifier = Modifier.fillMaxWidth())
                 }
             },
             confirmButton = {
@@ -335,7 +353,7 @@ private fun BillingApp(db: AppDatabase) {
                     } else scope.launch {
                         val newPaid = invoice.paidPaise + amount
                         db.withTransaction {
-                            db.paymentDao().insert(Payment(invoiceId = invoice.id, amountPaise = amount))
+                            db.paymentDao().insert(Payment(invoiceId = invoice.id, amountPaise = amount, method = paymentMethod, note = paymentNote.trim()))
                             db.invoiceDao().update(invoice.copy(paidPaise = newPaid, status = if (newPaid >= invoice.totalPaise) "PAID" else "PARTIAL"))
                         }
                         paymentInvoice = null
@@ -367,6 +385,7 @@ private fun PaymentHistoryDialog(invoice: Invoice, db: AppDatabase, onDismiss: (
                 rows.forEach { payment ->
                     Divider()
                     Text("${rupees(payment.amountPaise)}  •  ${dateText(payment.paidAt)}")
+                    Text("Method: ${payment.method}")
                     if (payment.note.isNotBlank()) Text(payment.note)
                 }
             }
