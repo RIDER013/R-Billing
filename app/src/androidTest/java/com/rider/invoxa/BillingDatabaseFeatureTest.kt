@@ -224,7 +224,7 @@ class BillingDatabaseFeatureTest {
 
             ops.restoreSuppliers(listOf(com.rider.invoxa.data.Supplier(id = supplierId, name = "RIDER Supplier")))
             ops.restoreExpenses(listOf(com.rider.invoxa.data.Expense(id = expenseId, title = "Rent", amountPaise = 250000)))
-            assertEquals("RIDER Supplier", ops.observeSuppliers().first().single().name)
+            assertEquals("RIDER Supplier", ops.observeSuppliers().first().first().name)
             assertEquals(250000L, ops.observeExpenseTotalPaise().first())
         } finally {
             db.close()
