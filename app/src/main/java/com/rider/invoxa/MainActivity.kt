@@ -788,8 +788,7 @@ private suspend fun restoreBackup(context: Context, db: AppDatabase, uri: Uri) {
             }.getOrDefault(false)
     }) { "Invoice totals do not match invoice line items" }
     require(items.all { item ->
-        val expected = item.quantity * item.unitPricePaise.toDouble()
-        expected.isFinite() && expected <= Long.MAX_VALUE.toDouble() && item.lineTotalPaise == expected.toLong()
+        runCatching { BigDecimal.valueOf(item.quantity).multiply(BigDecimal.valueOf(item.unitPricePaise)).setScale(0, RoundingMode.HALF_UP).longValueExact() == item.lineTotalPaise }.getOrDefault(false)
     }) { "Invoice line total does not match quantity and unit price" }
     require(payments.all { it.id > 0L && it.invoiceId in invoiceIds && it.amountPaise > 0L && it.method.isNotBlank() }) { "Invalid payment in backup" }
     require(payments.map { it.id }.distinct().size == payments.size) { "Duplicate payment IDs" }
@@ -836,6 +835,7 @@ private suspend fun restoreBackup(context: Context, db: AppDatabase, uri: Uri) {
         runCatching { BigDecimal.valueOf(item.quantity).multiply(BigDecimal.valueOf(item.unitPricePaise)).setScale(0, RoundingMode.HALF_UP).longValueExact() == item.lineTotalPaise }.getOrDefault(false)
     }) { "Quotation line total does not match quantity and unit price" }
     require(challans.all { it.id > 0L && it.challanNumber.isNotBlank() && (it.customerId == null || it.customerId in customerIds) } && challans.map { it.id }.distinct().size == challans.size && challans.map { it.challanNumber }.distinct().size == challans.size) { "Invalid delivery challans in backup" }
+    require(challans.all { it.convertedInvoiceId == null || it.convertedInvoiceId in invoiceIds }) { "Delivery challan refers to a missing converted invoice" }
     require(challanItems.all { it.id > 0L && challans.any { c -> c.id == it.challanId } && it.description.isNotBlank() && it.quantity.isFinite() && it.quantity > 0 }) { "Invalid delivery challan items" }
     require(challanItems.map { it.id }.distinct().size == challanItems.size) { "Duplicate delivery challan item IDs" }
     require(challans.all { challan -> challanItems.any { it.challanId == challan.id } }) { "Delivery challan has no items" }
