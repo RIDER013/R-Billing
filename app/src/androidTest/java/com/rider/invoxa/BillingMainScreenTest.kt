@@ -57,7 +57,7 @@ class BillingMainScreenTest {
         composeRule.onNodeWithText("Quotation number").assertExists()
 
         composeRule.onNodeWithText("Challans").performClick()
-        composeRule.onNodeWithText("Challan number").assertExists()
+        composeRule.onNodeWithText("Delivery challan number").assertExists()
 
         composeRule.onNodeWithText("Reports").performClick()
         composeRule.onNodeWithText("Business summary • All time").assertExists()
