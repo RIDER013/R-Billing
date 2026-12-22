@@ -798,6 +798,11 @@ private fun sharePdf(context: Context, data: InvoiceWithItems, customer: String,
 }
 
 
+private fun cloudPayloadHash(payload: String): String =
+    java.security.MessageDigest.getInstance("SHA-256")
+        .digest(payload.toByteArray(Charsets.UTF_8))
+        .joinToString("") { "%02x".format(it) }
+
 @Composable
 private fun CloudAccountScreen(context: Context, db: AppDatabase, onBack: () -> Unit) {
     val auth = remember { com.google.firebase.auth.FirebaseAuth.getInstance() }
@@ -807,12 +812,30 @@ private fun CloudAccountScreen(context: Context, db: AppDatabase, onBack: () -> 
     var password by rememberSaveable { mutableStateOf("") }
     var currentUser by remember { mutableStateOf(auth.currentUser) }
     var busy by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf("Sign in or create an account to use cloud backup.") }
+    var conflict by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("Sign in or create an account to use cloud backup and sync.") }
+
+    suspend fun uploadLocal(userId: String, payload: String) {
+        require(payload.toByteArray(Charsets.UTF_8).size <= 850_000) {
+            "Cloud snapshot is too large for one Firestore document. Export a local JSON backup."
+        }
+        val hash = cloudPayloadHash(payload)
+        firestore.collection("users").document(userId).collection("backups").document("latest")
+            .set(mapOf("format" to "r-billing-cloud-v1", "payload" to payload, "sha256" to hash,
+                "revision" to com.google.firebase.firestore.FieldValue.increment(1),
+                "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp())).await()
+        context.getSharedPreferences("cloud_sync", 0).edit().putString("last_hash_$userId", hash).apply()
+    }
+
+    suspend fun restoreRemote(userId: String, payload: String, hash: String) {
+        restoreBackup(context, db, payload)
+        context.getSharedPreferences("cloud_sync", 0).edit().putString("last_hash_$userId", hash).apply()
+    }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-        Text("Cloud account & backup", style = MaterialTheme.typography.headlineSmall)
+        Text("Cloud account & sync", style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.height(8.dp))
-        Text("Your local billing data stays on this device unless you choose to upload or restore a cloud backup.")
+        Text("Sync compares this device with your cloud snapshot. If both sides changed since the last sync, it stops and asks you to choose, instead of silently overwriting billing records.")
         Spacer(Modifier.height(12.dp))
         if (currentUser == null) {
             OutlinedTextField(email, { email = it }, label = { Text("Email") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
@@ -823,7 +846,8 @@ private fun CloudAccountScreen(context: Context, db: AppDatabase, onBack: () -> 
                     busy = false
                     if (task.isSuccessful) {
                         currentUser = auth.currentUser
-                        status = "Signed in. Cloud backup is available."
+                        conflict = false
+                        status = "Signed in. Tap Sync now to compare this device with cloud data."
                     } else status = task.exception?.localizedMessage ?: "Sign-in failed."
                 }
             }, modifier = Modifier.fillMaxWidth()) { Text("Sign in") }
@@ -839,50 +863,106 @@ private fun CloudAccountScreen(context: Context, db: AppDatabase, onBack: () -> 
             }, modifier = Modifier.fillMaxWidth()) { Text("Create account") }
             Text("Password must contain at least 6 characters.")
         } else {
+            val uid = currentUser!!.uid
             Text("Signed in as: ${currentUser?.email.orEmpty()}")
             Button(enabled = !busy, onClick = {
+                busy = true
+                conflict = false
+                scope.launch {
+                    try {
+                        val localPayload = createBackup(context, db)
+                        val localHash = cloudPayloadHash(localPayload)
+                        val doc = firestore.collection("users").document(uid).collection("backups").document("latest").get().await()
+                        val remotePayload = doc.getString("payload")
+                        if (remotePayload.isNullOrBlank()) {
+                            uploadLocal(uid, localPayload)
+                            status = "First cloud sync complete: this device was uploaded."
+                        } else {
+                            val remoteHash = doc.getString("sha256") ?: cloudPayloadHash(remotePayload)
+                            val baseline = context.getSharedPreferences("cloud_sync", 0).getString("last_hash_$uid", "").orEmpty()
+                            when {
+                                localHash == remoteHash -> {
+                                    context.getSharedPreferences("cloud_sync", 0).edit().putString("last_hash_$uid", localHash).apply()
+                                    status = "Already in sync. No records changed."
+                                }
+                                baseline.isNotBlank() && localHash == baseline -> {
+                                    restoreRemote(uid, remotePayload, remoteHash)
+                                    status = "Cloud changes downloaded and restored to this device."
+                                }
+                                baseline.isNotBlank() && remoteHash == baseline -> {
+                                    uploadLocal(uid, localPayload)
+                                    status = "This device's changes uploaded to cloud."
+                                }
+                                else -> {
+                                    conflict = true
+                                    status = "Sync conflict: both this device and cloud have changed. Choose which complete snapshot to keep."
+                                }
+                            }
+                        }
+                    } catch (e: Exception) {
+                        status = e.localizedMessage ?: "Cloud sync failed."
+                    } finally { busy = false }
+                }
+            }, modifier = Modifier.fillMaxWidth()) { Text("Sync now") }
+            if (conflict) {
+                Text("Conflict choice", style = MaterialTheme.typography.titleMedium)
+                OutlinedButton(enabled = !busy, onClick = {
+                    busy = true
+                    scope.launch {
+                        try {
+                            val payload = createBackup(context, db)
+                            uploadLocal(uid, payload)
+                            conflict = false
+                            status = "Conflict resolved: this device's records are now the cloud snapshot."
+                        } catch (e: Exception) { status = e.localizedMessage ?: "Upload failed." }
+                        finally { busy = false }
+                    }
+                }, modifier = Modifier.fillMaxWidth()) { Text("Keep this device (upload local)") }
+                OutlinedButton(enabled = !busy, onClick = {
+                    busy = true
+                    scope.launch {
+                        try {
+                            val doc = firestore.collection("users").document(uid).collection("backups").document("latest").get().await()
+                            val payload = doc.getString("payload") ?: error("Cloud snapshot is missing.")
+                            val hash = doc.getString("sha256") ?: cloudPayloadHash(payload)
+                            restoreRemote(uid, payload, hash)
+                            conflict = false
+                            status = "Conflict resolved: cloud records replaced this device's records."
+                        } catch (e: Exception) { status = e.localizedMessage ?: "Cloud restore failed." }
+                        finally { busy = false }
+                    }
+                }, modifier = Modifier.fillMaxWidth()) { Text("Keep cloud (restore to this device)") }
+            }
+            OutlinedButton(enabled = !busy, onClick = {
                 busy = true
                 scope.launch {
                     try {
                         val payload = createBackup(context, db)
-                        require(payload.toByteArray(Charsets.UTF_8).size <= 850_000) {
-                            "Backup is too large for a single cloud document. Export it as a local JSON file."
-                        }
-                        firestore.collection("users").document(currentUser!!.uid)
-                            .collection("backups").document("latest")
-                            .set(mapOf("format" to "r-billing-cloud-v1", "payload" to payload,
-                                "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()))
-                            .addOnSuccessListener { status = "Cloud backup uploaded successfully."; busy = false }
-                            .addOnFailureListener { status = it.localizedMessage ?: "Cloud upload failed."; busy = false }
-                    } catch (e: Exception) {
-                        status = e.localizedMessage ?: "Cloud backup failed."
-                        busy = false
-                    }
+                        uploadLocal(uid, payload)
+                        conflict = false
+                        status = "Cloud snapshot uploaded."
+                    } catch (e: Exception) { status = e.localizedMessage ?: "Cloud upload failed." }
+                    finally { busy = false }
                 }
-            }, modifier = Modifier.fillMaxWidth()) { Text("Upload cloud backup") }
+            }, modifier = Modifier.fillMaxWidth()) { Text("Upload this device") }
             OutlinedButton(enabled = !busy, onClick = {
                 busy = true
-                firestore.collection("users").document(currentUser!!.uid)
-                    .collection("backups").document("latest").get()
-                    .addOnSuccessListener { doc ->
-                        val payload = doc.getString("payload")
-                        if (payload.isNullOrBlank()) {
-                            status = "No cloud backup found."
-                            busy = false
-                        } else {
-                            scope.launch {
-                                runCatching { restoreBackup(context, db, payload) }
-                                    .onSuccess { status = "Cloud backup restored. Current local records were replaced." }
-                                    .onFailure { status = "Restore failed: ${it.localizedMessage}" }
-                                busy = false
-                            }
-                        }
-                    }
-                    .addOnFailureListener { status = it.localizedMessage ?: "Cloud download failed."; busy = false }
-            }, modifier = Modifier.fillMaxWidth()) { Text("Restore cloud backup") }
+                scope.launch {
+                    try {
+                        val doc = firestore.collection("users").document(uid).collection("backups").document("latest").get().await()
+                        val payload = doc.getString("payload") ?: error("No cloud backup found.")
+                        val hash = doc.getString("sha256") ?: cloudPayloadHash(payload)
+                        restoreRemote(uid, payload, hash)
+                        conflict = false
+                        status = "Cloud snapshot restored. This device's current records were replaced."
+                    } catch (e: Exception) { status = e.localizedMessage ?: "Cloud restore failed." }
+                    finally { busy = false }
+                }
+            }, modifier = Modifier.fillMaxWidth()) { Text("Restore cloud to this device") }
             OutlinedButton(enabled = !busy, onClick = {
                 auth.signOut()
                 currentUser = null
+                conflict = false
                 status = "Signed out."
             }, modifier = Modifier.fillMaxWidth()) { Text("Sign out") }
         }
