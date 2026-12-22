@@ -18,8 +18,8 @@ import java.math.RoundingMode
 internal fun OperationsScreen(
     suppliers: List<Supplier>, purchases: List<PurchaseInvoice>, expenses: List<Expense>,
     quotations: List<Quotation>, challans: List<DeliveryChallan>, invoices: List<Invoice>, customers: List<Customer>, products: List<Product>,
-    onBack: () -> Unit, onAddSupplier: (Supplier) -> Unit, onDeleteSupplier: (Supplier) -> Unit,
-    onAddExpense: (Expense) -> Unit, onDeleteExpense: (Expense) -> Unit,
+    onBack: () -> Unit, onAddSupplier: (Supplier) -> Unit, onUpdateSupplier: (Supplier) -> Unit, onDeleteSupplier: (Supplier) -> Unit,
+    onAddExpense: (Expense) -> Unit, onUpdateExpense: (Expense) -> Unit, onDeleteExpense: (Expense) -> Unit,
     onDeletePurchase: (PurchaseInvoice) -> Unit, onDeleteQuotation: (Quotation) -> Unit, onDeleteChallan: (DeliveryChallan) -> Unit,
     onAddPurchase: (PurchaseInvoice, List<PurchaseItem>) -> Unit,
     onAddQuotation: (Quotation, List<QuotationItem>) -> Unit,
@@ -27,8 +27,8 @@ internal fun OperationsScreen(
     onAddChallan: (DeliveryChallan, List<DeliveryChallanItem>) -> Unit
 ) {
     var tab by remember { mutableStateOf("Suppliers") }
-    var supplierName by remember { mutableStateOf("") }; var supplierPhone by remember { mutableStateOf("") }; var supplierGstin by remember { mutableStateOf("") }
-    var expenseName by remember { mutableStateOf("") }; var expenseCategory by remember { mutableStateOf("General") }; var expenseAmount by remember { mutableStateOf("") }
+    var supplierEditId by remember { mutableStateOf<Long?>(null) }; var supplierName by remember { mutableStateOf("") }; var supplierPhone by remember { mutableStateOf("") }; var supplierEmail by remember { mutableStateOf("") }; var supplierAddress by remember { mutableStateOf("") }; var supplierGstin by remember { mutableStateOf("") }
+    var expenseEditId by remember { mutableStateOf<Long?>(null) }; var expenseName by remember { mutableStateOf("") }; var expenseCategory by remember { mutableStateOf("General") }; var expenseAmount by remember { mutableStateOf("") }
     var purchaseNo by remember { mutableStateOf("PUR-${System.currentTimeMillis()}") }; var purchaseSupplierId by remember { mutableStateOf<Long?>(null) }; var purchaseProductId by remember { mutableStateOf<Long?>(null) }; var purchaseQty by remember { mutableStateOf("1") }; var purchasePrice by remember { mutableStateOf("") }
     var quoteNo by remember { mutableStateOf("QT-${System.currentTimeMillis()}") }; var quoteCustomerId by remember { mutableStateOf<Long?>(null) }; var quoteDesc by remember { mutableStateOf("") }; var quoteQty by remember { mutableStateOf("1") }; var quotePrice by remember { mutableStateOf("") }
     var challanNo by remember { mutableStateOf("DC-${System.currentTimeMillis()}") }; var challanCustomerId by remember { mutableStateOf<Long?>(null) }; var challanDesc by remember { mutableStateOf("") }; var challanQty by remember { mutableStateOf("1") }
@@ -41,18 +41,30 @@ internal fun OperationsScreen(
             "Suppliers" -> {
                 OutlinedTextField(supplierName, { supplierName = it }, label = { Text("Supplier name") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(supplierPhone, { supplierPhone = it }, label = { Text("Phone") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(supplierEmail, { supplierEmail = it }, label = { Text("Email") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(supplierAddress, { supplierAddress = it }, label = { Text("Address") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(supplierGstin, { supplierGstin = it }, label = { Text("GSTIN") }, modifier = Modifier.fillMaxWidth())
-                Button(onClick = { onAddSupplier(Supplier(name=supplierName.trim(), phone=supplierPhone.trim(), gstin=supplierGstin.trim())); supplierName=""; supplierPhone=""; supplierGstin="" }, enabled=supplierName.isNotBlank(), modifier=Modifier.fillMaxWidth()) { Text("Add supplier") }
-                LazyColumn(Modifier.weight(1f)) { items(suppliers, key={it.id}) { s -> ListItem(headlineContent={Text(s.name)}, supportingContent={Text("${s.phone}  ${s.gstin}")}, trailingContent={TextButton(onClick={onDeleteSupplier(s)}){Text("Delete")}}) } }
+                Button(onClick = {
+                    val current = suppliers.firstOrNull { it.id == supplierEditId }
+                    val value = Supplier(id=current?.id ?: 0L,name=supplierName.trim(),phone=supplierPhone.trim(),email=supplierEmail.trim(),address=supplierAddress.trim(),gstin=supplierGstin.trim(),createdAt=current?.createdAt ?: System.currentTimeMillis())
+                    if (current == null) onAddSupplier(value) else onUpdateSupplier(value)
+                    supplierEditId=null; supplierName=""; supplierPhone=""; supplierEmail=""; supplierAddress=""; supplierGstin=""
+                }, enabled=supplierName.isNotBlank(), modifier=Modifier.fillMaxWidth()) { Text(if(supplierEditId==null) "Add supplier" else "Update supplier") }
+                LazyColumn(Modifier.weight(1f)) { items(suppliers, key={it.id}) { supplier -> ListItem(headlineContent={Text(supplier.name)}, supportingContent={Text("${supplier.phone}  ${supplier.gstin}")}, trailingContent={Row { TextButton(onClick={supplierEditId=supplier.id;supplierName=supplier.name;supplierPhone=supplier.phone;supplierEmail=supplier.email;supplierAddress=supplier.address;supplierGstin=supplier.gstin}){Text("Edit")}; TextButton(onClick={onDeleteSupplier(supplier)}){Text("Delete")} }}) } }
             }
             "Expenses" -> {
                 OutlinedTextField(expenseName,{expenseName=it},label={Text("Expense title")},modifier=Modifier.fillMaxWidth())
                 OutlinedTextField(expenseCategory,{expenseCategory=it},label={Text("Category")},modifier=Modifier.fillMaxWidth())
                 OutlinedTextField(expenseAmount,{expenseAmount=it},label={Text("Amount ₹")},modifier=Modifier.fillMaxWidth())
                 val amount = expenseAmount.toBigDecimalOrNull()?.takeIf{it.signum()>0}?.multiply(BigDecimal(100))?.setScale(0,RoundingMode.HALF_UP)?.let{runCatching{it.longValueExact()}.getOrNull()}
-                Button(onClick={onAddExpense(Expense(title=expenseName.trim(),category=expenseCategory.trim(),amountPaise=amount!!));expenseName="";expenseAmount=""},enabled=expenseName.isNotBlank()&&amount!=null,modifier=Modifier.fillMaxWidth()){Text("Save expense")}
+                Button(onClick={
+                    val current = expenses.firstOrNull { it.id == expenseEditId }
+                    val value = Expense(id=current?.id ?: 0L,title=expenseName.trim(),category=expenseCategory.trim().ifBlank { "General" },amountPaise=amount!!,expenseDate=current?.expenseDate ?: System.currentTimeMillis(),paymentMethod=current?.paymentMethod ?: "Cash",note=current?.note.orEmpty())
+                    if(current==null) onAddExpense(value) else onUpdateExpense(value)
+                    expenseEditId=null; expenseName=""; expenseAmount=""
+                },enabled=expenseName.isNotBlank()&&amount!=null,modifier=Modifier.fillMaxWidth()){Text(if(expenseEditId==null) "Save expense" else "Update expense")}
                 Text("Total expenses: ₹${"%.2f".format(expenses.sumOf{it.amountPaise}/100.0)}")
-                LazyColumn(Modifier.weight(1f)){items(expenses,key={it.id}){e->ListItem(headlineContent={Text(e.title)},supportingContent={Text("${e.category} • ₹${"%.2f".format(e.amountPaise/100.0)}")},trailingContent={TextButton(onClick={onDeleteExpense(e)}){Text("Delete")}})}}
+                LazyColumn(Modifier.weight(1f)){items(expenses,key={it.id}){e->ListItem(headlineContent={Text(e.title)},supportingContent={Text("${e.category} • ₹${"%.2f".format(e.amountPaise/100.0)}")},trailingContent={Row { TextButton(onClick={expenseEditId=e.id;expenseName=e.title;expenseCategory=e.category;expenseAmount=(e.amountPaise/100.0).toString()}){Text("Edit")};TextButton(onClick={onDeleteExpense(e)}){Text("Delete")} }})}}
             }
             "Purchases" -> {
                 OutlinedTextField(purchaseNo,{purchaseNo=it},label={Text("Purchase number")},modifier=Modifier.fillMaxWidth())

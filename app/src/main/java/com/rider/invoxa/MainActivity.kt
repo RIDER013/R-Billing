@@ -143,8 +143,10 @@ private fun BillingApp(db: AppDatabase) {
                     OperationsScreen(suppliers, purchases, expenses, quotations, challans, invoices, customers, products,
                         onBack = { screen = Screen.HOME.name },
                         onAddSupplier = { v -> scope.launch { runCatching { operationsDao.insertSupplier(v) }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() } } },
+                        onUpdateSupplier = { v -> scope.launch { runCatching { operationsDao.updateSupplier(v) }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() } } },
                         onDeleteSupplier = { v -> scope.launch { runCatching { operationsDao.deleteSupplier(v) }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() } } },
                         onAddExpense = { v -> scope.launch { runCatching { operationsDao.insertExpense(v) }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() } } },
+                        onUpdateExpense = { v -> scope.launch { runCatching { operationsDao.updateExpense(v) }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() } } },
                         onDeleteExpense = { v -> scope.launch { runCatching { operationsDao.deleteExpense(v) }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() } } },
                         onDeletePurchase = { v -> scope.launch { runCatching { deletePurchaseAndRestoreInventory(db, v.id) }
                             .onFailure { Toast.makeText(context, "Delete purchase: ${it.message}", Toast.LENGTH_LONG).show() } } },
