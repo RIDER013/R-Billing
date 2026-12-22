@@ -78,13 +78,13 @@ private fun BillingApp(db: AppDatabase) {
             context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(backupPayload) }
                 ?: error("Cannot write backup file")
         }.onSuccess { Toast.makeText(context, "Backup exported", Toast.LENGTH_LONG).show() }
-            .onFailure { Toast.makeText(context, "Backup failed: \${it.message}", Toast.LENGTH_LONG).show() }
+            .onFailure { Toast.makeText(context, "Backup failed: ${it.message}", Toast.LENGTH_LONG).show() }
     }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
             runCatching { restoreBackup(context, db, uri) }
                 .onSuccess { Toast.makeText(context, "Backup imported", Toast.LENGTH_LONG).show() }
-                .onFailure { Toast.makeText(context, "Restore failed: \${it.message}", Toast.LENGTH_LONG).show() }
+                .onFailure { Toast.makeText(context, "Restore failed: ${it.message}", Toast.LENGTH_LONG).show() }
         }
     }
 
@@ -99,10 +99,10 @@ private fun BillingApp(db: AppDatabase) {
                     Spacer(Modifier.height(10.dp))
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(14.dp)) {
-                            Text("Customers: \${customers.size}     Invoices: $count")
-                            Text("Total billed: \${rupees(billed)}")
-                            Text("Received: \${rupees(paid)}")
-                            Text("Outstanding: \${rupees(outstanding)}", style = MaterialTheme.typography.titleMedium)
+                            Text("Customers: ${customers.size}     Invoices: $count")
+                            Text("Total billed: ${rupees(billed)}")
+                            Text("Received: ${rupees(paid)}")
+                            Text("Outstanding: ${rupees(outstanding)}", style = MaterialTheme.typography.titleMedium)
                         }
                     }
                     Spacer(Modifier.height(10.dp))
@@ -113,7 +113,7 @@ private fun BillingApp(db: AppDatabase) {
                     OutlinedButton(onClick = {
                         scope.launch {
                             runCatching { backupPayload = createBackup(context, db); exportLauncher.launch("r-billing-backup.json") }
-                                .onFailure { Toast.makeText(context, "Backup failed: \${it.message}", Toast.LENGTH_LONG).show() }
+                                .onFailure { Toast.makeText(context, "Backup failed: ${it.message}", Toast.LENGTH_LONG).show() }
                         }
                     }, modifier = Modifier.fillMaxWidth()) { Text("Export backup") }
                     OutlinedButton(onClick = { importLauncher.launch(arrayOf("application/json", "text/*")) }, modifier = Modifier.fillMaxWidth()) { Text("Restore backup") }
@@ -179,7 +179,7 @@ private fun BillingApp(db: AppDatabase) {
                                     if (invoice.id == 0L) db.invoiceDao().insertInvoiceWithItems(invoice, items)
                                     else db.invoiceDao().updateInvoiceWithItems(invoice, items)
                                 }.onSuccess { screen = Screen.INVOICES.name }
-                                    .onFailure { Toast.makeText(context, "Save failed: \${it.message}", Toast.LENGTH_LONG).show() }
+                                    .onFailure { Toast.makeText(context, "Save failed: ${it.message}", Toast.LENGTH_LONG).show() }
                             }
                         }
                     )
@@ -200,16 +200,16 @@ private fun BillingApp(db: AppDatabase) {
                                 Column(Modifier.padding(10.dp)) {
                                     Text(invoice.invoiceNumber, style = MaterialTheme.typography.titleMedium)
                                     Text(customer?.name ?: "Walk-in customer")
-                                    Text("Total \${rupees(invoice.totalPaise)}  •  Paid \${rupees(invoice.paidPaise)}")
-                                    Text("Balance \${rupees(balance)}  •  \${invoice.status}")
-                                    invoice.dueDate?.let { Text("Due: \${dateText(it)}") }
+                                    Text("Total ${rupees(invoice.totalPaise)}  •  Paid ${rupees(invoice.paidPaise)}")
+                                    Text("Balance ${rupees(balance)}  •  ${invoice.status}")
+                                    invoice.dueDate?.let { Text("Due: ${dateText(it)}") }
                                     Row {
                                         TextButton(onClick = { invoiceToEdit = invoice.id; screen = Screen.INVOICE_FORM.name }) { Text("Edit") }
                                         TextButton(onClick = { paymentInvoice = invoice; paymentText = "" }) { Text("Record payment") }
                                         TextButton(onClick = {
                                             scope.launch {
                                                 runCatching { db.invoiceDao().getWithItems(invoice.id)?.let { sharePdf(context, it, customer?.name ?: "Walk-in customer", businessName, businessAddress, businessPhone, businessGstin) } }
-                                                    .onFailure { Toast.makeText(context, "PDF failed: \${it.message}", Toast.LENGTH_LONG).show() }
+                                                    .onFailure { Toast.makeText(context, "PDF failed: ${it.message}", Toast.LENGTH_LONG).show() }
                                             }
                                         }) { Text("PDF") }
                                         TextButton(onClick = {
@@ -236,7 +236,7 @@ private fun BillingApp(db: AppDatabase) {
             title = { Text("Record payment") },
             text = {
                 Column {
-                    Text("Balance: \${rupees((invoice.totalPaise - invoice.paidPaise).coerceAtLeast(0))}")
+                    Text("Balance: ${rupees((invoice.totalPaise - invoice.paidPaise).coerceAtLeast(0))}")
                     OutlinedTextField(paymentText, { paymentText = it }, label = { Text("Amount received (₹)") })
                 }
             },
@@ -321,13 +321,13 @@ private fun InvoiceEditor(
             Card(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                 Column(Modifier.padding(10.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Item \${index + 1}")
+                        Text("Item ${index + 1}")
                         if (items.size > 1) TextButton(onClick = { items = items.toMutableList().also { it.removeAt(index) } }) { Text("Remove") }
                     }
                     OutlinedTextField(item.description, { v -> items = items.toMutableList().also { it[index] = item.copy(description = v) } }, label = { Text("Description") }, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(item.quantity, { v -> items = items.toMutableList().also { it[index] = item.copy(quantity = v) } }, label = { Text("Quantity") }, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(item.price, { v -> items = items.toMutableList().also { it[index] = item.copy(price = v) } }, label = { Text("Unit price ₹") }, modifier = Modifier.fillMaxWidth())
-                    Text("Line total: \${rupees(amounts[index].second)}")
+                    Text("Line total: ${rupees(amounts[index].second)}")
                 }
             }
         }
@@ -336,14 +336,14 @@ private fun InvoiceEditor(
         OutlinedTextField(discountText, { discountText = it }, label = { Text("Discount ₹") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(dueText, { dueText = it }, label = { Text("Due date (yyyy-MM-dd)") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(notes, { notes = it }, label = { Text("Invoice notes") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
-        Text("Subtotal: \${rupees(subtotal)}")
-        Text("Tax: \${rupees(tax)}")
-        Text("Total: \${rupees((subtotal + tax - (discount ?: 0)).coerceAtLeast(0))}", style = MaterialTheme.typography.titleMedium)
+        Text("Subtotal: ${rupees(subtotal)}")
+        Text("Tax: ${rupees(tax)}")
+        Text("Total: ${rupees((subtotal + tax - (discount ?: 0)).coerceAtLeast(0))}", style = MaterialTheme.typography.titleMedium)
         Button(onClick = {
             val total = subtotal + tax - discount!!
             val inv = Invoice(
                 id = existing?.id ?: 0L,
-                invoiceNumber = existing?.invoiceNumber ?: "RB-\${System.currentTimeMillis()}",
+                invoiceNumber = existing?.invoiceNumber ?: "RB-${System.currentTimeMillis()}",
                 customerId = customerId,
                 issueDate = existing?.issueDate ?: System.currentTimeMillis(),
                 dueDate = if (dueText.isBlank()) null else parseDate(dueText),
@@ -378,12 +378,19 @@ private fun sharePdf(context: Context, data: InvoiceWithItems, customer: String,
     val file = File(folder, data.invoice.invoiceNumber.replace(Regex("[^A-Za-z0-9._-]"), "_") + ".pdf")
     val pdf = PdfDocument()
     try {
-        val info = PdfDocument.PageInfo.Builder(595, 842, 1).create()
-        val page = pdf.startPage(info)
-        val canvas = page.canvas
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        var pageNumber = 1
+        var page = pdf.startPage(PdfDocument.PageInfo.Builder(595, 842, pageNumber).create())
+        var canvas = page.canvas
         var y = 52f
         fun draw(s: String, size: Float = 13f, bold: Boolean = false) {
+            if (y + size + 12f > 790f) {
+                pdf.finishPage(page)
+                pageNumber += 1
+                page = pdf.startPage(PdfDocument.PageInfo.Builder(595, 842, pageNumber).create())
+                canvas = page.canvas
+                y = 52f
+            }
             paint.textSize = size
             paint.isFakeBoldText = bold
             canvas.drawText(s.take(78), 40f, y, paint)
@@ -395,29 +402,28 @@ private fun sharePdf(context: Context, data: InvoiceWithItems, customer: String,
         if (gstin.isNotBlank()) draw("GSTIN: $gstin")
         y += 8
         draw("TAX INVOICE", 19f, true)
-        draw("Invoice: \${data.invoice.invoiceNumber}")
+        draw("Invoice: ${data.invoice.invoiceNumber}")
         draw("Customer: $customer")
-        draw("Date: \${dateText(data.invoice.issueDate)}")
-        data.invoice.dueDate?.let { draw("Due date: \${dateText(it)}") }
+        draw("Date: ${dateText(data.invoice.issueDate)}")
+        data.invoice.dueDate?.let { draw("Due date: ${dateText(it)}") }
         y += 8
         draw("ITEMS", 15f, true)
         data.items.forEach { item ->
-            if (y > 760f) return@forEach
-            draw("\${item.description} | Qty \${item.quantity} | \${rupees(item.lineTotalPaise)}", 11f)
+            draw("${item.description} | Qty ${item.quantity} | ${rupees(item.lineTotalPaise)}", 11f)
         }
         y += 8
-        draw("Subtotal: \${rupees(data.invoice.subtotalPaise)}")
-        draw("Tax: \${rupees(data.invoice.taxPaise)}")
-        draw("Discount: \${rupees(data.invoice.discountPaise)}")
-        draw("Total: \${rupees(data.invoice.totalPaise)}", 18f, true)
-        draw("Paid: \${rupees(data.invoice.paidPaise)}")
-        draw("Balance: \${rupees((data.invoice.totalPaise - data.invoice.paidPaise).coerceAtLeast(0))}")
-        if (data.invoice.notes.isNotBlank()) draw("Notes: \${data.invoice.notes}")
+        draw("Subtotal: ${rupees(data.invoice.subtotalPaise)}")
+        draw("Tax: ${rupees(data.invoice.taxPaise)}")
+        draw("Discount: ${rupees(data.invoice.discountPaise)}")
+        draw("Total: ${rupees(data.invoice.totalPaise)}", 18f, true)
+        draw("Paid: ${rupees(data.invoice.paidPaise)}")
+        draw("Balance: ${rupees((data.invoice.totalPaise - data.invoice.paidPaise).coerceAtLeast(0))}")
+        if (data.invoice.notes.isNotBlank()) draw("Notes: ${data.invoice.notes}")
         draw("Thank you for your business.")
         pdf.finishPage(page)
         file.outputStream().use { pdf.writeTo(it) }
     } finally { pdf.close() }
-    val uri = FileProvider.getUriForFile(context, "\${context.packageName}.fileprovider", file)
+    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
     context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
         type = "application/pdf"; putExtra(Intent.EXTRA_STREAM, uri); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }, "Share invoice"))
