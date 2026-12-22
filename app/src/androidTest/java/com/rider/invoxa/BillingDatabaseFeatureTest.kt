@@ -162,22 +162,31 @@ class BillingDatabaseFeatureTest {
             val expenseId = ops.insertExpense(com.rider.invoxa.data.Expense(title = "Rent", category = "Office", amountPaise = 250000))
             val purchaseId = savePurchaseWithInventory(
                 db,
-                com.rider.invoxa.data.PurchaseInvoice(purchaseNumber = "PUR-QA-001", supplierId = supplierId, subtotalPaise = 50000, taxPaise = 9000, discountPaise = 1000, totalPaise = 58000, paidPaise = 25000),
-                listOf(com.rider.invoxa.data.PurchaseItem(purchaseInvoiceId = 0, productId = productId, description = "Operations stock", quantity = 2.0, unitPricePaise = 25000, lineTotalPaise = 50000))
+                com.rider.invoxa.data.PurchaseInvoice(purchaseNumber = "PUR-QA-001", supplierId = supplierId, subtotalPaise = 60000, taxPaise = 9000, discountPaise = 1000, totalPaise = 68000, paidPaise = 25000),
+                listOf(
+                    com.rider.invoxa.data.PurchaseItem(purchaseInvoiceId = 0, productId = productId, description = "Operations stock", quantity = 2.0, unitPricePaise = 25000, lineTotalPaise = 50000),
+                    com.rider.invoxa.data.PurchaseItem(purchaseInvoiceId = 0, description = "Packing", quantity = 1.0, unitPricePaise = 10000, lineTotalPaise = 10000)
+                )
             )
             assertEquals(6.0, db.productDao().getById(productId)!!.stockQuantity, 0.0001)
             val quotationId = ops.addQuotationWithItems(
-                com.rider.invoxa.data.Quotation(quotationNumber = "QT-QA-001", customerId = customerId, subtotalPaise = 90000, taxPaise = 18000, discountPaise = 5000, totalPaise = 103000),
-                listOf(com.rider.invoxa.data.QuotationItem(quotationId = 0, description = "Service", quantity = 3.0, unitPricePaise = 30000, lineTotalPaise = 90000))
+                com.rider.invoxa.data.Quotation(quotationNumber = "QT-QA-001", customerId = customerId, subtotalPaise = 100000, taxPaise = 18000, discountPaise = 5000, totalPaise = 113000),
+                listOf(
+                    com.rider.invoxa.data.QuotationItem(quotationId = 0, description = "Service", quantity = 3.0, unitPricePaise = 30000, lineTotalPaise = 90000),
+                    com.rider.invoxa.data.QuotationItem(quotationId = 0, description = "Support", quantity = 1.0, unitPricePaise = 10000, lineTotalPaise = 10000)
+                )
             )
             val challanId = ops.addChallanWithItems(
                 com.rider.invoxa.data.DeliveryChallan(challanNumber = "DC-QA-001", customerId = customerId),
-                listOf(com.rider.invoxa.data.DeliveryChallanItem(challanId = 0, description = "Delivered goods", quantity = 2.0))
+                listOf(
+                    com.rider.invoxa.data.DeliveryChallanItem(challanId = 0, description = "Delivered goods", quantity = 2.0),
+                    com.rider.invoxa.data.DeliveryChallanItem(challanId = 0, description = "Accessories", quantity = 1.0)
+                )
             )
 
             assertEquals(1, ops.observeSuppliers().first().size)
             assertEquals(1, ops.observePurchases().first().size)
-            assertEquals(58000L, ops.observePurchaseTotalPaise().first())
+            assertEquals(68000L, ops.observePurchaseTotalPaise().first())
             assertEquals(25000L, ops.observePurchases().first().single().paidPaise)
             assertEquals(1, ops.observeExpenses().first().size)
             assertEquals(250000L, ops.observeExpenseTotalPaise().first())
@@ -191,11 +200,14 @@ class BillingDatabaseFeatureTest {
             val convertedInvoiceId = com.rider.invoxa.data.convertQuotationToInvoice(db, quotationId)
             assertEquals("Service", db.invoiceDao().getWithItems(convertedInvoiceId)!!.items.single().description)
             assertEquals(convertedInvoiceId, ops.getQuotationById(quotationId)?.convertedInvoiceId)
-            assertEquals(103000L, db.invoiceDao().getById(convertedInvoiceId)?.totalPaise)
+            assertEquals(113000L, db.invoiceDao().getById(convertedInvoiceId)?.totalPaise)
+            assertEquals(2, db.invoiceDao().getWithItems(convertedInvoiceId)!!.items.size)
             ops.clearQuotationInvoiceReferences(convertedInvoiceId)
             assertNull(ops.getQuotationById(quotationId)?.convertedInvoiceId)
-            assertEquals("Delivered goods", ops.getChallanItems(challanId).single().description)
-            assertEquals("Operations stock", ops.getPurchaseItems(purchaseId).single().description)
+            assertEquals(2, ops.getChallanItems(challanId).size)
+            assertEquals("Delivered goods", ops.getChallanItems(challanId).first().description)
+            assertEquals(2, ops.getPurchaseItems(purchaseId).size)
+            assertEquals("Operations stock", ops.getPurchaseItems(purchaseId).first().description)
             deletePurchaseAndRestoreInventory(db, purchaseId)
             assertEquals(4.0, db.productDao().getById(productId)!!.stockQuantity, 0.0001)
 
