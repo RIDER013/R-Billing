@@ -152,7 +152,8 @@ class BillingDatabaseFeatureTest {
             .build()
         try {
             val customerId = db.customerDao().insert(Customer(name = "Operations customer"))
-            val productId = db.productDao().insert(Product(name = "Operations stock", stockQuantity = 4.0))
+            val productId = db.productDao().insert(Product(name = "Operations stock", stockQuantity = 4.0, barcode = "8901234567890"))
+            assertEquals("8901234567890", db.productDao().getById(productId)?.barcode)
             val ops = db.businessOperationsDao()
 
             val supplierId = ops.insertSupplier(com.rider.invoxa.data.Supplier(name = "RIDER Supplier", phone = "9000000000"))
