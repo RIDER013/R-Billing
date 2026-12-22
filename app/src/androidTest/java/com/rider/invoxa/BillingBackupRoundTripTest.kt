@@ -13,6 +13,29 @@ import org.junit.Test
 
 class BillingBackupRoundTripTest {
     @Test
+    fun invoiceDueDateIsNotOverdueUntilFollowingLocalDay() {
+        val dueDate = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+            .apply { isLenient = false }
+            .parse("2026-12-22")!!.time
+        val endOfDueDay = java.util.Calendar.getInstance().apply {
+            timeInMillis = dueDate
+            set(java.util.Calendar.HOUR_OF_DAY, 23)
+            set(java.util.Calendar.MINUTE, 59)
+            set(java.util.Calendar.SECOND, 59)
+            set(java.util.Calendar.MILLISECOND, 999)
+        }.timeInMillis
+        val nextDayStart = java.util.Calendar.getInstance().apply {
+            timeInMillis = dueDate
+            add(java.util.Calendar.DAY_OF_MONTH, 1)
+        }.timeInMillis
+        val invoice = Invoice(invoiceNumber = "RB-DUE-TEST", dueDate = dueDate, totalPaise = 10000)
+        assertEquals("UNPAID", invoiceDisplayStatus(invoice, endOfDueDay))
+        assertEquals("OVERDUE", invoiceDisplayStatus(invoice, nextDayStart))
+        assertEquals("PARTIAL", invoiceDisplayStatus(invoice.copy(paidPaise = 1L), nextDayStart))
+        assertEquals("PAID", invoiceDisplayStatus(invoice.copy(paidPaise = 10000L), nextDayStart))
+    }
+
+    @Test
     fun completeBackupRestoresAllBusinessRecordsAndRejectsInvalidDataAtomically() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
