@@ -1063,7 +1063,7 @@ private fun CloudAccountScreen(context: Context, db: AppDatabase, onBack: () -> 
     }
 }
 
-internal suspend fun createBackup(context: Context, db: AppDatabase): String {
+internal suspend fun createBackup(context: Context, db: AppDatabase): String = db.withTransaction {
     val customers = db.customerDao().observeAll()
     val invoiceRows = db.invoiceDao().observeAll()
     val customerList = customers.first()
