@@ -99,14 +99,14 @@ async function handle(request, env) {
     const input = await request.json();
     const { razorpay_order_id: orderId, razorpay_payment_id: paymentId, razorpay_signature: signature } = input;
     if (![orderId, paymentId, signature].every(v => typeof v === "string" && v.length > 0)) return json({ error: "Missing payment verification fields" }, 400);
-    if (env.DB) {
-      const row = await env.DB.prepare("SELECT user_id,invoice_id,amount_paise,currency,payment_status,payment_id FROM payment_orders WHERE razorpay_order_id=?").bind(orderId).first();
-      if (!row || row.user_id !== uid) return json({ error: "Order not found for this user" }, 404);
-      if (row.payment_status === "captured") {
-        if (row.payment_id === paymentId) return json({ verified: true, paymentId, orderId, invoiceId: row.invoice_id, amountPaise: row.amount_paise, status: "captured" });
-        return json({ error: "This order is already captured with another payment" }, 409);
-      }
-    } else return json({ error: "D1 database binding is required for payment ownership verification" }, 503);
+    if (!env.DB) return json({ error: "D1 database binding is required for payment ownership verification" }, 503);
+    const row = await env.DB.prepare("SELECT user_id,invoice_id,amount_paise,currency,payment_status,payment_id FROM payment_orders WHERE razorpay_order_id=?")
+      .bind(orderId).first();
+    if (!row || row.user_id !== uid) return json({ error: "Order not found for this user" }, 404);
+    if (row.payment_status === "captured") {
+      if (row.payment_id === paymentId) return json({ verified: true, paymentId, orderId, invoiceId: row.invoice_id, amountPaise: row.amount_paise, status: "captured" });
+      return json({ error: "This order is already captured with another payment" }, 409);
+    }
     const expected = await hmacSha256(env.RAZORPAY_KEY_SECRET, `${orderId}|${paymentId}`);
     if (!safeEqual(signature, expected)) return json({ error: "Invalid payment signature" }, 400);
     const payment = await razorpay(env, `payments/${encodeURIComponent(paymentId)}`);
@@ -114,8 +114,15 @@ async function handle(request, env) {
     if (Number(payment.amount) !== Number(row.amount_paise) || payment.currency !== row.currency) {
       return json({ error: "Captured payment amount or currency does not match the server order" }, 409);
     }
-    await env.DB.prepare("UPDATE payment_orders SET payment_id=?,payment_status='captured',updated_at=? WHERE razorpay_order_id=? AND user_id=? AND payment_status='created'")
+    const update = await env.DB.prepare("UPDATE payment_orders SET payment_id=?,payment_status='captured',updated_at=? WHERE razorpay_order_id=? AND user_id=? AND payment_status='created'")
       .bind(paymentId, Date.now(), orderId, uid).run();
+    if (Number(update.meta?.changes || 0) !== 1) {
+      const latest = await env.DB.prepare("SELECT payment_id,payment_status FROM payment_orders WHERE razorpay_order_id=? AND user_id=?")
+        .bind(orderId, uid).first();
+      if (latest?.payment_status !== "captured" || latest.payment_id !== paymentId) {
+        return json({ error: "Payment order changed during verification; retry verification." }, 409);
+      }
+    }
     return json({ verified: true, paymentId, orderId, invoiceId: row.invoice_id, amountPaise: row.amount_paise, status: "captured" });
   }
 
