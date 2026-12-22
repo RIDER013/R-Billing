@@ -7,7 +7,7 @@ const env = {};
 test("health endpoint reports the Worker is reachable", async () => {
   const response = await worker.fetch(new Request("https://example.test/health"), env);
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { ok: true, service: "r-billing-api", gst: "placeholder" });
+  assert.deepEqual(await response.json(), { ok: true, service: "r-billing-api", gst: "not_configured" });
 });
 
 test("CORS preflight is handled without authentication", async () => {
@@ -33,4 +33,45 @@ test("Razorpay webhook fails closed when its secret is not configured", async ()
   }), env);
   assert.equal(response.status, 503);
   assert.match((await response.json()).error, /Webhook secret not configured/);
+});
+
+test("Razorpay webhook rejects a missing event ID", async () => {
+  const response = await worker.fetch(new Request("https://example.test/razorpay/webhook", {
+    method: "POST",
+    headers: { "X-Razorpay-Signature": "unused" },
+    body: JSON.stringify({ event: "payment.captured" })
+  }), { RAZORPAY_WEBHOOK_SECRET: "test-secret" });
+  assert.equal(response.status, 400);
+  assert.match((await response.json()).error, /event ID/);
+});
+
+test("Razorpay webhook rejects an invalid signature before database access", async () => {
+  const response = await worker.fetch(new Request("https://example.test/razorpay/webhook", {
+    method: "POST",
+    headers: { "X-Razorpay-Signature": "bad", "X-Razorpay-Event-Id": "evt-1" },
+    body: JSON.stringify({ event: "payment.captured" })
+  }), { RAZORPAY_WEBHOOK_SECRET: "test-secret", DB: {} });
+  assert.equal(response.status, 400);
+  assert.match((await response.json()).error, /Invalid webhook signature/);
+});
+
+test("Razorpay webhook acknowledges duplicate event IDs without processing twice", async () => {
+  const body = JSON.stringify({ event: "payment.captured", payload: {} });
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode("test-secret"), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const signature = [...new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(body)))]
+    .map(value => value.toString(16).padStart(2, "0")).join("");
+  let databaseWrites = 0;
+  const DB = {
+    prepare() {
+      return { bind() { return { async run() { databaseWrites++; return { meta: { changes: 0 } }; } }; } };
+    }
+  };
+  const response = await worker.fetch(new Request("https://example.test/razorpay/webhook", {
+    method: "POST",
+    headers: { "X-Razorpay-Signature": signature, "X-Razorpay-Event-Id": "evt-duplicate" },
+    body
+  }), { RAZORPAY_WEBHOOK_SECRET: "test-secret", DB });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { received: true, duplicate: true });
+  assert.equal(databaseWrites, 1);
 });
