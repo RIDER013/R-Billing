@@ -267,6 +267,7 @@ private fun BillingApp(db: AppDatabase) {
             Spacer(Modifier.height(12.dp))
             when (Screen.valueOf(screen)) {
                 Screen.HOME -> {
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                     Text("Offline billing workspace")
                     Spacer(Modifier.height(10.dp))
                     Card(Modifier.fillMaxWidth()) {
@@ -293,6 +294,7 @@ private fun BillingApp(db: AppDatabase) {
                         }
                     }, modifier = Modifier.fillMaxWidth()) { Text("Export backup") }
                     OutlinedButton(onClick = { importLauncher.launch(arrayOf("application/json", "text/*")) }, modifier = Modifier.fillMaxWidth()) { Text("Restore backup") }
+                    }
                 }
                 Screen.CLOUD -> CloudAccountScreen(
                     context = context,
