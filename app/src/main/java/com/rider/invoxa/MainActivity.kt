@@ -847,7 +847,8 @@ private fun CloudAccountScreen(context: Context, db: AppDatabase, onBack: () -> 
                     if (task.isSuccessful) {
                         currentUser = auth.currentUser
                         conflict = false
-                        status = "Signed in. Tap Sync now to compare this device with cloud data."
+                        status = "Signed in. Background sync has been queued."
+                        SyncScheduler.requestNow(context)
                     } else status = task.exception?.localizedMessage ?: "Sign-in failed."
                 }
             }, modifier = Modifier.fillMaxWidth()) { Text("Sign in") }
@@ -857,7 +858,8 @@ private fun CloudAccountScreen(context: Context, db: AppDatabase, onBack: () -> 
                     busy = false
                     if (task.isSuccessful) {
                         currentUser = auth.currentUser
-                        status = "Account created and signed in."
+                        status = "Account created and signed in. Background sync has been queued."
+                        SyncScheduler.requestNow(context)
                     } else status = task.exception?.localizedMessage ?: "Account creation failed."
                 }
             }, modifier = Modifier.fillMaxWidth()) { Text("Create account") }

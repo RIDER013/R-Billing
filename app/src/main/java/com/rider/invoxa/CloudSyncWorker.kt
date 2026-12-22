@@ -96,6 +96,14 @@ class CloudSyncWorker(
 object SyncScheduler {
     private const val UNIQUE_SYNC = "r-billing-periodic-cloud-sync"
 
+    fun requestNow(context: Context) {
+        val request = OneTimeWorkRequestBuilder<CloudSyncWorker>()
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .build()
+        WorkManager.getInstance(context.applicationContext)
+            .enqueueUniqueWork("r-billing-cloud-sync-now", ExistingWorkPolicy.REPLACE, request)
+    }
+
     fun schedule(context: Context) {
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
