@@ -41,17 +41,20 @@ jobs:
           yes | "$SDKMANAGER" --licenses >/dev/null || true
           "$SDKMANAGER" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 
-      # TEMPORARILY DISABLED: emulator setup and launch testing will be restored
-      # after the Debug and signed Release APK builds are successful.
-      # - name: Install Android emulator packages
-      #   run: sdkmanager --install "emulator" "system-images;android-35;google_apis;x86_64"
-      # - name: Inspect emulator / KVM
-      #   run: test -x "${ANDROID_HOME}/emulator/emulator"
-      # - name: Install and launch on Android emulator
-      #   uses: reactivecircus/android-emulator-runner@v2
-
-      - name: Build debug APK
-        run: gradle :app:assembleDebug
+      - name: Install and launch on Android 16 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          emulator-options: -no-window -no-audio -no-boot-anim
+          disable-animations: true
+          script: |
+            gradle :app:installDebug
+            adb shell am start -n com.rider.invoxa/.MainActivity
+            sleep 10
+            adb shell pidof com.rider.invoxa
 
       - name: Build signed release APK
         if: github.event_name == 'push'
