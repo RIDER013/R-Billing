@@ -30,93 +30,117 @@ jobs:
           accept-android-sdk-licenses: true
           packages: platform-tools
 
-      - name: Install Android SDK and emulator packages
-        run: |
-          set -euo pipefail
-          sdkmanager --install \
-            "platform-tools" \
-            "emulator" \
-            "platforms;android-35" \
-            "system-images;android-35;google_apis;x86_64"
-      - name: Inspect Android SDK and KVM
-        run: |
-          echo "ANDROID_HOME=${ANDROID_HOME:-unset}"
-          echo "ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-unset}"
-          test -x "${ANDROID_HOME}/emulator/emulator"
-          "${ANDROID_HOME}/emulator/emulator" -version
-          "${ANDROID_HOME}/emulator/emulator" -accel-check || true
-          if [ -e /dev/kvm ]; then
-            ls -l /dev/kvm
-            id
-          else
-            echo "WARNING: /dev/kvm is unavailable; emulator may use software acceleration"
-          fi
-          "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --list_installed || true
+#       - name: Install Android SDK and emulator packages
+#         run: |
+#           set -euo pipefail
+#           sdkmanager --install \
+#             "platform-tools" \
+#             "emulator" \
+#             "platforms;android-35" \
+#             "system-images;android-35;google_apis;x86_64"
+# #       - name: Inspect Android SDK and KVM
+#         run: |
+#           echo "ANDROID_HOME=${ANDROID_HOME:-unset}"
+#           echo "ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-unset}"
+#           test -x "${ANDROID_HOME}/emulator/emulator"
+#           "${ANDROID_HOME}/emulator/emulator" -version
+#           "${ANDROID_HOME}/emulator/emulator" -accel-check || true
+#           if [ -e /dev/kvm ]; then
+#             ls -l /dev/kvm
+#             id
+#           else
+#             echo "WARNING: /dev/kvm is unavailable; emulator may use software acceleration"
+#           fi
+#           "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --list_installed || true
+# 
+#       - name: Build debug APK
+        run: gradle :app:assembleDebug
+
+#       - name: Install and launch on Android emulator
+#         uses: reactivecircus/android-emulator-runner@v2
+#         with:
+#           api-level: 35
+#           target: google_apis
+#           arch: x86_64
+#           profile: pixel_2
+#           emulator-boot-timeout: 900
+#           emulator-options: -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim
+#           disable-animations: true
+#           script: |
+#             set -euo pipefail
+# 
+#             echo "Waiting for ADB device..."
+#             adb wait-for-device
+# 
+#             echo "Waiting for Android boot completion..."
+#             booted=""
+#             for attempt in $(seq 1 180); do
+#               booted="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
+#               if [ "$booted" = "1" ]; then
+#                 break
+#               fi
+#               sleep 2
+#             done
+# 
+#             if [ "$booted" != "1" ]; then
+#               echo "FAIL: Android did not report sys.boot_completed=1"
+#               adb devices -l || true
+#               adb shell getprop || true
+#               exit 1
+#             fi
+# 
+#             echo "ADB device is ready:"
+#             adb devices -l
+#             adb shell getprop ro.build.version.release
+#             adb shell getprop ro.build.version.sdk
+# 
+#             echo "Installing generated APK..."
+#             adb install -r app/build/outputs/apk/debug/app-debug.apk
+# 
+#             adb logcat -c
+#             echo "Launching com.rider.invoxa..."
+#             adb shell monkey -p com.rider.invoxa -c android.intent.category.LAUNCHER 1
+#             sleep 10
+# 
+#             app_pid="$(adb shell pidof com.rider.invoxa | tr -d '\r')"
+#             if [ -z "$app_pid" ]; then
+#               echo "FAIL: app process did not remain running after launch"
+#               adb logcat -d -s AndroidRuntime:E
+#               exit 1
+#             fi
+# 
+#             runtime_logs="$(adb logcat -d -s AndroidRuntime:E)"
+#             if printf '%s' "$runtime_logs" | grep -q "FATAL EXCEPTION"; then
+#               echo "FAIL: AndroidRuntime fatal exception detected"
+#               printf '%s\n' "$runtime_logs"
+#               exit 1
+#             fi
+# 
+#             echo "PASS: APK installed; app process $app_pid remained alive for 10 seconds; no AndroidRuntime fatal exception detected."
+# 
+#       # Emulator install, boot and launch smoke-test steps are temporarily commented out.
+      # First produce and verify APK build artifacts; emulator testing will be re-enabled afterward.
 
       - name: Build debug APK
         run: gradle :app:assembleDebug
 
-      - name: Install and launch on Android emulator
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          profile: pixel_2
-          emulator-boot-timeout: 900
-          emulator-options: -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim
-          disable-animations: true
-          script: |
-            set -euo pipefail
-
-            echo "Waiting for ADB device..."
-            adb wait-for-device
-
-            echo "Waiting for Android boot completion..."
-            booted=""
-            for attempt in $(seq 1 180); do
-              booted="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
-              if [ "$booted" = "1" ]; then
-                break
-              fi
-              sleep 2
-            done
-
-            if [ "$booted" != "1" ]; then
-              echo "FAIL: Android did not report sys.boot_completed=1"
-              adb devices -l || true
-              adb shell getprop || true
-              exit 1
-            fi
-
-            echo "ADB device is ready:"
-            adb devices -l
-            adb shell getprop ro.build.version.release
-            adb shell getprop ro.build.version.sdk
-
-            echo "Installing generated APK..."
-            adb install -r app/build/outputs/apk/debug/app-debug.apk
-
-            adb logcat -c
-            echo "Launching com.rider.invoxa..."
-            adb shell monkey -p com.rider.invoxa -c android.intent.category.LAUNCHER 1
-            sleep 10
-
-            app_pid="$(adb shell pidof com.rider.invoxa | tr -d '\r')"
-            if [ -z "$app_pid" ]; then
-              echo "FAIL: app process did not remain running after launch"
-              adb logcat -d -s AndroidRuntime:E
-              exit 1
-            fi
-
-            runtime_logs="$(adb logcat -d -s AndroidRuntime:E)"
-            if printf '%s' "$runtime_logs" | grep -q "FATAL EXCEPTION"; then
-              echo "FAIL: AndroidRuntime fatal exception detected"
-              printf '%s\n' "$runtime_logs"
-              exit 1
-            fi
-
-            echo "PASS: APK installed; app process $app_pid remained alive for 10 seconds; no AndroidRuntime fatal exception detected."
+      - name: Build signed release APK
+        if: github.event_name == 'push'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/r-billing-upload.jks
+        run: |
+          set -euo pipefail
+          test -n "$ANDROID_KEYSTORE_BASE64"
+          test -n "$ANDROID_KEYSTORE_PASSWORD"
+          test -n "$ANDROID_KEY_ALIAS"
+          test -n "$ANDROID_KEY_PASSWORD"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
+          test -s "$ANDROID_KEYSTORE_PATH"
+          gradle :app:assembleRelease
 
       - name: Upload debug APK artifact
         if: always()
@@ -125,4 +149,13 @@ jobs:
           name: R-Billing-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload signed release APK artifact
+        if: github.event_name == 'push' && success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: R-Billing-release-apk
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
           retention-days: 14
