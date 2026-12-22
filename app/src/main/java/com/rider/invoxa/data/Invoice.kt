@@ -1,5 +1,6 @@
 package com.rider.invoxa.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -30,5 +31,5 @@ data class Invoice(
     val notes: String = "",
     val status: String = "UNPAID",
     val createdAt: Long = System.currentTimeMillis(),
-    val paidPaise: Long = 0
+    @ColumnInfo(defaultValue = "0") val paidPaise: Long = 0
 )
