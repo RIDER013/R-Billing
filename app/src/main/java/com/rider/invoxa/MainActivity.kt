@@ -104,8 +104,9 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
         pendingRazorpayAmountPaise = 0L
         lifecycleScope.launch {
             try {
-                require(invoiceId != null && amount > 0L && paymentId.orEmpty().isNotBlank() &&
-                    orderId.isNotBlank() && signature.isNotBlank()) { "Payment response is incomplete; invoice was not marked paid." }
+                require(paymentId.orEmpty().isNotBlank() && orderId.isNotBlank() && signature.isNotBlank()) {
+                    "Payment response is incomplete; invoice was not marked paid."
+                }
                 val user = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser
                     ?: error("Sign in again to verify this payment.")
                 val token = user.getIdToken(false).await().token ?: error("Could not get Firebase login token")
@@ -117,9 +118,14 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
                     "Payment is not server-verified as captured. Do not record it as received."
                 }
                 val verifiedInvoiceId = verified.optString("invoiceId").toLongOrNull()
+                    ?: error("Verified payment response did not include a valid invoice ID.")
                 val verifiedAmountPaise = verified.optLong("amountPaise", -1L)
-                require(verifiedInvoiceId == invoiceId && verifiedAmountPaise == amount && verifiedAmountPaise > 0L) {
-                    "Server-verified payment details do not match the pending invoice and amount."
+                require(verifiedAmountPaise > 0L) { "Server-verified payment amount is invalid." }
+                if (invoiceId != null) require(verifiedInvoiceId == invoiceId) {
+                    "Server-verified payment belongs to a different invoice."
+                }
+                if (amount > 0L) require(verifiedAmountPaise == amount) {
+                    "Server-verified payment amount differs from the pending checkout amount."
                 }
                 val db = com.rider.invoxa.data.AppDatabase.getInstance(applicationContext)
                 db.withTransaction {
