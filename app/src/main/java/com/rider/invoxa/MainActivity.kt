@@ -242,7 +242,6 @@ private fun BillingApp(db: AppDatabase) {
                                             }) { Text("Delete") }
                                         }
                                     }
-                                    }
                                 }
                             }
                         }
