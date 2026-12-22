@@ -827,7 +827,7 @@ private fun CloudAccountScreen(context: Context, db: AppDatabase, onBack: () -> 
     var password by rememberSaveable { mutableStateOf("") }
     var currentUser by remember { mutableStateOf(auth.currentUser) }
     var busy by remember { mutableStateOf(false) }
-    var conflict by remember { mutableStateOf(false) }
+    var conflict by remember { mutableStateOf(auth.currentUser?.uid?.let { context.getSharedPreferences("cloud_sync", 0).getBoolean("conflict_$it", false) } ?: false) }
     var status by remember { mutableStateOf("Sign in or create an account to use cloud backup and sync.") }
 
     suspend fun uploadLocal(userId: String, payload: String, expectedRemoteHash: String? = null) {
