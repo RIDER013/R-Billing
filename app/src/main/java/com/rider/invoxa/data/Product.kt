@@ -11,5 +11,6 @@ data class Product(
     val unit: String = "pcs",
     val stockQuantity: Double = 0.0,
     val lowStockThreshold: Double = 5.0,
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = System.currentTimeMillis(),
+    val barcode: String = ""
 )

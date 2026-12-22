@@ -24,6 +24,7 @@ import java.util.Locale
 internal fun ProductEditor(existing: Product?, onCancel: () -> Unit, onSave: (Product) -> Unit) {
     var name by rememberSaveable(existing?.id) { mutableStateOf(existing?.name.orEmpty()) }
     var sku by rememberSaveable(existing?.id) { mutableStateOf(existing?.sku.orEmpty()) }
+    var barcode by rememberSaveable(existing?.id) { mutableStateOf(existing?.barcode.orEmpty()) }
     var unit by rememberSaveable(existing?.id) { mutableStateOf(existing?.unit ?: "pcs") }
     var stock by rememberSaveable(existing?.id) { mutableStateOf(existing?.stockQuantity?.toString() ?: "0") }
     var threshold by rememberSaveable(existing?.id) { mutableStateOf(existing?.lowStockThreshold?.toString() ?: "5") }
@@ -35,10 +36,11 @@ internal fun ProductEditor(existing: Product?, onCancel: () -> Unit, onSave: (Pr
         Text(if (existing == null) "Add product" else "Edit product", style = MaterialTheme.typography.titleLarge)
         OutlinedTextField(name, { name = it }, label = { Text("Product name *") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(sku, { sku = it }, label = { Text("SKU / code") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(barcode, { barcode = it }, label = { Text("Barcode") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(unit, { unit = it }, label = { Text("Unit (pcs, kg, box...)") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(stock, { stock = it }, label = { Text("Current stock") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(threshold, { threshold = it }, label = { Text("Low-stock alert level") }, modifier = Modifier.fillMaxWidth())
-        Button(onClick = { onSave(Product(existing?.id ?: 0L, name.trim(), sku.trim(), unit.trim(), stockValue!!, thresholdValue!!)) }, enabled = valid, modifier = Modifier.fillMaxWidth()) { Text("Save product") }
+        Button(onClick = { onSave(Product(existing?.id ?: 0L, name.trim(), sku.trim(), unit.trim(), stockValue!!, thresholdValue!!, barcode = barcode.trim())) }, enabled = valid, modifier = Modifier.fillMaxWidth()) { Text("Save product") }
         TextButton(onClick = onCancel) { Text("Cancel") }
     }
 }
@@ -74,7 +76,7 @@ internal fun InventoryScreen(
             Card(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                 Column(Modifier.padding(10.dp)) {
                     Text(product.name, style = MaterialTheme.typography.titleMedium)
-                    Text("SKU: ${product.sku.ifBlank { "—" }}")
+                    Text("SKU: ${product.sku.ifBlank { "—" }} • Barcode: ${product.barcode.ifBlank { "—" }}")
                     Text("Stock: ${product.stockQuantity} ${product.unit} • Alert at: ${product.lowStockThreshold}")
                     Text("Sold on invoices: ${salesSummary.firstOrNull { it.productId == product.id }?.soldQuantity ?: 0.0} ${product.unit}")
                     if (low) Text("LOW STOCK", color = MaterialTheme.colorScheme.error)
