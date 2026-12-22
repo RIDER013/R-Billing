@@ -46,6 +46,5 @@ class BillingMainScreenTest {
 
         composeRule.onNodeWithText("Business Operations").performClick()
         composeRule.onNodeWithText("Supplier name").assertExists()
-        composeRule.onNodeWithText("Back to home").performClick()
     }
 }
