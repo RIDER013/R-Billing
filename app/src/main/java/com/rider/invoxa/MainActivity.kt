@@ -811,11 +811,37 @@ private suspend fun restoreBackup(context: Context, db: AppDatabase, uri: Uri) {
     require(purchases.all { it.id > 0L && it.purchaseNumber.isNotBlank() && it.totalPaise >= 0L && it.paidPaise in 0L..it.totalPaise && (it.supplierId == null || suppliers.any { s -> s.id == it.supplierId }) }) { "Invalid purchases in backup" }
     require(purchases.map { it.id }.distinct().size == purchases.size && purchases.map { it.purchaseNumber }.distinct().size == purchases.size) { "Duplicate purchase records" }
     require(purchaseItems.all { it.id > 0L && purchases.any { p -> p.id == it.purchaseInvoiceId } && (it.productId == null || it.productId in productIds) && it.description.isNotBlank() && it.quantity.isFinite() && it.quantity > 0 && it.unitPricePaise >= 0 && it.lineTotalPaise >= 0 }) { "Invalid purchase items" }
+    require(purchaseItems.map { it.id }.distinct().size == purchaseItems.size) { "Duplicate purchase item IDs" }
+    require(purchases.all { purchase ->
+        val rows = purchaseItems.filter { it.purchaseInvoiceId == purchase.id }
+        rows.isNotEmpty() && runCatching {
+            val subtotal = rows.fold(0L) { sum, item -> Math.addExact(sum, item.lineTotalPaise) }
+            val total = Math.subtractExact(Math.addExact(subtotal, purchase.taxPaise), purchase.discountPaise)
+            subtotal == purchase.subtotalPaise && total == purchase.totalPaise
+        }.getOrDefault(false)
+    }) { "Purchase totals do not match purchase line items" }
+    require(purchaseItems.all { item ->
+        runCatching { BigDecimal.valueOf(item.quantity).multiply(BigDecimal.valueOf(item.unitPricePaise)).setScale(0, RoundingMode.HALF_UP).longValueExact() == item.lineTotalPaise }.getOrDefault(false)
+    }) { "Purchase line total does not match quantity and unit cost" }
     require(expenses.all { it.id > 0L && it.title.isNotBlank() && it.amountPaise > 0L } && expenses.map { it.id }.distinct().size == expenses.size) { "Invalid expenses in backup" }
     require(quotations.all { it.id > 0L && it.quotationNumber.isNotBlank() && it.totalPaise >= 0L && (it.customerId == null || it.customerId in customerIds) } && quotations.map { it.id }.distinct().size == quotations.size && quotations.map { it.quotationNumber }.distinct().size == quotations.size) { "Invalid quotations in backup" }
     require(quotationItems.all { it.id > 0L && quotations.any { q -> q.id == it.quotationId } && it.description.isNotBlank() && it.quantity.isFinite() && it.quantity > 0 && it.unitPricePaise >= 0 && it.lineTotalPaise >= 0 }) { "Invalid quotation items" }
+    require(quotationItems.map { it.id }.distinct().size == quotationItems.size) { "Duplicate quotation item IDs" }
+    require(quotations.all { quotation ->
+        val rows = quotationItems.filter { it.quotationId == quotation.id }
+        rows.isNotEmpty() && runCatching {
+            val subtotal = rows.fold(0L) { sum, item -> Math.addExact(sum, item.lineTotalPaise) }
+            val total = Math.subtractExact(Math.addExact(subtotal, quotation.taxPaise), quotation.discountPaise)
+            subtotal == quotation.subtotalPaise && total == quotation.totalPaise
+        }.getOrDefault(false)
+    }) { "Quotation totals do not match quotation line items" }
+    require(quotationItems.all { item ->
+        runCatching { BigDecimal.valueOf(item.quantity).multiply(BigDecimal.valueOf(item.unitPricePaise)).setScale(0, RoundingMode.HALF_UP).longValueExact() == item.lineTotalPaise }.getOrDefault(false)
+    }) { "Quotation line total does not match quantity and unit price" }
     require(challans.all { it.id > 0L && it.challanNumber.isNotBlank() && (it.customerId == null || it.customerId in customerIds) } && challans.map { it.id }.distinct().size == challans.size && challans.map { it.challanNumber }.distinct().size == challans.size) { "Invalid delivery challans in backup" }
     require(challanItems.all { it.id > 0L && challans.any { c -> c.id == it.challanId } && it.description.isNotBlank() && it.quantity.isFinite() && it.quantity > 0 }) { "Invalid delivery challan items" }
+    require(challanItems.map { it.id }.distinct().size == challanItems.size) { "Duplicate delivery challan item IDs" }
+    require(challans.all { challan -> challanItems.any { it.challanId == challan.id } }) { "Delivery challan has no items" }
     val profile = root.optJSONObject("businessProfile")
     if (profile != null) {
         context.getSharedPreferences("business_profile", 0).edit()
