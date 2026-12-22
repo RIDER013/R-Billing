@@ -19,6 +19,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -202,6 +203,13 @@ class BillingDatabaseFeatureTest {
             val convertedInvoiceId = com.rider.invoxa.data.convertQuotationToInvoice(db, quotationId)
             assertEquals("Service", db.invoiceDao().getWithItems(convertedInvoiceId)!!.items.first().description)
             assertEquals(convertedInvoiceId, ops.getQuotationById(quotationId)?.convertedInvoiceId)
+            val convertedEditBlocked = runCatching {
+                ops.updateQuotationWithItems(
+                    ops.getQuotationById(quotationId)!!.copy(notes = "Must not change after conversion"),
+                    ops.getQuotationItems(quotationId)
+                )
+            }
+            assertTrue(convertedEditBlocked.isFailure)
             assertEquals(113000L, db.invoiceDao().getById(convertedInvoiceId)?.totalPaise)
             assertEquals(2, db.invoiceDao().getWithItems(convertedInvoiceId)!!.items.size)
             ops.clearQuotationInvoiceReferences(convertedInvoiceId)
@@ -270,6 +278,23 @@ class BillingDatabaseFeatureTest {
             )
             assertEquals(13.0, db.productDao().getById(productId)!!.stockQuantity, 0.0001)
             assertEquals("Updated stock", ops.getPurchaseItems(purchaseId).single().description)
+
+            // If the old received quantity can no longer be reversed, the edit must fail
+            // without changing the purchase rows or applying any replacement stock.
+            db.productDao().update(db.productDao().getById(productId)!!.copy(stockQuantity = 1.0))
+            val rejectedPurchaseEdit = runCatching {
+                updatePurchaseWithInventory(
+                    db,
+                    ops.observePurchases().first().single().copy(subtotalPaise = 6000, totalPaise = 6000),
+                    listOf(com.rider.invoxa.data.PurchaseItem(
+                        purchaseInvoiceId = purchaseId, productId = productId, description = "Unsafe replacement",
+                        quantity = 4.0, unitPricePaise = 1500, lineTotalPaise = 6000
+                    ))
+                )
+            }
+            assertTrue(rejectedPurchaseEdit.isFailure)
+            assertEquals("Updated stock", ops.getPurchaseItems(purchaseId).single().description)
+            assertEquals(1.0, db.productDao().getById(productId)!!.stockQuantity, 0.0001)
 
             val quotationId = ops.addQuotationWithItems(
                 com.rider.invoxa.data.Quotation(
