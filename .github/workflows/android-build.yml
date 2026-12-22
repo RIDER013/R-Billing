@@ -94,7 +94,6 @@ jobs:
           emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -no-snapshot-load -no-snapshot-save -gpu swiftshader_indirect -memory 4096 -cores 2
           emulator-boot-timeout: 1800
           disable-animations: true
-          disable-linux-hw-accel: true
           script: bash .github/scripts/emulator-smoke-test.sh
       - name: Collect emulator diagnostics
         if: always()
