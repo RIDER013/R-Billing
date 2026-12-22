@@ -199,7 +199,7 @@ class BillingDatabaseFeatureTest {
             assertEquals(2, ops.getQuotationItems(quotationId).size)
             assertEquals("Service", ops.getQuotationItems(quotationId).first().description)
             val convertedInvoiceId = com.rider.invoxa.data.convertQuotationToInvoice(db, quotationId)
-            assertEquals("Service", db.invoiceDao().getWithItems(convertedInvoiceId)!!.items.single().description)
+            assertEquals("Service", db.invoiceDao().getWithItems(convertedInvoiceId)!!.items.first().description)
             assertEquals(convertedInvoiceId, ops.getQuotationById(quotationId)?.convertedInvoiceId)
             assertEquals(113000L, db.invoiceDao().getById(convertedInvoiceId)?.totalPaise)
             assertEquals(2, db.invoiceDao().getWithItems(convertedInvoiceId)!!.items.size)
