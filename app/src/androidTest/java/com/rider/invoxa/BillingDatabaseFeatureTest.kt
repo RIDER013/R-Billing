@@ -144,4 +144,60 @@ class BillingDatabaseFeatureTest {
             db.close()
         }
     }
+    @Test
+    fun businessOperationsModulesPersistAndRestore() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val customerId = db.customerDao().insert(Customer(name = "Operations customer"))
+            val productId = db.productDao().insert(Product(name = "Operations stock", stockQuantity = 4.0))
+            val ops = db.businessOperationsDao()
+
+            val supplierId = ops.insertSupplier(com.rider.invoxa.data.Supplier(name = "RIDER Supplier", phone = "9000000000"))
+            val expenseId = ops.insertExpense(com.rider.invoxa.data.Expense(title = "Rent", category = "Office", amountPaise = 250000))
+            val purchaseId = ops.addPurchaseWithItems(
+                com.rider.invoxa.data.PurchaseInvoice(purchaseNumber = "PUR-QA-001", supplierId = supplierId, subtotalPaise = 50000, totalPaise = 50000),
+                listOf(com.rider.invoxa.data.PurchaseItem(purchaseInvoiceId = 0, productId = productId, description = "Operations stock", quantity = 2.0, unitPricePaise = 25000, lineTotalPaise = 50000))
+            )
+            val quotationId = ops.addQuotationWithItems(
+                com.rider.invoxa.data.Quotation(quotationNumber = "QT-QA-001", customerId = customerId, subtotalPaise = 90000, totalPaise = 90000),
+                listOf(com.rider.invoxa.data.QuotationItem(quotationId = 0, description = "Service", quantity = 3.0, unitPricePaise = 30000, lineTotalPaise = 90000))
+            )
+            val challanId = ops.addChallanWithItems(
+                com.rider.invoxa.data.DeliveryChallan(challanNumber = "DC-QA-001", customerId = customerId),
+                listOf(com.rider.invoxa.data.DeliveryChallanItem(challanId = 0, description = "Delivered goods", quantity = 2.0))
+            )
+
+            assertEquals(1, ops.observeSuppliers().first().size)
+            assertEquals(1, ops.observePurchases().first().size)
+            assertEquals(50000L, ops.observePurchaseTotalPaise().first())
+            assertEquals(1, ops.observeExpenses().first().size)
+            assertEquals(250000L, ops.observeExpenseTotalPaise().first())
+            assertEquals(1, ops.observeQuotations().first().size)
+            assertEquals(1, ops.observeChallans().first().size)
+            assertEquals("Service", ops.getQuotationItems(quotationId).single().description)
+            assertEquals("Delivered goods", ops.getChallanItems(challanId).single().description)
+            assertEquals("Operations stock", ops.getPurchaseItems(purchaseId).single().description)
+
+            ops.deleteAllPurchaseItems(); ops.deleteAllPurchases()
+            ops.deleteAllQuotationItems(); ops.deleteAllQuotations()
+            ops.deleteAllChallanItems(); ops.deleteAllChallans()
+            ops.deleteAllExpenses(); ops.deleteAllSuppliers()
+            assertEquals(0, ops.observeSuppliers().first().size)
+            assertEquals(0, ops.observePurchases().first().size)
+            assertEquals(0, ops.observeExpenses().first().size)
+            assertEquals(0, ops.observeQuotations().first().size)
+            assertEquals(0, ops.observeChallans().first().size)
+
+            ops.restoreSuppliers(listOf(com.rider.invoxa.data.Supplier(id = supplierId, name = "RIDER Supplier")))
+            ops.restoreExpenses(listOf(com.rider.invoxa.data.Expense(id = expenseId, title = "Rent", amountPaise = 250000)))
+            assertEquals("RIDER Supplier", ops.observeSuppliers().first().single().name)
+            assertEquals(250000L, ops.observeExpenseTotalPaise().first())
+        } finally {
+            db.close()
+        }
+    }
+
 }
