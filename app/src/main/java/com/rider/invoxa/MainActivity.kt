@@ -67,6 +67,9 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
                     JSONObject().put("amountPaise", amountPaise).put("invoiceId", invoiceId.toString()))
                 val orderId = order.getString("orderId")
                 val keyId = order.getString("keyId")
+                require(order.getLong("amount") == amountPaise && order.optString("currency") == "INR") {
+                    "Payment server returned an order with a different amount or currency."
+                }
                 pendingRazorpayInvoiceId = invoiceId
                 pendingRazorpayAmountPaise = amountPaise
                 val options = JSONObject()
