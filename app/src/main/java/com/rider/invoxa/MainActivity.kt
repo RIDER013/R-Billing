@@ -481,6 +481,7 @@ private suspend fun createBackup(context: Context, db: AppDatabase): String {
     val invoiceRows = db.invoiceDao().observeAll()
     val customerList = customers.first()
     val invoiceList = invoiceRows.first()
+    val productList = db.productDao().observeAll().first()
     val prefs = context.getSharedPreferences("business_profile", 0)
     val profile = JSONObject().put("name", prefs.getString("name", "")).put("address", prefs.getString("address", ""))
         .put("phone", prefs.getString("phone", "")).put("gstin", prefs.getString("gstin", ""))
@@ -489,6 +490,12 @@ private suspend fun createBackup(context: Context, db: AppDatabase): String {
     customerList.forEach { c ->
         cArray.put(JSONObject().put("id", c.id).put("name", c.name).put("phone", c.phone).put("email", c.email)
             .put("address", c.address).put("taxNumber", c.taxNumber).put("createdAt", c.createdAt))
+    }
+    val pArray = JSONArray()
+    productList.forEach { product ->
+        pArray.put(JSONObject().put("id", product.id).put("name", product.name).put("sku", product.sku)
+            .put("unit", product.unit).put("stockQuantity", product.stockQuantity)
+            .put("lowStockThreshold", product.lowStockThreshold).put("updatedAt", product.updatedAt))
     }
     val iArray = JSONArray()
     invoiceList.forEach { inv ->
@@ -501,7 +508,7 @@ private suspend fun createBackup(context: Context, db: AppDatabase): String {
             .put("taxPaise", inv.taxPaise).put("discountPaise", inv.discountPaise).put("totalPaise", inv.totalPaise)
             .put("notes", inv.notes).put("status", inv.status).put("createdAt", inv.createdAt).put("paidPaise", inv.paidPaise).put("items", rows))
     }
-    return root.put("customers", cArray).put("invoices", iArray).toString(2)
+    return root.put("customers", cArray).put("invoices", iArray).put("products", pArray).toString(2)
 }
 
 private suspend fun restoreBackup(context: Context, db: AppDatabase, uri: Uri) {
@@ -513,6 +520,15 @@ private suspend fun restoreBackup(context: Context, db: AppDatabase, uri: Uri) {
     for (i in 0 until ca.length()) {
         val o = ca.getJSONObject(i)
         customers += Customer(o.getLong("id"), o.getString("name"), o.optString("phone"), o.optString("email"), o.optString("address"), o.optString("taxNumber"), o.optLong("createdAt"))
+    }
+    val products = mutableListOf<Product>()
+    val productArray = root.optJSONArray("products")
+    if (productArray != null) {
+        for (i in 0 until productArray.length()) {
+            val o = productArray.getJSONObject(i)
+            products += Product(o.getLong("id"), o.getString("name"), o.optString("sku"), o.optString("unit", "pcs"),
+                o.optDouble("stockQuantity"), o.optDouble("lowStockThreshold", 5.0), o.optLong("updatedAt"))
+        }
     }
     val invoices = mutableListOf<Invoice>()
     val items = mutableListOf<InvoiceItem>()
@@ -541,6 +557,7 @@ private suspend fun restoreBackup(context: Context, db: AppDatabase, uri: Uri) {
     }
     db.withTransaction {
         db.customerDao().restoreAll(customers)
+        db.productDao().restoreAll(products)
         invoices.forEach { db.invoiceDao().deleteItemsForInvoice(it.id) }
         db.invoiceDao().restoreInvoices(invoices)
         db.invoiceDao().restoreItems(items)
