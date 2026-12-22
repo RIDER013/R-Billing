@@ -65,6 +65,7 @@ class BillingDatabaseFeatureTest {
             assertEquals(2, saved!!.items.size)
             assertEquals(34400L, saved.invoice.totalPaise)
             assertEquals(8.0, db.productDao().getById(productId)!!.stockQuantity, 0.0001)
+            assertEquals(2.0, db.productDao().observeSalesSummary().first().single { it.productId == productId }.soldQuantity, 0.0001)
 
             // Stock is deducted on create, restored/reapplied on edit, and restored on delete.
             saveInvoiceWithInventory(
@@ -73,6 +74,7 @@ class BillingDatabaseFeatureTest {
                 listOf(InvoiceItem(invoiceId = invoiceId, description = "QA product", quantity = 3.0, unitPricePaise = 10000, lineTotalPaise = 30000, productId = productId))
             )
             assertEquals(7.0, db.productDao().getById(productId)!!.stockQuantity, 0.0001)
+            assertEquals(3.0, db.productDao().observeSalesSummary().first().single { it.productId == productId }.soldQuantity, 0.0001)
 
             db.invoiceDao().update(saved.invoice.copy(paidPaise = 12000, status = "PARTIAL"))
             assertEquals(12000L, db.invoiceDao().observePaidPaise().first())
@@ -111,6 +113,7 @@ class BillingDatabaseFeatureTest {
             deleteInvoiceAndRestoreInventory(db, invoiceId)
             assertNull(db.invoiceDao().getWithItems(invoiceId))
             assertEquals(15.0, db.productDao().getById(productId)!!.stockQuantity, 0.0001)
+            assertEquals(0, db.productDao().observeSalesSummary().first().size)
             assertEquals(0, db.paymentDao().getForInvoice(invoiceId).size)
 
             // Customer deletion must preserve invoice and clear its customer link.
