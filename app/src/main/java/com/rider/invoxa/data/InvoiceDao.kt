@@ -26,12 +26,23 @@ interface InvoiceDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertItems(items: List<InvoiceItem>)
 
+    @Query("DELETE FROM invoice_items WHERE invoiceId = :invoiceId")
+    suspend fun deleteItemsForInvoice(invoiceId: Long)
+
     @Transaction
     suspend fun insertInvoiceWithItems(invoice: Invoice, items: List<InvoiceItem>): Long {
         require(items.isNotEmpty()) { "Invoice must contain at least one item" }
         val invoiceId = insert(invoice)
         insertItems(items.map { it.copy(id = 0, invoiceId = invoiceId) })
         return invoiceId
+    }
+
+    @Transaction
+    suspend fun updateInvoiceWithItems(invoice: Invoice, items: List<InvoiceItem>) {
+        require(items.isNotEmpty()) { "Invoice must contain at least one item" }
+        update(invoice)
+        deleteItemsForInvoice(invoice.id)
+        insertItems(items.map { it.copy(id = 0, invoiceId = invoice.id) })
     }
 
     @Update
@@ -42,6 +53,9 @@ interface InvoiceDao {
 
     @Query("SELECT * FROM invoices ORDER BY issueDate DESC, id DESC")
     fun observeAll(): Flow<List<Invoice>>
+
+    @Query("SELECT * FROM invoices WHERE customerId = :customerId ORDER BY issueDate DESC, id DESC")
+    fun observeForCustomer(customerId: Long): Flow<List<Invoice>>
 
     @Query("SELECT * FROM invoices WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): Invoice?
@@ -64,4 +78,10 @@ interface InvoiceDao {
 
     @Query("SELECT COALESCE(SUM(totalPaise), 0) FROM invoices")
     fun observeTotalPaise(): Flow<Long>
+
+    @Query("SELECT COALESCE(SUM(paidPaise), 0) FROM invoices")
+    fun observePaidPaise(): Flow<Long>
+
+    @Query("SELECT COALESCE(SUM(MAX(totalPaise - paidPaise, 0)), 0) FROM invoices")
+    fun observeOutstandingPaise(): Flow<Long>
 }
