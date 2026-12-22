@@ -25,6 +25,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.room.withTransaction
 import com.rider.invoxa.data.*
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import org.json.JSONArray
@@ -470,6 +472,18 @@ private fun InvoiceEditor(
     var dueText by rememberSaveable(existing?.id) { mutableStateOf(existing?.dueDate?.let { dateText(it) }.orEmpty()) }
     var notes by rememberSaveable(existing?.id) { mutableStateOf(existing?.notes.orEmpty()) }
     var items by remember(existing?.id, initialItems) { mutableStateOf(if (initialItems.isNotEmpty()) initialItems.map { DraftItem(it.description, it.quantity.toString(), (it.unitPricePaise / 100.0).toString(), it.productId) } else listOf(DraftItem())) }
+    var scanMessage by remember { mutableStateOf("") }
+    val barcodeScanner = rememberLauncherForActivityResult(ScanContract()) { result ->
+        val code = result.contents
+        if (code != null) {
+            val product = products.firstOrNull { it.barcode.equals(code, true) || it.sku.equals(code, true) }
+            if (product == null) scanMessage = "No product matches barcode: $code"
+            else {
+                items = items + DraftItem(description = product.name, quantity = "1", price = "", productId = product.id)
+                scanMessage = "Added ${product.name}; enter its selling price."
+            }
+        }
+    }
     LaunchedEffect(existing?.id) {
         if (existing != null && existing.id > 0L) {
             val old = loadItems(existing.id)
@@ -528,6 +542,8 @@ private fun InvoiceEditor(
             }
         }
         OutlinedButton(onClick = { items = items + DraftItem() }, modifier = Modifier.fillMaxWidth()) { Text("Add item") }
+        OutlinedButton(onClick = { scanMessage = ""; barcodeScanner.launch(ScanOptions().setPrompt("Scan product barcode").setBeepEnabled(false).setOrientationLocked(false)) }, modifier = Modifier.fillMaxWidth()) { Text("Scan barcode / POS add item") }
+        if (scanMessage.isNotBlank()) Text(scanMessage, style = MaterialTheme.typography.bodySmall)
         OutlinedTextField(taxText, { taxText = it }, label = { Text("GST / Tax %") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(discountText, { discountText = it }, label = { Text("Discount ₹") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(dueText, { dueText = it }, label = { Text("Due date (yyyy-MM-dd)") }, modifier = Modifier.fillMaxWidth())
@@ -663,7 +679,7 @@ private suspend fun createBackup(context: Context, db: AppDatabase): String {
     productList.forEach { product ->
         pArray.put(JSONObject().put("id", product.id).put("name", product.name).put("sku", product.sku)
             .put("unit", product.unit).put("stockQuantity", product.stockQuantity)
-            .put("lowStockThreshold", product.lowStockThreshold).put("updatedAt", product.updatedAt))
+            .put("lowStockThreshold", product.lowStockThreshold).put("updatedAt", product.updatedAt).put("barcode", product.barcode))
     }
     val iArray = JSONArray()
     invoiceList.forEach { inv ->
@@ -726,7 +742,7 @@ private suspend fun restoreBackup(context: Context, db: AppDatabase, uri: Uri) {
         for (i in 0 until productArray.length()) {
             val o = productArray.getJSONObject(i)
             products += Product(o.getLong("id"), o.getString("name"), o.optString("sku"), o.optString("unit", "pcs"),
-                o.optDouble("stockQuantity"), o.optDouble("lowStockThreshold", 5.0), o.optLong("updatedAt"))
+                o.optDouble("stockQuantity"), o.optDouble("lowStockThreshold", 5.0), o.optLong("updatedAt"), o.optString("barcode"))
         }
     }
     val invoices = mutableListOf<Invoice>()
