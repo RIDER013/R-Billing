@@ -76,6 +76,7 @@ private fun BillingApp(db: AppDatabase) {
     val invoices by db.invoiceDao().observeAll().collectAsState(initial = emptyList())
     val products by db.productDao().observeAll().collectAsState(initial = emptyList())
     val lowStockCount by db.productDao().observeLowStockCount().collectAsState(initial = 0)
+    val productSales by db.productDao().observeSalesSummary().collectAsState(initial = emptyList())
     val count by db.invoiceDao().observeCount().collectAsState(initial = 0)
     val billed by db.invoiceDao().observeTotalPaise().collectAsState(initial = 0L)
     val paid by db.invoiceDao().observePaidPaise().collectAsState(initial = 0L)
@@ -260,6 +261,7 @@ private fun BillingApp(db: AppDatabase) {
                 Screen.INVENTORY -> {
                     InventoryScreen(
                         products = products,
+                        salesSummary = productSales,
                         lowStockCount = lowStockCount,
                         onAdd = { productToEdit = null; screen = Screen.PRODUCT_FORM.name },
                         onEdit = { productToEdit = it.id; screen = Screen.PRODUCT_FORM.name },

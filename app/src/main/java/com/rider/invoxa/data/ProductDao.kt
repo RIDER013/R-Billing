@@ -9,6 +9,11 @@ import androidx.room.Update
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
+data class ProductSalesSummary(
+    val productId: Long,
+    val soldQuantity: Double
+)
+
 @Dao
 interface ProductDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
@@ -37,4 +42,7 @@ interface ProductDao {
 
     @Query("SELECT COUNT(*) FROM products WHERE stockQuantity <= lowStockThreshold")
     fun observeLowStockCount(): Flow<Int>
+
+    @Query("SELECT productId, COALESCE(SUM(quantity), 0.0) AS soldQuantity FROM invoice_items WHERE productId IS NOT NULL GROUP BY productId")
+    fun observeSalesSummary(): Flow<List<ProductSalesSummary>>
 }

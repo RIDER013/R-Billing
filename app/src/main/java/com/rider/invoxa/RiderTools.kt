@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import com.rider.invoxa.data.Customer
 import com.rider.invoxa.data.Invoice
 import com.rider.invoxa.data.Product
+import com.rider.invoxa.data.ProductSalesSummary
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -45,6 +46,7 @@ internal fun ProductEditor(existing: Product?, onCancel: () -> Unit, onSave: (Pr
 @Composable
 internal fun InventoryScreen(
     products: List<Product>,
+    salesSummary: List<ProductSalesSummary>,
     lowStockCount: Int,
     onAdd: () -> Unit,
     onEdit: (Product) -> Unit,
@@ -63,6 +65,7 @@ internal fun InventoryScreen(
                 Text("Products: " + products.size)
                 Text("Total stock units: " + products.sumOf { it.stockQuantity })
                 Text("Products needing restock: " + products.count { it.stockQuantity <= it.lowStockThreshold })
+                Text("Linked units sold: " + salesSummary.sumOf { it.soldQuantity })
                 Text("Stock value is not estimated because purchase-cost data is not stored.")
             }
         }
@@ -73,6 +76,7 @@ internal fun InventoryScreen(
                     Text(product.name, style = MaterialTheme.typography.titleMedium)
                     Text("SKU: ${product.sku.ifBlank { "—" }}")
                     Text("Stock: ${product.stockQuantity} ${product.unit} • Alert at: ${product.lowStockThreshold}")
+                    Text("Sold on invoices: ${salesSummary.firstOrNull { it.productId == product.id }?.soldQuantity ?: 0.0} ${product.unit}")
                     if (low) Text("LOW STOCK", color = MaterialTheme.colorScheme.error)
                     Row {
                         TextButton(onClick = { onEdit(product) }) { Text("Edit stock") }
