@@ -59,7 +59,7 @@ jobs:
           fi
           test -x "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null || true
-          "$SDKMANAGER" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0" "emulator" "system-images;android-36;google_apis;x86_64"
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0" "platforms;android-35" "emulator" "system-images;android-35;google_apis;x86_64"
       - name: Build debug APK
         id: build-debug
         run: gradle :app:assembleDebug
@@ -84,12 +84,12 @@ jobs:
             gradle :app:bundleRelease
             echo "release_signed=false" >> "$GITHUB_OUTPUT"
           fi
-      - name: Install and launch on Android 16 emulator
+      - name: Install and launch on Android 15 emulator
         uses: reactivecircus/android-emulator-runner@v2
         env:
           ANDROID_I_WANT_MY_TCG: yes
         with:
-          api-level: 36
+          api-level: 35
           target: google_apis
           arch: x86_64
           profile: pixel_2
