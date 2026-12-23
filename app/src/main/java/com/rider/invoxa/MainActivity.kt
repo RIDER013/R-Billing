@@ -412,7 +412,7 @@ private fun BillingApp(db: AppDatabase) {
                         (historyCustomerId == null || inv.customerId == historyCustomerId) &&
                             (inv.invoiceNumber.contains(invoiceQuery, true) || name.contains(invoiceQuery, true))
                     }
-                    LazyColumn(Modifier.weight(1f)) {
+                    LazyColumn(Modifier.fillMaxSize()) {
                         items(shown, key = { it.id }) { invoice ->
                             val customer = customers.firstOrNull { it.id == invoice.customerId }
                             val balance = (invoice.totalPaise - invoice.paidPaise).coerceAtLeast(0)
