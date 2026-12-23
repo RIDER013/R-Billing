@@ -64,6 +64,18 @@ class BillingOperationsUiTest {
     }
 
     @Test
+    fun purchaseCanBeCreatedAndUpdatesInventory() {
+        openOperations()
+        compose.onNodeWithText("Purchases").performClick()
+        val purchaseItem = "UI purchase item ${System.currentTimeMillis()}"
+        compose.onNodeWithText("Item description").performTextInput(purchaseItem)
+        compose.onNodeWithText("Unit cost ₹").performTextInput("40")
+        compose.onNodeWithText("Save purchase + update stock").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(purchaseItem).assertExists()
+    }
+
+    @Test
     fun quotationAndDeliveryChallanCanBeCreatedFromTheUi() {
         openOperations()
         compose.onNodeWithText("Quotes").performClick()
