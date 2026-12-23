@@ -58,7 +58,7 @@ jobs:
           script: |
             set -euo pipefail
             for attempt in $(seq 1 120); do
-              boot_state="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d \\r || true)"
+              boot_state="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
               if [ "$boot_state" = "1" ] && adb shell cmd package list packages >/dev/null 2>&1 && adb shell settings get global window_animation_scale >/dev/null 2>&1; then
                 echo "Android emulator system services are ready."
                 break
