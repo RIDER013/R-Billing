@@ -11,6 +11,11 @@ concurrency:
 
 jobs:
   emulator-test:
+    name: Android API ${{ matrix.api-level }} feature tests
+    strategy:
+      fail-fast: false
+      matrix:
+        api-level: [30, 35, 36]
     runs-on: ubuntu-24.04
     timeout-minutes: 70
     steps:
@@ -38,7 +43,7 @@ jobs:
             SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager -print -quit)"
           fi
           yes | "$SDKMANAGER" --licenses >/dev/null || true
-          "$SDKMANAGER" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0" "platforms;android-35" "emulator" "system-images;android-30;default;x86_64"
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0" "platforms;android-35" "emulator" "system-images;android-30;default;x86_64" "system-images;android-35;default;x86_64" "system-images;android-36;default;x86_64"
       - name: Build debug APK for emulator
         run: gradle :app:assembleDebug
       - name: Run Android 11 emulator feature tests
@@ -46,7 +51,7 @@ jobs:
         env:
           ANDROID_I_WANT_MY_TCG: yes
         with:
-          api-level: 30
+          api-level: ${{ matrix.api-level }}
           target: default
           arch: x86_64
           profile: pixel_2
