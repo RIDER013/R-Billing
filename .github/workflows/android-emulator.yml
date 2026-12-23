@@ -43,22 +43,24 @@ jobs:
             SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager -print -quit)"
           fi
           yes | "$SDKMANAGER" --licenses >/dev/null || true
-          "$SDKMANAGER" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0" "platforms;android-35" "emulator" "system-images;android-${{ matrix.api-level }};default;x86_64"
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-30" "platforms;android-35" "platforms;android-36" "build-tools;36.0.0" "emulator" "system-images;android-${{ matrix.api-level }};default;x86_64"
       - name: Build debug APK for emulator
         run: gradle :app:assembleDebug
+      - name: Release build daemon memory before emulator boot
+        run: gradle --stop
       - name: Run Android emulator feature tests
         uses: reactivecircus/android-emulator-runner@v2
         env:
-          ANDROID_I_WANT_MY_TCG: yes
+          ANDROID_EXPECTED_API_LEVEL: ${{ matrix.api-level }}
         with:
           api-level: ${{ matrix.api-level }}
           target: default
           arch: x86_64
           profile: pixel_2
-          cores: 4
-          ram-size: 4096M
+          cores: 2
+          ram-size: 3072M
           disk-size: 4096M
-          emulator-options: -no-window -gpu software -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
           emulator-boot-timeout: 1800
           disable-animations: true
           script: bash scripts/run-emulator-tests.sh
