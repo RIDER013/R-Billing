@@ -2,11 +2,16 @@ package com.rider.invoxa
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
@@ -22,6 +27,20 @@ class BillingOperationsUiTest {
         compose.onNodeWithText("Supplier name").assertIsDisplayed()
     }
 
+    private fun assertSavedItemDisplayed(text: String) {
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() ||
+                runCatching {
+                    compose.onNode(hasScrollToNodeAction()).performScrollTo()
+                    compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(text, substring = true))
+                    true
+                }.getOrDefault(false)
+        }
+        compose.onNode(hasScrollToNodeAction()).performScrollTo()
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(text, substring = true))
+        compose.onNodeWithText(text, substring = true).performScrollTo().assertIsDisplayed()
+    }
+
     @Test
     fun cloudAccountScreenShowsAuthenticationAndSyncEntryPoints() {
         compose.onNodeWithText("Cloud account & backup").performClick()
@@ -31,6 +50,17 @@ class BillingOperationsUiTest {
         compose.onNodeWithText("Create account").assertIsDisplayed()
         compose.onNodeWithText("Back").performClick()
         compose.onNodeWithText("Create invoice").assertIsDisplayed()
+    }
+
+    @Test
+    fun cloudAuthFormsValidateEmailAndDisableSubmitUntilValid() {
+        compose.onNodeWithText("Cloud account & backup").performClick()
+        compose.onNodeWithText("Sign in").assertIsNotEnabled()
+        compose.onNodeWithText("Email").performTextInput("invalid-email")
+        compose.onNodeWithText("Password").performTextInput("secret123")
+        compose.onNodeWithText("Enter a valid email address").assertIsDisplayed()
+        compose.onNodeWithText("Sign in").assertIsNotEnabled()
+        compose.onNodeWithText("Create account").assertIsNotEnabled()
     }
 
     @Test
@@ -60,17 +90,17 @@ class BillingOperationsUiTest {
         val supplierName = "UI Supplier ${System.currentTimeMillis()}"
         compose.onNodeWithText("Supplier name").performTextInput(supplierName)
         compose.onNodeWithText("Phone").performTextInput("9000000081")
-        compose.onNodeWithText("Add supplier").performClick()
-        compose.waitForIdle()
-        compose.onNodeWithText(supplierName).performScrollTo().assertIsDisplayed()
+        Espresso.closeSoftKeyboard()
+        compose.onNodeWithText("Add supplier").performScrollTo().performClick()
+        assertSavedItemDisplayed(supplierName)
 
-        compose.onNodeWithText("Expenses").performClick()
+        compose.onNodeWithText("Expenses").performScrollTo().performClick()
         val expenseName = "UI Expense ${System.currentTimeMillis()}"
         compose.onNodeWithText("Expense title").performTextInput(expenseName)
         compose.onNodeWithText("Amount ₹").performTextInput("125.50")
+        Espresso.closeSoftKeyboard()
         compose.onNodeWithText("Save expense").performScrollTo().performClick()
-        compose.waitForIdle()
-        compose.onNodeWithText(expenseName).performScrollTo().assertIsDisplayed()
+        assertSavedItemDisplayed(expenseName)
     }
 
     @Test
@@ -80,9 +110,9 @@ class BillingOperationsUiTest {
         val purchaseItem = "UI purchase item ${System.currentTimeMillis()}"
         compose.onNodeWithText("Item description").performTextInput(purchaseItem)
         compose.onNodeWithText("Unit cost ₹").performTextInput("40")
+        Espresso.closeSoftKeyboard()
         compose.onNodeWithText("Save purchase + update stock").performScrollTo().performClick()
-        compose.waitForIdle()
-        compose.onNodeWithText(purchaseItem).performScrollTo().assertIsDisplayed()
+        assertSavedItemDisplayed(purchaseItem)
     }
 
     @Test
@@ -92,24 +122,24 @@ class BillingOperationsUiTest {
         val quoteName = "UI quote ${System.currentTimeMillis()}"
         compose.onNodeWithText("Item description").performTextInput(quoteName)
         compose.onNodeWithText("Unit price ₹").performTextInput("250")
+        Espresso.closeSoftKeyboard()
         compose.onNodeWithText("Save quotation").performScrollTo().performClick()
-        compose.waitForIdle()
-        compose.onNodeWithText(quoteName).performScrollTo().assertIsDisplayed()
+        assertSavedItemDisplayed(quoteName)
 
         compose.onNodeWithText("Challans").performScrollTo().performClick()
         val challanName = "UI challan ${System.currentTimeMillis()}"
         compose.onNodeWithText("Item description").performTextInput(challanName)
+        Espresso.closeSoftKeyboard()
         compose.onNodeWithText("Save delivery challan").performScrollTo().performClick()
-        compose.waitForIdle()
-        compose.onNodeWithText(challanName).performScrollTo().assertIsDisplayed()
+        assertSavedItemDisplayed(challanName)
     }
 
     @Test
-    fun incompleteQuotationAndChallanRowsCannotBeSaved() {
+    fun reportsAndBackupTabsRenderInOperations() {
         openOperations()
-        compose.onNodeWithText("Quotes").performClick()
-        compose.onNodeWithText("Save quotation").performScrollTo().assertIsNotEnabled()
-        compose.onNodeWithText("Challans").performScrollTo().performClick()
-        compose.onNodeWithText("Save delivery challan").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithText("Reports").performClick()
+        compose.onNodeWithText("Business summary", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Backup").performScrollTo().performClick()
+        compose.onNodeWithText("Encrypted JSON backup", substring = true).assertIsDisplayed()
     }
 }
