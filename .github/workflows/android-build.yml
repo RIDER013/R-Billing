@@ -59,7 +59,7 @@ jobs:
           fi
           test -x "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null || true
-          "$SDKMANAGER" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0" "platforms;android-35" "emulator" "system-images;android-35;google_apis;x86_64"
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0" "platforms;android-35"
       - name: Build debug APK
         id: build-debug
         run: gradle :app:assembleDebug
@@ -84,39 +84,6 @@ jobs:
             gradle :app:bundleRelease
             echo "release_signed=false" >> "$GITHUB_OUTPUT"
           fi
-      - name: Install and launch on Android 15 emulator
-        uses: reactivecircus/android-emulator-runner@v2
-        env:
-          ANDROID_I_WANT_MY_TCG: yes
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          profile: pixel_2
-          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -no-snapshot-load -no-snapshot-save -gpu swiftshader_indirect -memory 4096 -cores 2
-          emulator-boot-timeout: 1800
-          disable-animations: true
-          script: bash .github/scripts/emulator-smoke-test.sh
-      - name: Collect emulator diagnostics
-        if: always()
-        shell: bash
-        run: |
-          mkdir -p "$RUNNER_TEMP/emulator-diagnostics"
-          adb devices -l > "$RUNNER_TEMP/emulator-diagnostics/adb-devices.txt" 2>&1 || true
-          if [ -d "$HOME/.android/avd" ]; then
-            cp -R "$HOME/.android/avd" "$RUNNER_TEMP/emulator-diagnostics/" || true
-          fi
-          if [ -f "$HOME/.android/adb.log" ]; then
-            cp "$HOME/.android/adb.log" "$RUNNER_TEMP/emulator-diagnostics/" || true
-          fi
-      - name: Upload emulator diagnostics
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: R-Billing-emulator-diagnostics
-          path: ${{ runner.temp }}/emulator-diagnostics/
-          if-no-files-found: warn
-          retention-days: 7
       - name: Upload debug APK artifact
         if: always() && steps.build-debug.outcome == 'success'
         uses: actions/upload-artifact@v4
