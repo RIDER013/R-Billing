@@ -52,7 +52,9 @@ internal fun OperationsScreen(
     var purchaseEditId by remember { mutableStateOf<Long?>(null) }; var purchaseNo by remember { mutableStateOf("PUR-${System.currentTimeMillis()}") }; var purchaseSupplierId by remember { mutableStateOf<Long?>(null) }; var purchaseLines by remember { mutableStateOf(listOf(OperationLineDraft())) }; var purchaseMenuIndex by remember { mutableStateOf<Int?>(null) }; var purchaseTax by remember { mutableStateOf("0") }; var purchaseDiscount by remember { mutableStateOf("0") }; var purchasePaid by remember { mutableStateOf("0") }; var purchaseDate by remember { mutableStateOf(SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())) }; var purchaseNotes by remember { mutableStateOf("") }
     var quoteEditId by remember { mutableStateOf<Long?>(null) }; var quoteNo by remember { mutableStateOf("QT-${System.currentTimeMillis()}") }; var quoteCustomerId by remember { mutableStateOf<Long?>(null) }; var quoteLines by remember { mutableStateOf(listOf(OperationLineDraft())) }; var quoteTax by remember { mutableStateOf("0") }; var quoteDiscount by remember { mutableStateOf("0") }; var quoteNotes by remember { mutableStateOf("") }; var quoteValidUntil by remember { mutableStateOf("") }
     var challanEditId by remember { mutableStateOf<Long?>(null) }; var challanNo by remember { mutableStateOf("DC-${System.currentTimeMillis()}") }; var challanCustomerId by remember { mutableStateOf<Long?>(null) }; var challanReference by remember { mutableStateOf("") }; var challanNotes by remember { mutableStateOf("") }; var challanLines by remember { mutableStateOf(listOf(OperationLineDraft())) }; var reportFrom by remember { mutableStateOf("") }; var reportTo by remember { mutableStateOf("") }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    val operationsScrollState = rememberScrollState()
+    LaunchedEffect(tab) { operationsScrollState.scrollTo(0) }
+    Column(Modifier.fillMaxSize().verticalScroll(operationsScrollState)) {
         Text("Business Operations", style = MaterialTheme.typography.titleLarge)
         Column(Modifier.fillMaxWidth()) {
             listOf(listOf("Suppliers", "Purchases", "Expenses"), listOf("Quotes", "Challans", "Reports")).forEach { group ->
@@ -104,7 +106,7 @@ internal fun OperationsScreen(
                     DropdownMenuItem(text={Text("No supplier")},onClick={purchaseSupplierId=null;supplierMenu=false})
                     suppliers.forEach { supplier -> DropdownMenuItem(text={Text(supplier.name)},onClick={purchaseSupplierId=supplier.id;supplierMenu=false}) }
                 }
-                Column(Modifier.fillMaxWidth().heightIn(max=280.dp).verticalScroll(rememberScrollState())) {
+                Column(Modifier.fillMaxWidth().heightIn(max=280.dp)) {
                     purchaseLines.forEachIndexed { index, line ->
                         Text("Purchase item ${index + 1}", style=MaterialTheme.typography.labelLarge)
                         OutlinedButton(onClick={purchaseMenuIndex=index},modifier=Modifier.fillMaxWidth()){Text(products.firstOrNull{it.id==line.productId}?.name?: "Link inventory product (optional)")}
@@ -198,7 +200,7 @@ internal fun OperationsScreen(
                 val purchaseTax = filteredPurchases.sumOf { it.taxPaise }
                 val purchasePaid = filteredPurchases.sumOf { it.paidPaise }
                 val expenseTotal = filteredExpenses.sumOf { it.amountPaise }
-                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                Column(Modifier.fillMaxWidth()) {
                     Text("Business summary • ${if (reportFrom.isBlank() && reportTo.isBlank()) "All time" else "Selected dates"}", style = MaterialTheme.typography.titleMedium)
                     OutlinedTextField(reportFrom,{reportFrom=it},label={Text("From date (yyyy-MM-dd)")},modifier=Modifier.fillMaxWidth())
                     OutlinedTextField(reportTo,{reportTo=it},label={Text("To date (yyyy-MM-dd)")},modifier=Modifier.fillMaxWidth())
