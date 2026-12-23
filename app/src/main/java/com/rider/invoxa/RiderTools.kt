@@ -147,7 +147,7 @@ internal fun RiderAssistantScreen(
                 Column(Modifier.padding(10.dp)) {
                     Text(invoice.invoiceNumber)
                     Text("$customerName • Balance ${formatRupees((invoice.totalPaise - invoice.paidPaise).coerceAtLeast(0L))}")
-                    val dueDate = invoice.dueDate ?: now
+                    val dueDate = invoice.dueDate ?: summary.now
                     Text(if (formatDate(dueDate) < today) "Overdue since ${formatDate(dueDate)}" else "Due ${formatDate(dueDate)}")
                     TextButton(onClick = { onRemind(invoice, customerName) }) { Text("Share payment reminder") }
                 }
