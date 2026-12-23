@@ -1,4 +1,4 @@
-name: R-Billing Android 15 Emulator Tests
+name: R-Billing Android 11 Emulator Tests
 
 on:
   push:
@@ -38,19 +38,36 @@ jobs:
             SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager -print -quit)"
           fi
           yes | "$SDKMANAGER" --licenses >/dev/null || true
-          "$SDKMANAGER" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0" "platforms;android-35" "emulator" "system-images;android-35;google_apis;x86_64"
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0" "platforms;android-35" "emulator" "system-images;android-30;default;x86_64"
       - name: Build debug APK for emulator
         run: gradle :app:assembleDebug
-      - name: Run Android 16 emulator feature tests
+      - name: Run Android 11 emulator feature tests
         uses: reactivecircus/android-emulator-runner@v2
         env:
           ANDROID_I_WANT_MY_TCG: yes
         with:
-          api-level: 35
-          target: google_apis
+          api-level: 30
+          target: default
           arch: x86_64
           profile: pixel_2
-          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -no-snapshot-load -no-snapshot-save -gpu swiftshader_indirect -memory 4096 -cores 2
+          ram-size: 2048M
+          disk-size: 2048M
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
           emulator-boot-timeout: 1800
-          disable-animations: true
-          script: bash .github/scripts/emulator-smoke-test.sh
+          disable-animations: false
+          script: |
+            set -euo pipefail
+            for attempt in $(seq 1 120); do
+              boot_state="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d \\r || true)"
+              if [ "$boot_state" = "1" ] && adb shell cmd package list packages >/dev/null 2>&1 && adb shell settings get global window_animation_scale >/dev/null 2>&1; then
+                echo "Android emulator system services are ready."
+                break
+              fi
+              if [ "$attempt" -eq 120 ]; then
+                echo "Emulator system services did not become ready in time." >&2
+                adb devices -l || true
+                exit 1
+              fi
+              sleep 5
+            done
+            bash .github/scripts/emulator-smoke-test.sh
