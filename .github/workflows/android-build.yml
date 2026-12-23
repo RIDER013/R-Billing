@@ -60,9 +60,11 @@ jobs:
           test -x "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null || true
           "$SDKMANAGER" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0" "platforms;android-35"
-      - name: Build debug APK
+      - name: Run Robolectric JVM feature tests
+        run: gradle :app:testDebugUnitTest
+      - name: Build debug and instrumentation test APKs
         id: build-debug
-        run: gradle :app:assembleDebug
+        run: gradle :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Build release APK and Android App Bundle
         id: build-release
         if: github.event_name == 'push'
@@ -84,6 +86,14 @@ jobs:
             gradle :app:bundleRelease
             echo "release_signed=false" >> "$GITHUB_OUTPUT"
           fi
+      - name: Upload Android instrumentation test APK artifact
+        if: always() && steps.build-debug.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: R-Billing-debug-androidTest-apk
+          path: app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          if-no-files-found: error
+          retention-days: 14
       - name: Upload debug APK artifact
         if: always() && steps.build-debug.outcome == 'success'
         uses: actions/upload-artifact@v4
