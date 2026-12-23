@@ -77,7 +77,8 @@ class BillingRobolectricFeatureTest {
         val customerId = db.customerDao().insert(Customer(name = "Backup customer", phone = "9000000002"))
         val invoiceId = db.invoiceDao().insertInvoiceWithItems(
             Invoice(invoiceNumber = "RB-BACKUP-001", customerId = customerId,
-                subtotalPaise = 25000, taxPaise = 4500, discountPaise = 0, totalPaise = 29500),
+                subtotalPaise = 25000, taxPaise = 4500, discountPaise = 0, totalPaise = 29500,
+                paidPaise = 5000, status = "PARTIAL"),
             listOf(InvoiceItem(invoiceId = 0, description = "Backup item", quantity = 1.0,
                 unitPricePaise = 25000, lineTotalPaise = 25000))
         )
