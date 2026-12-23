@@ -60,22 +60,7 @@ jobs:
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
           emulator-boot-timeout: 1800
           disable-animations: false
-          script: |
-            set -eu
-            for attempt in $(seq 1 120); do
-              boot_state="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
-              if [ "$boot_state" = "1" ] && adb shell cmd package list packages >/dev/null 2>&1 && adb shell settings get global window_animation_scale >/dev/null 2>&1; then
-                echo "Android emulator system services are ready."
-                break
-              fi
-              if [ "$attempt" -eq 120 ]; then
-                echo "Emulator system services did not become ready in time." >&2
-                adb devices -l || true
-                exit 1
-              fi
-              sleep 5
-            done
-            bash .github/scripts/emulator-smoke-test.sh
+          script: bash scripts/run-emulator-tests.sh
 
       - name: Upload Android emulator test reports
         if: always()
