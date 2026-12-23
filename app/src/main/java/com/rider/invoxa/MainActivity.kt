@@ -268,7 +268,7 @@ private fun BillingApp(db: AppDatabase) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
             when (Screen.valueOf(screen)) {
                 Screen.HOME -> {
-                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                     Text("Offline billing workspace")
                     Spacer(Modifier.height(10.dp))
                     Card(Modifier.fillMaxWidth()) {
@@ -360,7 +360,7 @@ private fun BillingApp(db: AppDatabase) {
                         TextButton(onClick = { customerToEdit = null; screen = Screen.CUSTOMER_FORM.name }) { Text("Add") }
                     }
                     OutlinedTextField(customerQuery, { customerQuery = it }, label = { Text("Search name, phone or email") }, modifier = Modifier.fillMaxWidth())
-                    LazyColumn(Modifier.weight(1f)) {
+                    LazyColumn(Modifier.fillMaxSize()) {
                         items(customers.filter { it.name.contains(customerQuery, true) || it.phone.contains(customerQuery, true) || it.email.contains(customerQuery, true) }, key = { it.id }) { customer ->
                             Card(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                                 Column(Modifier.padding(10.dp)) {
