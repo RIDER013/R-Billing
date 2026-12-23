@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+cd "$(dirname "$0")/.."
 set -euo pipefail
 
 SERIAL="${ANDROID_SERIAL:-emulator-5554}"
