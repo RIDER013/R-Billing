@@ -779,7 +779,7 @@ private fun parseDate(s: String): Long? = runCatching {
     SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { isLenient = false }.parse(s)?.time
 }.getOrNull()
 
-private fun sharePdf(context: Context, data: InvoiceWithItems, customer: String, name: String, address: String, phone: String, gstin: String) {
+internal fun sharePdf(context: Context, data: InvoiceWithItems, customer: String, name: String, address: String, phone: String, gstin: String) {
     val folder = File(context.cacheDir, "shared_invoices").apply { mkdirs() }
     val file = File(folder, data.invoice.invoiceNumber.replace(Regex("[^A-Za-z0-9._-]"), "_") + ".pdf")
     val pdf = PdfDocument()
