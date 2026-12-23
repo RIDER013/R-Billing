@@ -91,6 +91,26 @@ internal fun InventoryScreen(
     }
 }
 
+internal data class AssistantSummary(
+    val now: Long,
+    val pending: List<Invoice>,
+    val overdue: List<Invoice>,
+    val dueSoon: List<Invoice>,
+    val lowStock: List<Product>,
+    val outstandingPaise: Long
+)
+
+internal fun buildAssistantSummary(invoices: List<Invoice>, products: List<Product>, now: Long): AssistantSummary {
+    val pending = invoices.filter { it.totalPaise > it.paidPaise }
+    val today = formatDate(now)
+    val weekFromNow = formatDate(now + 7L * 24 * 60 * 60 * 1000)
+    val overdue = pending.filter { it.dueDate != null && formatDate(it.dueDate) < today }
+    val dueSoon = pending.filter { it.dueDate != null && formatDate(it.dueDate) >= today && formatDate(it.dueDate) <= weekFromNow }
+    val lowStock = products.filter { it.stockQuantity <= it.lowStockThreshold }
+    val outstanding = pending.sumOf { (it.totalPaise - it.paidPaise).coerceAtLeast(0L) }
+    return AssistantSummary(now, pending, overdue, dueSoon, lowStock, outstanding)
+}
+
 @Composable
 internal fun RiderAssistantScreen(
     invoices: List<Invoice>,
@@ -99,14 +119,14 @@ internal fun RiderAssistantScreen(
     onRemind: (Invoice, String) -> Unit,
     onBack: () -> Unit
 ) {
-    val now = System.currentTimeMillis()
-    val pending = invoices.filter { it.totalPaise > it.paidPaise }
-    val today = formatDate(now)
-    val weekFromNow = formatDate(now + 7L * 24 * 60 * 60 * 1000)
-    val overdue = pending.filter { it.dueDate != null && formatDate(it.dueDate) < today }
-    val dueSoon = pending.filter { it.dueDate != null && formatDate(it.dueDate) >= today && formatDate(it.dueDate) <= weekFromNow }
-    val lowStock = products.filter { it.stockQuantity <= it.lowStockThreshold }
-    val outstanding = pending.sumOf { (it.totalPaise - it.paidPaise).coerceAtLeast(0L) }
+    val summary = buildAssistantSummary(invoices, products, System.currentTimeMillis())
+    val pending = summary.pending
+    val overdue = summary.overdue
+    val dueSoon = summary.dueSoon
+    val lowStock = summary.lowStock
+    val outstanding = summary.outstandingPaise
+    val today = formatDate(summary.now)
+
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Text("RIDER Smart Assistant", style = MaterialTheme.typography.titleLarge)
         Text("Offline insights • No API key or internet required")
