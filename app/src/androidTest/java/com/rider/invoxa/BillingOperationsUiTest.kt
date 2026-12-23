@@ -1,6 +1,5 @@
 package com.rider.invoxa
 
-import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -27,9 +26,9 @@ class BillingOperationsUiTest {
     fun cloudAccountScreenShowsAuthenticationAndSyncEntryPoints() {
         compose.onNodeWithText("Cloud account & backup").performClick()
         compose.onNodeWithText("Cloud account & sync").assertIsDisplayed()
-        compose.onNodeWithText("Password").assertExists()
-        compose.onNodeWithText("Sign in").assertExists()
-        compose.onNodeWithText("Create account").assertExists()
+        compose.onNodeWithText("Password").assertIsDisplayed()
+        compose.onNodeWithText("Sign in").assertIsDisplayed()
+        compose.onNodeWithText("Create account").assertIsDisplayed()
         compose.onNodeWithText("Back").performClick()
         compose.onNodeWithText("Create invoice").assertIsDisplayed()
     }
@@ -39,20 +38,20 @@ class BillingOperationsUiTest {
         openOperations()
         compose.onNodeWithText("Expenses").performClick()
         compose.onNodeWithText("Expense title").assertIsDisplayed()
-        compose.onNodeWithText("Amount ₹").assertExists()
+        compose.onNodeWithText("Amount ₹").assertIsDisplayed()
         compose.onNodeWithText("Purchases").performClick()
         compose.onNodeWithText("Purchase number").assertIsDisplayed()
-        compose.onNodeWithText("Quantity received").assertExists()
+        compose.onNodeWithText("Quantity received").assertIsDisplayed()
         compose.onNodeWithText("Quotes").performClick()
         compose.onNodeWithText("Quotation number").assertIsDisplayed()
-        compose.onNodeWithText("Quotation item 1").assertExists()
+        compose.onNodeWithText("Quotation item 1").assertIsDisplayed()
         compose.onNodeWithText("Challans").performClick()
         compose.onNodeWithText("Delivery challan number").assertIsDisplayed()
-        compose.onNodeWithText("Challan item 1").assertExists()
+        compose.onNodeWithText("Challan item 1").assertIsDisplayed()
         compose.onNodeWithText("Reports").performClick()
         compose.onNodeWithText("Business summary", substring = true).assertIsDisplayed()
-        compose.onNodeWithText("Sales total").assertExists()
-        compose.onNodeWithText("Expenses total").assertExists()
+        compose.onNodeWithText("Sales total").assertIsDisplayed()
+        compose.onNodeWithText("Expenses total").assertIsDisplayed()
     }
 
     @Test
@@ -63,7 +62,7 @@ class BillingOperationsUiTest {
         compose.onNodeWithText("Phone").performTextInput("9000000081")
         compose.onNodeWithText("Add supplier").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText(supplierName).assertExists()
+        compose.onNodeWithText(supplierName).assertIsDisplayed()
 
         compose.onNodeWithText("Expenses").performClick()
         val expenseName = "UI Expense ${System.currentTimeMillis()}"
@@ -71,7 +70,7 @@ class BillingOperationsUiTest {
         compose.onNodeWithText("Amount ₹").performTextInput("125.50")
         compose.onNodeWithText("Save expense").performScrollTo().performClick()
         compose.waitForIdle()
-        compose.onNodeWithText(expenseName).assertExists()
+        compose.onNodeWithText(expenseName).assertIsDisplayed()
     }
 
     @Test
@@ -83,7 +82,7 @@ class BillingOperationsUiTest {
         compose.onNodeWithText("Unit cost ₹").performTextInput("40")
         compose.onNodeWithText("Save purchase + update stock").performScrollTo().performClick()
         compose.waitForIdle()
-        compose.onNodeWithText(purchaseItem).assertExists()
+        compose.onNodeWithText(purchaseItem).assertIsDisplayed()
     }
 
     @Test
@@ -95,14 +94,14 @@ class BillingOperationsUiTest {
         compose.onNodeWithText("Unit price ₹").performTextInput("250")
         compose.onNodeWithText("Save quotation").performScrollTo().performClick()
         compose.waitForIdle()
-        compose.onNodeWithText(quoteName).assertExists()
+        compose.onNodeWithText(quoteName).assertIsDisplayed()
 
         compose.onNodeWithText("Challans").performClick()
         val challanName = "UI challan ${System.currentTimeMillis()}"
         compose.onNodeWithText("Item description").performTextInput(challanName)
         compose.onNodeWithText("Save delivery challan").performScrollTo().performClick()
         compose.waitForIdle()
-        compose.onNodeWithText(challanName).assertExists()
+        compose.onNodeWithText(challanName).assertIsDisplayed()
     }
 
     @Test
