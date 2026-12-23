@@ -1,0 +1,93 @@
+package com.rider.invoxa
+
+import androidx.compose.ui.test.assertExists
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class BillingOperationsUiTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<MainActivity>()
+
+    private fun openOperations() {
+        compose.onNodeWithText("Business Operations").performClick()
+        compose.onNodeWithText("Supplier name").assertIsDisplayed()
+    }
+
+    @Test
+    fun everyBusinessOperationsTabShowsItsPrimaryForm() {
+        openOperations()
+        compose.onNodeWithText("Expenses").performClick()
+        compose.onNodeWithText("Expense title").assertIsDisplayed()
+        compose.onNodeWithText("Amount ₹").assertExists()
+        compose.onNodeWithText("Purchases").performClick()
+        compose.onNodeWithText("Purchase number").assertIsDisplayed()
+        compose.onNodeWithText("Quantity received").assertExists()
+        compose.onNodeWithText("Quotes").performClick()
+        compose.onNodeWithText("Quotation number").assertIsDisplayed()
+        compose.onNodeWithText("Quotation item 1").assertExists()
+        compose.onNodeWithText("Challans").performClick()
+        compose.onNodeWithText("Delivery challan number").assertIsDisplayed()
+        compose.onNodeWithText("Challan item 1").assertExists()
+        compose.onNodeWithText("Reports").performClick()
+        compose.onNodeWithText("Business summary", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Sales total").assertExists()
+        compose.onNodeWithText("Expenses total").assertExists()
+    }
+
+    @Test
+    fun supplierAndExpenseCanBeCreatedFromTheUi() {
+        openOperations()
+        val supplierName = "UI Supplier ${System.currentTimeMillis()}"
+        compose.onNodeWithText("Supplier name").performTextInput(supplierName)
+        compose.onNodeWithText("Phone").performTextInput("9000000081")
+        compose.onNodeWithText("Add supplier").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(supplierName).assertExists()
+
+        compose.onNodeWithText("Expenses").performClick()
+        val expenseName = "UI Expense ${System.currentTimeMillis()}"
+        compose.onNodeWithText("Expense title").performTextInput(expenseName)
+        compose.onNodeWithText("Amount ₹").performTextInput("125.50")
+        compose.onNodeWithText("Save expense").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(expenseName).assertExists()
+    }
+
+    @Test
+    fun quotationAndDeliveryChallanCanBeCreatedFromTheUi() {
+        openOperations()
+        compose.onNodeWithText("Quotes").performClick()
+        val quoteName = "UI quote ${System.currentTimeMillis()}"
+        compose.onNodeWithText("Item description").performTextInput(quoteName)
+        compose.onNodeWithText("Unit price ₹").performTextInput("250")
+        compose.onNodeWithText("Save quotation").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(quoteName).assertExists()
+
+        compose.onNodeWithText("Challans").performClick()
+        val challanName = "UI challan ${System.currentTimeMillis()}"
+        compose.onNodeWithText("Item description").performTextInput(challanName)
+        compose.onNodeWithText("Save delivery challan").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(challanName).assertExists()
+    }
+
+    @Test
+    fun incompleteQuotationAndChallanRowsCannotBeSaved() {
+        openOperations()
+        compose.onNodeWithText("Quotes").performClick()
+        compose.onNodeWithText("Save quotation").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithText("Challans").performClick()
+        compose.onNodeWithText("Save delivery challan").performScrollTo().assertIsNotEnabled()
+    }
+}
