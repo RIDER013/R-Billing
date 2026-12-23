@@ -144,6 +144,14 @@ run_instrumentation_tests() {
       continue
     fi
 
+    if (( attempt < max_attempts )) &&
+       grep -Eq 'ShellCommandUnresponsiveException|Unknown API Level|No compatible devices connected' "$log_file"; then
+      echo "Detected transient ADB/device-property unresponsiveness during instrumentation." >&2
+      echo "Rechecking framework and device responsiveness before one controlled retry." >&2
+      attempt=$((attempt + 1))
+      continue
+    fi
+
     echo "Instrumentation failed with exit code $gradle_status; system_server PID before=$before_pid after=$after_pid." >&2
     tail -200 "$log_file" >&2 || true
     dump_framework_diagnostics
