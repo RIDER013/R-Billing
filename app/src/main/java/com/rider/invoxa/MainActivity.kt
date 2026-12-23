@@ -265,6 +265,7 @@ private fun BillingApp(db: AppDatabase) {
             Text("RIDER", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
             Text("R-Billing", style = MaterialTheme.typography.headlineMedium)
             Spacer(Modifier.height(12.dp))
+            Box(Modifier.weight(1f).fillMaxWidth()) {
             when (Screen.valueOf(screen)) {
                 Screen.HOME -> {
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
@@ -502,6 +503,7 @@ private fun BillingApp(db: AppDatabase) {
                 Screen.ASSISTANT -> {
                     RiderAssistantScreen(invoices, customers, products, onRemind = { invoice, customerName -> sharePaymentReminder(context, customerName, invoice) }, onBack = { screen = Screen.HOME.name })
                 }
+            }
             }
         }
     }
