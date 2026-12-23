@@ -101,6 +101,20 @@ class BillingRobolectricFeatureTest {
         } finally { restored.close() }
     }
 
+    @Test fun pdfExportWritesReadablePdfDocument() {
+        val invoice = Invoice(invoiceNumber = "RB-PDF-001", subtotalPaise = 10000,
+            taxPaise = 1800, discountPaise = 0, totalPaise = 11800)
+        val item = InvoiceItem(invoiceId = 1, description = "PDF test item", quantity = 1.0,
+            unitPricePaise = 10000, lineTotalPaise = 10000)
+        runCatching {
+            sharePdf(context, InvoiceWithItems(invoice, listOf(item)), "Test customer",
+                "RIDER Test", "Nashik", "9000000000", "27ABCDE1234F1Z5")
+        }
+        val pdf = java.io.File(context.cacheDir, "shared_invoices/RB-PDF-001.pdf")
+        assertTrue("PDF file should be generated", pdf.isFile && pdf.length() > 100)
+        assertEquals("%PDF", pdf.inputStream().bufferedReader().readLine()?.take(4))
+    }
+
     @Test fun invalidInvoiceArithmeticIsRejectedBeforePersistence() = runBlocking {
         val invalid = runCatching {
             saveInvoiceWithInventory(
