@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
-cd "$(dirname "$0")/.."
 set -euo pipefail
+
+REPO_ROOT="${GITHUB_WORKSPACE:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+cd "$REPO_ROOT"
+pwd
+ls -la gradlew
 
 SERIAL="${ANDROID_SERIAL:-emulator-5554}"
 adb -s "$SERIAL" wait-for-device
