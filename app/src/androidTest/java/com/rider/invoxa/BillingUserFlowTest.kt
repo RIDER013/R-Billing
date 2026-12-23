@@ -1,6 +1,7 @@
 package com.rider.invoxa
 
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
@@ -19,7 +20,8 @@ class BillingUserFlowTest {
     fun customerInventoryInvoiceAndOfflinePaymentFlowWorks() {
         composeRule.onNodeWithText("Customers").performClick()
         composeRule.onNodeWithText("Add").performClick()
-        composeRule.onNodeWithText("Name *").performTextInput("Emulator QA customer")
+        composeRule.onNodeWithText("Add customer").assertIsDisplayed()
+        composeRule.onNodeWithText("Name *").assertIsDisplayed().performTextInput("Emulator QA customer")
         composeRule.onNodeWithText("Phone").performTextInput("9000000099")
         composeRule.onNodeWithText("Save customer").performClick()
         composeRule.waitForIdle()

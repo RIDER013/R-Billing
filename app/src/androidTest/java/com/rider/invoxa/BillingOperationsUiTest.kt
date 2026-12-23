@@ -45,13 +45,13 @@ class BillingOperationsUiTest {
         compose.onNodeWithText("Quotes").performClick()
         compose.onNodeWithText("Quotation number").assertIsDisplayed()
         compose.onNodeWithText("Quotation item 1").assertIsDisplayed()
-        compose.onNodeWithText("Challans").performClick()
+        compose.onNodeWithText("Challans").performScrollTo().performClick()
         compose.onNodeWithText("Delivery challan number").assertIsDisplayed()
         compose.onNodeWithText("Challan item 1").assertIsDisplayed()
         compose.onNodeWithText("Reports").performClick()
         compose.onNodeWithText("Business summary", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Sales total").assertIsDisplayed()
-        compose.onNodeWithText("Expenses total").assertIsDisplayed()
+        compose.onNodeWithText("Expenses total").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -62,7 +62,7 @@ class BillingOperationsUiTest {
         compose.onNodeWithText("Phone").performTextInput("9000000081")
         compose.onNodeWithText("Add supplier").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText(supplierName).assertIsDisplayed()
+        compose.onNodeWithText(supplierName).performScrollTo().assertIsDisplayed()
 
         compose.onNodeWithText("Expenses").performClick()
         val expenseName = "UI Expense ${System.currentTimeMillis()}"
@@ -70,7 +70,7 @@ class BillingOperationsUiTest {
         compose.onNodeWithText("Amount ₹").performTextInput("125.50")
         compose.onNodeWithText("Save expense").performScrollTo().performClick()
         compose.waitForIdle()
-        compose.onNodeWithText(expenseName).assertIsDisplayed()
+        compose.onNodeWithText(expenseName).performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -82,7 +82,7 @@ class BillingOperationsUiTest {
         compose.onNodeWithText("Unit cost ₹").performTextInput("40")
         compose.onNodeWithText("Save purchase + update stock").performScrollTo().performClick()
         compose.waitForIdle()
-        compose.onNodeWithText(purchaseItem).assertIsDisplayed()
+        compose.onNodeWithText(purchaseItem).performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -94,14 +94,14 @@ class BillingOperationsUiTest {
         compose.onNodeWithText("Unit price ₹").performTextInput("250")
         compose.onNodeWithText("Save quotation").performScrollTo().performClick()
         compose.waitForIdle()
-        compose.onNodeWithText(quoteName).assertIsDisplayed()
+        compose.onNodeWithText(quoteName).performScrollTo().assertIsDisplayed()
 
-        compose.onNodeWithText("Challans").performClick()
+        compose.onNodeWithText("Challans").performScrollTo().performClick()
         val challanName = "UI challan ${System.currentTimeMillis()}"
         compose.onNodeWithText("Item description").performTextInput(challanName)
         compose.onNodeWithText("Save delivery challan").performScrollTo().performClick()
         compose.waitForIdle()
-        compose.onNodeWithText(challanName).assertIsDisplayed()
+        compose.onNodeWithText(challanName).performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -109,7 +109,7 @@ class BillingOperationsUiTest {
         openOperations()
         compose.onNodeWithText("Quotes").performClick()
         compose.onNodeWithText("Save quotation").performScrollTo().assertIsNotEnabled()
-        compose.onNodeWithText("Challans").performClick()
+        compose.onNodeWithText("Challans").performScrollTo().performClick()
         compose.onNodeWithText("Save delivery challan").performScrollTo().assertIsNotEnabled()
     }
 }
