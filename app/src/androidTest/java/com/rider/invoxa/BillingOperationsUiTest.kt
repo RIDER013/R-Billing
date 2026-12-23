@@ -24,6 +24,17 @@ class BillingOperationsUiTest {
     }
 
     @Test
+    fun cloudAccountScreenShowsAuthenticationAndSyncEntryPoints() {
+        compose.onNodeWithText("Cloud account & backup").performClick()
+        compose.onNodeWithText("Cloud account & sync").assertIsDisplayed()
+        compose.onNodeWithText("Password").assertExists()
+        compose.onNodeWithText("Sign in").assertExists()
+        compose.onNodeWithText("Create account").assertExists()
+        compose.onNodeWithText("Back").performClick()
+        compose.onNodeWithText("Create invoice").assertIsDisplayed()
+    }
+
+    @Test
     fun everyBusinessOperationsTabShowsItsPrimaryForm() {
         openOperations()
         compose.onNodeWithText("Expenses").performClick()
