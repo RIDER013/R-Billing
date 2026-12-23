@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO_ROOT="\${GITHUB_WORKSPACE:-$(cd "$(dirname "\${BASH_SOURCE[0]}")/.." && pwd)}"
+REPO_ROOT="${GITHUB_WORKSPACE:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 cd "$REPO_ROOT"
 pwd
 
-SERIAL="\${ANDROID_SERIAL:-emulator-5554}"
-EXPECTED_API="\${ANDROID_EXPECTED_API_LEVEL:-}"
+SERIAL="${ANDROID_SERIAL:-emulator-5554}"
+EXPECTED_API="${ANDROID_EXPECTED_API_LEVEL:-}"
 READY_STABLE_CHECKS=6
 READINESS_TIMEOUT_SECONDS=900
 
@@ -95,22 +95,22 @@ wait_for_framework_ready() {
           echo "Android framework is stable: serial=$SERIAL api=$api_level system_server_pid=$current_pid."
           return 0
         fi
-        last_reason="framework has not remained stable for \${READY_STABLE_CHECKS} checks"
+        last_reason="framework has not remained stable for ${READY_STABLE_CHECKS} checks"
       else
         stable_checks=0
         stable_pid=""
-        last_reason="boot/service readiness incomplete (boot=$boot_state pid=\${current_pid:-none} ready_event_pid=\${ready_event_pid:-none})"
+        last_reason="boot/service readiness incomplete (boot=$boot_state pid=${current_pid:-none} ready_event_pid=${ready_event_pid:-none})"
       fi
     else
       stable_checks=0
       stable_pid=""
-      last_reason="ADB device state is \${device_state:-unknown}"
+      last_reason="ADB device state is ${device_state:-unknown}"
     fi
 
     sleep 5
   done
 
-  echo "Android framework did not become stable within \${READINESS_TIMEOUT_SECONDS}s: $last_reason" >&2
+  echo "Android framework did not become stable within ${READINESS_TIMEOUT_SECONDS}s: $last_reason" >&2
   dump_framework_diagnostics
   return 1
 }
@@ -118,7 +118,7 @@ wait_for_framework_ready() {
 run_instrumentation_tests() {
   local attempt=1
   local max_attempts=2
-  local log_file="\${RUNNER_TEMP:-/tmp}/r-billing-connected-android-test.log"
+  local log_file="${RUNNER_TEMP:-/tmp}/r-billing-connected-android-test.log"
 
   while (( attempt <= max_attempts )); do
     wait_for_framework_ready || return $?
@@ -128,7 +128,7 @@ run_instrumentation_tests() {
 
     set +e
     gradle --no-daemon --max-workers=2 :app:connectedDebugAndroidTest --stacktrace 2>&1 | tee "$log_file"
-    gradle_status=\${PIPESTATUS[0]}
+    gradle_status=${PIPESTATUS[0]}
     set -e
 
     after_pid="$(system_server_pid || true)"
