@@ -302,7 +302,7 @@ private fun BillingApp(db: AppDatabase) {
                 }
                 Screen.INVOICES -> {
                     RiderDesignInvoicesScreen(
-                        invoices = invoices, customers = customers, query = invoiceQuery,
+                        invoices = invoices, customers = customers, customerFilterId = historyCustomerId, query = invoiceQuery,
                         onQueryChange = { invoiceQuery = it },
                         onEdit = { invoice ->
                             invoiceReturnScreen = Screen.INVOICES.name
