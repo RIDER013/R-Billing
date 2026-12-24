@@ -10,7 +10,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -229,7 +229,7 @@ fun RiderDesignInvoicesScreen(
     onHome: () -> Unit, onCustomers: () -> Unit, onMore: () -> Unit
 ) {
     var filter by rememberSaveable { androidx.compose.runtime.mutableStateOf("All") }
-    var searchVisible by androidx.compose.runtime.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    var searchVisible by rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     val shown = invoices.filter { invoice ->
         val name = customers.firstOrNull { it.id == invoice.customerId }?.name.orEmpty()
         val status = invoiceDisplayStatus(invoice)
