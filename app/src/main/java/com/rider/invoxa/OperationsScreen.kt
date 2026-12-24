@@ -67,11 +67,11 @@ internal fun OperationsScreen(
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF121E3B))
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
         ) {
             Column(Modifier.padding(16.dp)) {
-                Text("Business Operations", color = Color(0xFFF5F7FF), fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                Text("Suppliers • Purchases • Expenses • Reports", color = Color(0xFFA5B4D0), style = MaterialTheme.typography.bodySmall)
+                Text("Business Operations", color = MaterialTheme.colorScheme.onSurface, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                Text("Suppliers • Purchases • Expenses • Reports", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
         }
         Spacer(Modifier.height(12.dp))
@@ -81,12 +81,12 @@ internal fun OperationsScreen(
                     group.forEach { t ->
                         Box(
                             Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                                .background(if (tab == t) Color(0xFF263D70) else Color(0xFF121E3B))
+                                .background(if (tab == t) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface)
                                 .clickable { tab = t }
                                 .padding(horizontal = 5.dp, vertical = 11.dp),
                             contentAlignment = androidx.compose.ui.Alignment.Center
                         ) {
-                            Text(t, color = if (tab == t) Color.White else Color(0xFFA5B4D0),
+                            Text(t, color = if (tab == t) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontSize = 12.sp, fontWeight = if (tab == t) FontWeight.Bold else FontWeight.Medium)
                         }
                     }
