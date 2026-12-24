@@ -16,6 +16,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
@@ -39,7 +40,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.room.withTransaction
@@ -784,7 +787,26 @@ private fun InvoiceEditor(
     val dayMode = MaterialTheme.colorScheme.background.red > 0.5f
     val invoiceBackdrop = if (dayMode) Brush.linearGradient(listOf(Color(0xFFB9BBBE), Color(0xFFEDEDEF), Color(0xFFC6C8CB), Color(0xFFF4F4F5))) else Brush.linearGradient(listOf(Color(0xFF050506), Color(0xFF1A1A1E), Color(0xFF08080A), Color(0xFF17171A)))
     val invoiceCardBrush = if (dayMode) Brush.linearGradient(listOf(Color(0xFFFDFDFD), Color(0xFFD8D9DC), Color(0xFFF5F5F6))) else Brush.linearGradient(listOf(Color(0xFF303035), Color(0xFF0C0C0E), Color(0xFF1E1E22)))
-    Column(Modifier.fillMaxSize().background(invoiceBackdrop).padding(horizontal = 16.dp, vertical = 12.dp)) {
+    Box(Modifier.fillMaxSize().background(invoiceBackdrop)) {
+        Image(
+            painter = painterResource(R.drawable.rb_brushed_grain),
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            modifier = Modifier.fillMaxSize()
+        )
+        Image(
+            painter = painterResource(if (dayMode) R.drawable.rb_engraving_day else R.drawable.rb_engraving_night),
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            modifier = Modifier.align(Alignment.TopCenter).offset(y = (-90).dp).size(520.dp)
+        )
+        Box(Modifier.fillMaxSize().padding(8.dp).border(
+            1.dp, if (dayMode) Color(0x88333338) else Color(0x887F8086), RoundedCornerShape(14.dp)
+        ))
+        Box(Modifier.fillMaxSize().padding(13.dp).border(
+            1.dp, if (dayMode) Color(0x40333338) else Color(0x407F8086), RoundedCornerShape(10.dp)
+        ))
+        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
         Row(Modifier.fillMaxWidth().height(52.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(42.dp).clip(RoundedCornerShape(50)).background(invoiceCardBrush).border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(50)).clickable(onClick = onCancel), contentAlignment = Alignment.Center) {
                 Text("‹", color = MaterialTheme.colorScheme.onSurface, fontSize = 30.sp)
@@ -966,9 +988,9 @@ private fun InvoiceEditor(
                 ) { Text("Save", fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
             }
         }
+        }
     }
 }
-
 internal fun invoiceDisplayStatus(invoice: Invoice, nowMillis: Long = System.currentTimeMillis()): String {
     if (invoice.paidPaise >= invoice.totalPaise) return "PAID"
     if (invoice.paidPaise > 0L) return "PARTIAL"
