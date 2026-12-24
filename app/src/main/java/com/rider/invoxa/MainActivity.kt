@@ -283,87 +283,22 @@ private fun BillingApp(db: AppDatabase) {
         Surface(Modifier.fillMaxSize(), color = Color(0xFF080F22)) {
             when (Screen.valueOf(screen)) {
                 Screen.HOME -> {
-                    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
-                        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
-                            Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF258BFF), Color(0xFF9B5CFF)))), contentAlignment = Alignment.Center) {
-                                        Text("R", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 19.sp)
-                                    }
-                                    Text("R-Billing", color = Color(0xFFF5F7FF), fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                                }
-                                Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF172544)), contentAlignment = Alignment.Center) {
-                                    Text("♧", color = Color.White, fontSize = 21.sp)
-                                }
-                            }
-                            Spacer(Modifier.height(14.dp))
-                            val overduePaise = invoices.filter { invoiceDisplayStatus(it) == "OVERDUE" }.sumOf { (it.totalPaise - it.paidPaise).coerceAtLeast(0L) }
-                            val duePaise = (outstanding - overduePaise).coerceAtLeast(0L)
-                            Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF121E3B))) {
-                                Column(Modifier.padding(16.dp)) {
-                                    Box(Modifier.size(176.dp).align(Alignment.CenterHorizontally), contentAlignment = Alignment.Center) {
-                                        Canvas(Modifier.fillMaxSize()) {
-                                            val stroke = 16.dp.toPx()
-                                            drawArc(Color(0xFF1B2A4C), -90f, 360f, false, style = Stroke(stroke, cap = StrokeCap.Round))
-                                            val total = billed.coerceAtLeast(1L).toFloat()
-                                            val paidSweep = (paid.toFloat() / total * 360f).coerceIn(0f, 360f)
-                                            val dueSweep = (duePaise.toFloat() / total * 360f).coerceIn(0f, 360f - paidSweep)
-                                            val overdueSweep = (overduePaise.toFloat() / total * 360f).coerceIn(0f, 360f - paidSweep - dueSweep)
-                                            drawArc(Color(0xFF21D995), -90f, paidSweep, false, style = Stroke(stroke, cap = StrokeCap.Round))
-                                            drawArc(Color(0xFFF5B942), -90f + paidSweep, dueSweep, false, style = Stroke(stroke, cap = StrokeCap.Round))
-                                            drawArc(Color(0xFFFF647C), -90f + paidSweep + dueSweep, overdueSweep, false, style = Stroke(stroke, cap = StrokeCap.Round))
-                                        }
-                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                            Text("Billed", color = Color(0xFFA5B4D0), fontSize = 12.sp)
-                                            Text(rupees(billed), color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                                        }
-                                    }
-                                    Spacer(Modifier.height(10.dp))
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                        RbAmountLegend("Received", paid, Color(0xFF21D995))
-                                        RbAmountLegend("Due", duePaise, Color(0xFFF5B942))
-                                        RbAmountLegend("Overdue", overduePaise, Color(0xFFFF647C))
-                                    }
-                                }
-                            }
-                            Spacer(Modifier.height(15.dp))
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                RbQuickAction("▤", "Invoice") { invoiceReturnScreen = Screen.HOME.name; invoiceToEdit = null; invoiceDraft = null; duplicateItems = emptyList(); screen = Screen.INVOICE_FORM.name }
-                                RbQuickAction("₹", "Payment") { screen = Screen.INVOICES.name }
-                                RbQuickAction("♙", "Customer") { screen = Screen.CUSTOMERS.name }
-                                RbQuickAction("◇", "Item") { screen = Screen.INVENTORY.name }
-                            }
-                            Spacer(Modifier.height(15.dp))
-                            Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF121E3B))) {
-                                Column {
-                                    invoices.take(4).forEachIndexed { index, invoice ->
-                                        val customer = customers.firstOrNull { it.id == invoice.customerId }
-                                        val status = invoiceDisplayStatus(invoice)
-                                        val statusColor = when (status) { "PAID" -> Color(0xFF21D995); "OVERDUE" -> Color(0xFFFF647C); else -> Color(0xFFF5B942) }
-                                        Row(Modifier.fillMaxWidth().clickable { screen = Screen.INVOICES.name }.padding(horizontal = 14.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
-                                            Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF1B2A4C)), contentAlignment = Alignment.Center) {
-                                                Text(customer?.name?.take(1)?.uppercase() ?: "W", color = Color.White, fontWeight = FontWeight.SemiBold)
-                                            }
-                                            Column(Modifier.weight(1f).padding(start = 11.dp)) {
-                                                Text(customer?.name ?: "Walk-in customer", color = Color.White, fontWeight = FontWeight.SemiBold)
-                                                Text(invoice.invoiceNumber, color = Color(0xFFA5B4D0), fontSize = 12.sp)
-                                            }
-                                            Column(horizontalAlignment = Alignment.End) {
-                                                Text(rupees(invoice.totalPaise), color = Color.White, fontWeight = FontWeight.SemiBold)
-                                                Box(Modifier.padding(top = 5.dp).size(8.dp).clip(RoundedCornerShape(50)).background(statusColor))
-                                            }
-                                        }
-                                        if (index < invoices.take(4).lastIndex) Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF1B2A4C)))
-                                    }
-                                    if (invoices.isEmpty()) Text("No invoices yet", color = Color(0xFFA5B4D0), modifier = Modifier.padding(20.dp))
-                                }
-                            }
-                            Text("Customers: " + customers.size + "   •   Products: " + products.size + "   •   Low stock: " + lowStockCount, color = Color(0xFFA5B4D0), fontSize = 12.sp, modifier = Modifier.padding(vertical = 12.dp))
-                        }
-                        RiderBottomDock(Screen.HOME, onNavigate = { screen = it.name }, onCreate = {
-                            invoiceReturnScreen = Screen.HOME.name; invoiceToEdit = null; invoiceDraft = null; duplicateItems = emptyList(); screen = Screen.INVOICE_FORM.name
-                        })
-                    }
+                    val overduePaise = invoices.filter { invoiceDisplayStatus(it) == "OVERDUE" }
+                        .sumOf { (it.totalPaise - it.paidPaise).coerceAtLeast(0L) }
+                    RiderDesignHomeScreen(
+                        billed = billed, paid = paid, outstanding = outstanding, overdue = overduePaise,
+                        invoices = invoices, customers = customers, products = products, lowStockCount = lowStockCount,
+                        onInvoices = { screen = Screen.INVOICES.name },
+                        onCreate = {
+                            invoiceReturnScreen = Screen.HOME.name; invoiceToEdit = null
+                            invoiceDraft = null; duplicateItems = emptyList(); screen = Screen.INVOICE_FORM.name
+                        },
+                        onCustomers = { screen = Screen.CUSTOMERS.name },
+                        onMore = { screen = Screen.MORE.name },
+                        onPayment = { screen = Screen.INVOICES.name },
+                        onItems = { screen = Screen.INVENTORY.name },
+                        onInvoiceClick = { paymentHistoryInvoice = it }
+                    )
                 }
                 Screen.INVOICES -> {
                     var invoiceFilter by rememberSaveable { mutableStateOf("All") }
@@ -445,50 +380,38 @@ private fun BillingApp(db: AppDatabase) {
                     }
                 }
                 Screen.MORE -> {
-                    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
-                        Text("More", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold, modifier = Modifier.height(44.dp))
-                        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                            val tiles = listOf(
-                                Triple("◇", "Stock", Screen.INVENTORY), Triple("♙", "Suppliers", Screen.OPERATIONS),
-                                Triple("▤", "Purchases", Screen.OPERATIONS), Triple("₹", "Expenses", Screen.OPERATIONS),
-                                Triple("▧", "Quotes", Screen.OPERATIONS), Triple("⇢", "Challans", Screen.OPERATIONS),
-                                Triple("✧", "Assistant", Screen.ASSISTANT), Triple("☁", "Backup", Screen.CLOUD),
-                                Triple("♙", "Profile", Screen.BUSINESS)
-                            )
-                            tiles.chunked(3).forEach { row ->
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    row.forEach { tile ->
-                                        Card(Modifier.weight(1f).height(104.dp).clickable {
-                                            if (tile.third == Screen.OPERATIONS) operationsTab = when (tile.second) {
-                                                "Purchases" -> "Purchases"; "Expenses" -> "Expenses"; "Quotes" -> "Quotes"; "Challans" -> "Challans"; else -> "Suppliers"
-                                            }
-                                            screen = tile.third.name
-                                        }, shape = RoundedCornerShape(17.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF121E3B))) {
-                                            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                                Text(tile.first, color = Color(0xFF258BFF), fontSize = 25.sp)
-                                                Spacer(Modifier.height(7.dp))
-                                                Text(tile.second, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                                            }
-                                        }
+                    RiderDesignMoreScreen(
+                        onNavigate = { destination ->
+                            when (destination) {
+                                "Inventory" -> screen = Screen.INVENTORY.name
+                                "Assistant" -> screen = Screen.ASSISTANT.name
+                                "Backup" -> screen = Screen.CLOUD.name
+                                "Profile" -> screen = Screen.BUSINESS.name
+                                else -> {
+                                    operationsTab = when (destination) {
+                                        "Purchases" -> "Purchases"; "Expenses" -> "Expenses"
+                                        "Quotes" -> "Quotes"; "Challans" -> "Challans"; else -> "Suppliers"
                                     }
-                                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                                    screen = Screen.OPERATIONS.name
                                 }
-                                Spacer(Modifier.height(10.dp))
                             }
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(onClick = {
-                                    scope.launch {
-                                        runCatching { backupPayload = createBackup(context, db); exportLauncher.launch("r-billing-backup.json") }
-                                            .onFailure { Toast.makeText(context, "Backup failed: " + it.message, Toast.LENGTH_LONG).show() }
-                                    }
-                                }, modifier = Modifier.weight(1f)) { Text("Export backup") }
-                                OutlinedButton(onClick = { importLauncher.launch(arrayOf("application/json", "text/*")) }, modifier = Modifier.weight(1f)) { Text("Restore backup") }
+                        },
+                        onHome = { screen = Screen.HOME.name },
+                        onInvoices = { screen = Screen.INVOICES.name },
+                        onCreate = {
+                            invoiceReturnScreen = Screen.MORE.name; invoiceToEdit = null
+                            invoiceDraft = null; duplicateItems = emptyList(); screen = Screen.INVOICE_FORM.name
+                        },
+                        onCustomers = { screen = Screen.CUSTOMERS.name },
+                        onMore = { screen = Screen.MORE.name },
+                        onExport = {
+                            scope.launch {
+                                runCatching { backupPayload = createBackup(context, db); exportLauncher.launch("r-billing-backup.json") }
+                                    .onFailure { Toast.makeText(context, "Backup failed: " + it.message, Toast.LENGTH_LONG).show() }
                             }
-                        }
-                        RiderBottomDock(Screen.MORE, onNavigate = { screen = it.name }, onCreate = {
-                            invoiceReturnScreen = Screen.MORE.name; invoiceToEdit = null; invoiceDraft = null; duplicateItems = emptyList(); screen = Screen.INVOICE_FORM.name
-                        })
-                    }
+                        },
+                        onRestore = { importLauncher.launch(arrayOf("application/json", "text/*")) }
+                    )
                 }
                 Screen.CUSTOMERS -> {
                     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
