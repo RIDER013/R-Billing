@@ -2,7 +2,6 @@ package com.rider.invoxa
 
 import androidx.compose.animation.core.*
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -16,6 +15,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
@@ -71,30 +71,24 @@ private fun RbRoot(content: @Composable ColumnScope.() -> Unit) {
         listOf(Color(0xFF050506), Color(0xFF1B1B1F), Color(0xFF08080A), Color(0xFF17171A), Color(0xFF040405))
     )
     Box(Modifier.fillMaxSize().background(rootBrush)) {
-        Canvas(Modifier.fillMaxSize()) {
-            val ink = if (dayMode) Color(0xFF252529).copy(alpha = .11f) else Color(0xFFE6E7EA).copy(alpha = .10f)
-            for (ring in 0 until 13) {
-                val rx = size.width * (.22f + ring * .065f)
-                val ry = size.height * (.12f + ring * .067f)
-                val path = androidx.compose.ui.graphics.Path()
-                for (step in 0..180) {
-                    val angle = step / 180f * (Math.PI * 2.0).toFloat()
-                    val wobble = 1f + .035f * kotlin.math.sin(angle * 7f + ring * .8f) + .018f * kotlin.math.cos(angle * 13f - ring)
-                    val x = size.width / 2f + kotlin.math.cos(angle) * rx * wobble
-                    val y = size.height / 2f + kotlin.math.sin(angle) * ry * wobble
-                    if (step == 0) path.moveTo(x, y) else path.lineTo(x, y)
-                }
-                path.close()
-                drawPath(path, ink, style = Stroke(width = 1.dp.toPx()))
-            }
-            val grain = if (dayMode) Color.Black.copy(alpha = .035f) else Color.White.copy(alpha = .025f)
-            var y = 0f
-            while (y < size.height) {
-                drawLine(grain, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), 0.45f)
-                y += 3.dp.toPx()
-            }
-        }
-        Box(Modifier.fillMaxSize().padding(8.dp).border(1.dp, if (dayMode) Color(0x88333338) else Color(0x887F8086), RoundedCornerShape(14.dp)))
+        Image(
+            painter = painterResource(R.drawable.rb_brushed_grain),
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            modifier = Modifier.fillMaxSize()
+        )
+        Image(
+            painter = painterResource(if (dayMode) R.drawable.rb_engraving_day else R.drawable.rb_engraving_night),
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            modifier = Modifier.align(Alignment.TopCenter).offset(y = (-90).dp).size(520.dp)
+        )
+        Box(Modifier.fillMaxSize().padding(8.dp).border(
+            1.dp, if (dayMode) Color(0x88333338) else Color(0x887F8086), RoundedCornerShape(14.dp)
+        ))
+        Box(Modifier.fillMaxSize().padding(13.dp).border(
+            1.dp, if (dayMode) Color(0x40333338) else Color(0x407F8086), RoundedCornerShape(10.dp)
+        ))
         Column(Modifier.fillMaxSize().padding(start = 18.dp, end = 18.dp, top = 15.dp, bottom = 7.dp), content = content)
     }
 }
@@ -119,16 +113,33 @@ private fun RbHeader(title: String, subtitle: String = "", onProfile: () -> Unit
 private fun RbCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val dayMode = MaterialTheme.colorScheme.background.red > 0.5f
     val metallic = if (dayMode) Brush.linearGradient(
-        listOf(Color(0xFFFDFDFD), Color(0xFFD8D9DC), Color(0xFFF5F5F6), Color(0xFFC9CACE))
+        listOf(Color(0xFF3A3A3E), Color(0xFF0C0C0E), Color(0xFF1D1D20), Color(0xFF050506), Color(0xFF2B2B2F))
     ) else Brush.linearGradient(
-        listOf(Color(0xFF303035), Color(0xFF0C0C0E), Color(0xFF1E1E22), Color(0xFF08080A))
+        listOf(Color(0xFFA9ABB0), Color(0xFFFBFBFC), Color(0xFFB4B6BB), Color(0xFFF1F2F4), Color(0xFF94969C))
     )
+    val shape = RoundedCornerShape(12.dp)
     Card(
-        modifier = modifier.shadow(10.dp, RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp)).background(metallic),
-        shape = RoundedCornerShape(12.dp),
+        modifier = modifier.shadow(10.dp, shape).clip(shape).background(metallic),
+        shape = shape,
         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-        border = androidx.compose.foundation.BorderStroke(1.dp, if (dayMode) Color(0x88333338) else Color(0x887F8086)),
-        content = content
+        border = androidx.compose.foundation.BorderStroke(1.dp, if (dayMode) Color(0x88333338) else Color(0x88FFFFFF)),
+        content = {
+            Box(Modifier.fillMaxWidth()) {
+                Image(
+                    painter = painterResource(R.drawable.rb_brushed_grain),
+                    contentDescription = null,
+                    contentScale = ContentScale.FillBounds,
+                    modifier = Modifier.matchParentSize()
+                )
+                Image(
+                    painter = painterResource(if (dayMode) R.drawable.rb_engraving_card_day else R.drawable.rb_engraving_card_night),
+                    contentDescription = null,
+                    contentScale = ContentScale.FillBounds,
+                    modifier = Modifier.align(Alignment.TopStart).offset(x = 190.dp, y = (-90).dp).size(340.dp)
+                )
+                Column(content = content)
+            }
+        }
     )
 }
 
