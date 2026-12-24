@@ -406,7 +406,14 @@ fun RiderDesignHomeScreen(
                             Column(horizontalAlignment = Alignment.End) {
                                 Text(rbMoney(invoice.totalPaise), color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                                 val status = invoiceDisplayStatus(invoice)
-                                Text(status, color = when (status) { "PAID" -> Color(0xFF21B981); "OVERDUE" -> MaterialTheme.colorScheme.error; else -> Color(0xFFC28A25) }, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Box(
+                                    Modifier.padding(top = 5.dp).size(8.dp).clip(RoundedCornerShape(50))
+                                        .background(when (status) {
+                                            "PAID" -> Color(0xFF16805A)
+                                            "OVERDUE" -> Color(0xFFB32D43)
+                                            else -> Color(0xFFA56D0C)
+                                        })
+                                )
                             }
                         }
                         if (index < invoices.take(3).lastIndex) Divider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -485,7 +492,14 @@ fun RiderDesignInvoicesScreen(
                             }
                             Column(horizontalAlignment = Alignment.End) {
                                 Text(rbMoney(invoice.totalPaise), color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                                Text(status, color = when (status) { "PAID" -> Color(0xFF21B981); "OVERDUE" -> MaterialTheme.colorScheme.error; else -> Color(0xFFC28A25) }, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Box(
+                                    Modifier.padding(top = 5.dp).size(8.dp).clip(RoundedCornerShape(50))
+                                        .background(when (status) {
+                                            "PAID" -> Color(0xFF16805A)
+                                            "OVERDUE" -> Color(0xFFB32D43)
+                                            else -> Color(0xFFA56D0C)
+                                        })
+                                )
                             }
                             Box {
                                 TextButton(onClick = { menuExpanded = true }, contentPadding = PaddingValues(start = 7.dp, end = 0.dp)) { Text("⋮", color = MaterialTheme.colorScheme.onSurface, fontSize = 20.sp) }
