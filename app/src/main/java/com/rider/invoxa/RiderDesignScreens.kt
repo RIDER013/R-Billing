@@ -31,13 +31,14 @@ private fun rbMoney(paise: Long): String =
 
 @Composable
 private fun RbRoot(content: @Composable ColumnScope.() -> Unit) {
-    val platinum = MaterialTheme.colorScheme.background.red > 0.5f
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        if (platinum) {
-            Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFFB9BBBE), Color(0xFFEEEFF0), Color(0xFFC6C8CB), Color(0xFFF4F4F5)))))
-        } else {
-            Box(Modifier.fillMaxWidth().height(220.dp).background(Brush.radialGradient(listOf(Color(0x44258BFF), Color.Transparent))))
-        }
+    val dayMode = MaterialTheme.colorScheme.background.red > 0.5f
+    val rootBrush = if (dayMode) Brush.linearGradient(
+        listOf(Color(0xFFB9BBBE), Color(0xFFEEEFF0), Color(0xFFC6C8CB), Color(0xFFF4F4F5), Color(0xFFBDBFC2))
+    ) else Brush.linearGradient(
+        listOf(Color(0xFF050506), Color(0xFF1B1B1F), Color(0xFF08080A), Color(0xFF17171A), Color(0xFF040405))
+    )
+    Box(Modifier.fillMaxSize().background(rootBrush)) {
+        Box(Modifier.fillMaxSize().padding(8.dp).border(1.dp, if (dayMode) Color(0x88333338) else Color(0x887F8086), RoundedCornerShape(14.dp)))
         Column(Modifier.fillMaxSize().padding(start = 18.dp, end = 18.dp, top = 15.dp, bottom = 7.dp), content = content)
     }
 }
@@ -60,8 +61,19 @@ private fun RbHeader(title: String, subtitle: String = "", onProfile: () -> Unit
 
 @Composable
 private fun RbCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Card(modifier, shape = RoundedCornerShape(19.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), content = content)
+    val dayMode = MaterialTheme.colorScheme.background.red > 0.5f
+    val metallic = if (dayMode) Brush.linearGradient(
+        listOf(Color(0xFFFDFDFD), Color(0xFFD8D9DC), Color(0xFFF5F5F6), Color(0xFFC9CACE))
+    ) else Brush.linearGradient(
+        listOf(Color(0xFF303035), Color(0xFF0C0C0E), Color(0xFF1E1E22), Color(0xFF08080A))
+    )
+    Card(
+        modifier = modifier.shadow(10.dp, RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp)).background(metallic),
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        border = androidx.compose.foundation.BorderStroke(1.dp, if (dayMode) Color(0x88333338) else Color(0x887F8086)),
+        content = content
+    )
 }
 
 @Composable
@@ -399,7 +411,7 @@ fun RiderDesignMoreScreen(
                 OutlinedButton(onClick = onExport, modifier = Modifier.weight(1f), shape = RoundedCornerShape(13.dp)) { Text("Export backup", fontSize = 11.sp) }
                 OutlinedButton(onClick = onRestore, modifier = Modifier.weight(1f), shape = RoundedCornerShape(13.dp)) { Text("Restore backup", fontSize = 11.sp) }
             }
-            Text(if (nightMode) "Platinum Night • Metallic finish" else "Day Mode • Deep navy finish", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, modifier = Modifier.padding(top = 10.dp, bottom = 8.dp))
+            Text(if (nightMode) "Platinum Night • Black platinum finish" else "Day Mode • Silver metallic finish", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, modifier = Modifier.padding(top = 10.dp, bottom = 8.dp))
         }
         RbDock("More", onHome, onInvoices, onCreate, onCustomers, onMore)
     }
