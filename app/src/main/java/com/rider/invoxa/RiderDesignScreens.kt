@@ -181,7 +181,7 @@ fun RiderDesignHomeScreen(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 RbQuickTile("♙+", "Customer", RB_BLUE, onCustomers, Modifier.weight(1f))
                 RbQuickTile("▤+", "Invoice", RB_PURPLE, onCreate, Modifier.weight(1f))
-                RbQuickTile("◷", "History", RB_GREEN, onInvoices, Modifier.weight(1f))
+                RbQuickTile("₹", "Payment", RB_GREEN, onPayment, Modifier.weight(1f))
                 RbQuickTile("◇", "Inventory", RB_AMBER, onItems, Modifier.weight(1f))
             }
             Spacer(Modifier.height(14.dp))
