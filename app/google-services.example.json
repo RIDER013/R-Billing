@@ -1,41 +1,41 @@
 {
   "project_info": {
-    "project_number": "REPLACE_WITH_FIREBASE_PROJECT_NUMBER",
-    "project_id": "REPLACE_WITH_FIREBASE_PROJECT_ID",
-    "storage_bucket": "REPLACE_WITH_FIREBASE_STORAGE_BUCKET"
+    "project_number": "000000000000",
+    "project_id": "r-billing-ci-placeholder",
+    "storage_bucket": "r-billing-ci-placeholder.appspot.com"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "REPLACE_WITH_FIREBASE_ANDROID_APP_ID",
+        "mobilesdk_app_id": "1:000000000000:android:0000000000000000000000",
         "android_client_info": {
           "package_name": "com.rider.invoxa"
         }
       },
       "oauth_client": [
         {
-          "client_id": "REPLACE_WITH_ANDROID_OAUTH_CLIENT_ID",
+          "client_id": "000000000000-placeholderandroid.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
             "package_name": "com.rider.invoxa",
-            "certificate_hash": "REPLACE_WITH_SHA1_FINGERPRINT_WITHOUT_COLONS"
+            "certificate_hash": "0000000000000000000000000000000000000000"
           }
         },
         {
-          "client_id": "REPLACE_WITH_WEB_OAUTH_CLIENT_ID",
+          "client_id": "000000000000-placeholderweb.apps.googleusercontent.com",
           "client_type": 3
         }
       ],
       "api_key": [
         {
-          "current_key": "REPLACE_WITH_FIREBASE_ANDROID_API_KEY"
+          "current_key": "NOT_A_REAL_FIREBASE_API_KEY"
         }
       ],
       "services": {
         "appinvite_service": {
           "other_platform_oauth_client": [
             {
-              "client_id": "REPLACE_WITH_WEB_OAUTH_CLIENT_ID",
+              "client_id": "000000000000-placeholderweb.apps.googleusercontent.com",
               "client_type": 3
             }
           ]

@@ -122,6 +122,14 @@ jobs:
           else
             echo "Stable debug keystore secret not configured; Gradle will use a runner-generated debug keystore."
           fi
+      - name: Prepare compile-only Firebase config when buyer config is absent
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! -f app/google-services.json ]]; then
+            cp app/google-services.example.json app/google-services.json
+            echo "Using placeholder Firebase values for compilation only; sign-in/cloud features are not functional in this CI APK."
+          fi
       - name: Assemble and verify debug APK certificate
         env:
           ANDROID_DEBUG_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_DEBUG_KEYSTORE_PASSWORD }}
