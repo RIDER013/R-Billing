@@ -279,20 +279,20 @@ private fun BillingApp(db: AppDatabase) {
         }
     }
 
-    val appColorScheme = if (nightMode) lightColorScheme(
-        primary = Color(0xFF202126), secondary = Color(0xFF55565B),
-        background = Color(0xFFD0D1D4), surface = Color(0xFFE4E5E8),
-        onBackground = Color(0xFF141416), onSurface = Color(0xFF141416),
-        surfaceVariant = Color(0xFFCACBD0), onSurfaceVariant = Color(0xFF55565B),
-        outline = Color(0xFF85878D), outlineVariant = Color(0xFFB8BAC0),
-        error = Color(0xFFB42336)
-    ) else darkColorScheme(
-        primary = Color(0xFF258BFF), secondary = Color(0xFF9B5CFF),
-        background = Color(0xFF080F22), surface = Color(0xFF121E3B),
-        onBackground = Color(0xFFF5F7FF), onSurface = Color(0xFFF5F7FF),
-        surfaceVariant = Color(0xFF172544), onSurfaceVariant = Color(0xFFA5B4D0),
-        outline = Color(0xFF26385C), outlineVariant = Color(0xFF1B2A4C),
-        error = Color(0xFFFF647C)
+    val appColorScheme = if (nightMode) darkColorScheme(
+        primary = Color(0xFFE4E5E8), secondary = Color(0xFFB9BBC0),
+        tertiary = Color(0xFF43C293), background = Color(0xFF08080A),
+        surface = Color(0xFF1B1B1F), onBackground = Color(0xFFF1F1F3),
+        onSurface = Color(0xFFF1F1F3), surfaceVariant = Color(0xFF2B2B30),
+        onSurfaceVariant = Color(0xFFA9AAB0), outline = Color(0xFF77787E),
+        outlineVariant = Color(0xFF45464C), error = Color(0xFFE8707F)
+    ) else lightColorScheme(
+        primary = Color(0xFF141416), secondary = Color(0xFF4B4C51),
+        tertiary = Color(0xFF16805A), background = Color(0xFFC6C8CB),
+        surface = Color(0xFFE6E7E9), onBackground = Color(0xFF141416),
+        onSurface = Color(0xFF141416), surfaceVariant = Color(0xFFD2D3D6),
+        onSurfaceVariant = Color(0xFF4B4C51), outline = Color(0xFF85878D),
+        outlineVariant = Color(0xFFB8BAC0), error = Color(0xFFB32D43)
     )
     MaterialTheme(colorScheme = appColorScheme) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
