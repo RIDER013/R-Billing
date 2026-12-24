@@ -25,6 +25,21 @@ android {
         buildConfig = true
     }
 
+    val debugStorePath = "${System.getProperty("user.home")}/.android/debug.keystore"
+    val debugStorePassword = System.getenv("ANDROID_DEBUG_KEYSTORE_PASSWORD")
+    val hasStableDebugSigning = !debugStorePassword.isNullOrBlank() && file(debugStorePath).exists()
+
+    if (hasStableDebugSigning) {
+        signingConfigs {
+            create("stableDebug") {
+                storeFile = file(debugStorePath)
+                storePassword = debugStorePassword
+                keyAlias = "androiddebugkey"
+                keyPassword = debugStorePassword
+            }
+        }
+    }
+
     val releaseStorePath = System.getenv("ANDROID_KEYSTORE_PATH")
     val releaseStorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
     val releaseKeyAlias = System.getenv("ANDROID_KEY_ALIAS")
@@ -45,6 +60,11 @@ android {
     }
 
     buildTypes {
+        getByName("debug") {
+            if (hasStableDebugSigning) {
+                signingConfig = signingConfigs.getByName("stableDebug")
+            }
+        }
         getByName("release") {
             isMinifyEnabled = true
             isShrinkResources = true
