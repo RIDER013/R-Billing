@@ -20,11 +20,11 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, setTab, lowStockCoun
   ];
 
   return (
-    <header className="bg-slate-900 text-white shadow-md sticky top-0 z-40">
+    <header className="bg-gradient-to-r from-[#101b3b] via-[#172554] to-[#24134d] text-white shadow-xl sticky top-0 z-40 border-b border-blue-400/20">
       <div className="max-w-7xl mx-auto px-4 py-3 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-3 cursor-pointer" onClick={() => setTab('home')}>
-            <div className="bg-blue-600 text-white p-2 rounded-lg font-bold text-lg tracking-wider">R</div>
+            <div className="bg-gradient-to-br from-blue-500 to-violet-600 text-white p-2 rounded-xl font-bold text-lg tracking-wider shadow-lg shadow-blue-500/30">R</div>
             <div>
               <h1 className="text-xl font-bold leading-tight">R-Billing</h1>
               <p className="text-xs text-slate-400">Offline & Cloud Business Workspace</p>
@@ -42,8 +42,8 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, setTab, lowStockCoun
                 onClick={() => setTab(item.id)}
                 className={`flex items-center space-x-1.5 px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors relative ${
                   isActive
-                    ? 'bg-blue-600 text-white shadow'
-                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                    ? 'bg-gradient-to-r from-blue-600 to-violet-600 text-white shadow-lg shadow-blue-500/20'
+                    : 'text-slate-300 hover:bg-white/10 hover:text-white'
                 }`}
               >
                 <Icon className="w-4 h-4" />
