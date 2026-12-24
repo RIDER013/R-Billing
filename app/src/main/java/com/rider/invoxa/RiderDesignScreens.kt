@@ -82,7 +82,7 @@ fun RiderDesignHomeScreen(
     val due = (outstanding - overdue).coerceAtLeast(0L)
     RbDesignRoot {
         RbDesignTitle("R-Billing")
-        Column(Modifier.weight(1f).fillMaxWidth().padding(top = 10.dp)) {
+        Column(Modifier.weight(1f).fillMaxWidth().padding(top = 10.dp).verticalScroll(rememberScrollState())) {
             RbDesignCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
                     Box(Modifier.size(176.dp).align(Alignment.CenterHorizontally), contentAlignment = Alignment.Center) {
