@@ -4,6 +4,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.ui.Alignment
@@ -125,7 +127,7 @@ fun RiderDesignHomeScreen(
                 }
             }
             Spacer(Modifier.height(16.dp))
-            RbDesignCard(Modifier.fillMaxWidth().weight(1f, fill = false)) {
+            RbDesignCard(Modifier.fillMaxWidth()) {
                 Column {
                     invoices.take(6).forEachIndexed { index, invoice ->
                         val customer = customers.firstOrNull { it.id == invoice.customerId }
