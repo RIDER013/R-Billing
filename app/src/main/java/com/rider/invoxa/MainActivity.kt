@@ -812,24 +812,24 @@ private fun InvoiceEditor(
         Box(Modifier.fillMaxSize().padding(13.dp).border(
             1.dp, if (dayMode) Color(0x40333338) else Color(0x407F8086), RoundedCornerShape(10.dp)
         ))
-        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp)) {
         Row(Modifier.fillMaxWidth().height(52.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(42.dp).clip(RoundedCornerShape(50)).background(invoiceCardBrush).border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(50)).clickable(onClick = onCancel), contentAlignment = Alignment.Center) {
                 Text("‹", color = MaterialTheme.colorScheme.onSurface, fontSize = 30.sp)
             }
             Text(if (existing == null || existing.id == 0L) "NEW INVOICE" else "EDIT INVOICE",
-                color = MaterialTheme.colorScheme.onSurface, fontSize = 22.sp, fontWeight = FontWeight.Black,
+                color = MaterialTheme.colorScheme.onSurface, fontSize = 20.sp, fontWeight = FontWeight.Black,
                 fontFamily = MaterialTheme.typography.headlineSmall.fontFamily, letterSpacing = 1.8.sp,
                 modifier = Modifier.padding(start = 14.dp))
         }
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
-            Card(Modifier.fillMaxWidth().padding(top = 10.dp).shadow(8.dp, RoundedCornerShape(14.dp)),
+            Card(Modifier.fillMaxWidth().padding(top = 16.dp).shadow(8.dp, RoundedCornerShape(14.dp)),
                 shape = RoundedCornerShape(14.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                 Row(Modifier.fillMaxWidth().clickable { menu = true }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(
-                        Modifier.size(44.dp).clip(RoundedCornerShape(50))
+                        Modifier.size(40.dp).clip(RoundedCornerShape(50))
                             .background(if (dayMode) Brush.linearGradient(listOf(Color(0xFF080809), Color(0xFF303035), Color(0xFF09090A))) else invoiceCardBrush)
                             .border(1.dp, Color(0xFFBFC0C4), RoundedCornerShape(50)),
                         contentAlignment = Alignment.Center
