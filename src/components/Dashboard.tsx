@@ -70,9 +70,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </div>
         </div>
 
-        <div className="bg-white rounded-xl p-5 shadow-sm border border-slate-100 flex items-center justify-between">
+        <div className="bg-[#121e3b] rounded-xl p-5 shadow-sm border border-blue-300/10 flex items-center justify-between">
           <div>
-            <p className="text-sm font-medium text-slate-500">Payments Received</p>
+            <p className="text-sm font-medium text-slate-400">Payments Received</p>
             <h3 className="text-2xl font-bold text-emerald-600 mt-1">{rupees(totalPaid)}</h3>
             <p className="text-xs text-slate-400 mt-1">Successfully collected</p>
           </div>
@@ -81,9 +81,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </div>
         </div>
 
-        <div className="bg-white rounded-xl p-5 shadow-sm border border-slate-100 flex items-center justify-between">
+        <div className="bg-[#121e3b] rounded-xl p-5 shadow-sm border border-blue-300/10 flex items-center justify-between">
           <div>
-            <p className="text-sm font-medium text-slate-500">Outstanding Balance</p>
+            <p className="text-sm font-medium text-slate-400">Outstanding Balance</p>
             <h3 className="text-2xl font-bold text-amber-600 mt-1">{rupees(totalOutstanding)}</h3>
             <p className="text-xs text-slate-400 mt-1">Pending collection</p>
           </div>
@@ -92,10 +92,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </div>
         </div>
 
-        <div className="bg-white rounded-xl p-5 shadow-sm border border-slate-100 flex items-center justify-between">
+        <div className="bg-[#121e3b] rounded-xl p-5 shadow-sm border border-blue-300/10 flex items-center justify-between">
           <div>
-            <p className="text-sm font-medium text-slate-500">Total Customers</p>
-            <h3 className="text-2xl font-bold text-slate-900 mt-1">{customers.length}</h3>
+            <p className="text-sm font-medium text-slate-400">Total Customers</p>
+            <h3 className="text-2xl font-bold text-white mt-1">{customers.length}</h3>
             <p className="text-xs text-slate-400 mt-1">Active accounts</p>
           </div>
           <div className="bg-indigo-500/15 text-indigo-300 p-3 rounded-xl">
@@ -108,20 +108,20 @@ export const Dashboard: React.FC<DashboardProps> = ({
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div 
           onClick={() => setTab('invoices')}
-          className="bg-white rounded-xl p-6 shadow-sm border border-slate-100 hover:shadow-md transition cursor-pointer flex items-center space-x-4"
+          className="bg-[#121e3b] rounded-xl p-6 shadow-sm border border-blue-300/10 hover:shadow-lg hover:shadow-blue-950/30 transition cursor-pointer flex items-center space-x-4"
         >
           <div className="bg-blue-500/20 text-blue-300 p-4 rounded-xl">
             <FileText className="w-8 h-8" />
           </div>
           <div>
-            <h3 className="font-bold text-lg text-slate-900">Manage Invoices</h3>
-            <p className="text-sm text-slate-500">Create, edit, print PDF, record payments & reminders</p>
+            <h3 className="font-bold text-lg text-white">Manage Invoices</h3>
+            <p className="text-sm text-slate-400">Create, edit, print PDF, record payments & reminders</p>
           </div>
         </div>
 
         <div 
           onClick={() => setTab('inventory')}
-          className="bg-white rounded-xl p-6 shadow-sm border border-slate-100 hover:shadow-md transition cursor-pointer flex items-center space-x-4 relative"
+          className="bg-[#121e3b] rounded-xl p-6 shadow-sm border border-blue-300/10 hover:shadow-lg hover:shadow-blue-950/30 transition cursor-pointer flex items-center space-x-4 relative"
         >
           {lowStockCount > 0 && (
             <span className="absolute top-4 right-4 bg-amber-500 text-white text-xs px-2 py-0.5 rounded-full font-medium">
@@ -132,30 +132,30 @@ export const Dashboard: React.FC<DashboardProps> = ({
             <Package className="w-8 h-8" />
           </div>
           <div>
-            <h3 className="font-bold text-lg text-slate-900">Inventory & Stock</h3>
-            <p className="text-sm text-slate-500">Products, barcodes, SKUs & stock level alerts</p>
+            <h3 className="font-bold text-lg text-white">Inventory & Stock</h3>
+            <p className="text-sm text-slate-400">Products, barcodes, SKUs & stock level alerts</p>
           </div>
         </div>
 
         <div 
           onClick={() => setTab('assistant')}
-          className="bg-white rounded-xl p-6 shadow-sm border border-slate-100 hover:shadow-md transition cursor-pointer flex items-center space-x-4"
+          className="bg-[#121e3b] rounded-xl p-6 shadow-sm border border-blue-300/10 hover:shadow-lg hover:shadow-blue-950/30 transition cursor-pointer flex items-center space-x-4"
         >
           <div className="bg-purple-500/20 text-purple-300 p-4 rounded-xl">
             <Sparkles className="w-8 h-8" />
           </div>
           <div>
-            <h3 className="font-bold text-lg text-slate-900">Rider Smart Assistant</h3>
-            <p className="text-sm text-slate-500">AI insights, revenue summaries & business advice</p>
+            <h3 className="font-bold text-lg text-white">Rider Smart Assistant</h3>
+            <p className="text-sm text-slate-400">AI insights, revenue summaries & business advice</p>
           </div>
         </div>
       </div>
 
       {/* Secondary Quick Actions & Recent Invoices */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="bg-white rounded-xl p-6 shadow-sm border border-slate-100 lg:col-span-2">
+        <div className="bg-[#121e3b] rounded-xl p-6 shadow-sm border border-blue-300/10 lg:col-span-2">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="font-bold text-lg text-slate-900">Recent Invoices</h3>
+            <h3 className="font-bold text-lg text-white">Recent Invoices</h3>
             <button onClick={() => setTab('invoices')} className="text-blue-600 text-sm font-medium hover:underline">
               View all
             </button>
@@ -167,10 +167,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
               {invoices.slice(0, 5).map((inv) => {
                 const customer = customers.find((c) => c.id === inv.customerId);
                 return (
-                  <div key={inv.id} className="flex items-center justify-between p-3 rounded-lg bg-[#1b2a4c] border border-slate-100">
+                  <div key={inv.id} className="flex items-center justify-between p-3 rounded-lg bg-[#1b2a4c] border border-blue-300/10">
                     <div>
                       <div className="flex items-center space-x-2">
-                        <span className="font-bold text-slate-900">{inv.invoiceNumber}</span>
+                        <span className="font-bold text-white">{inv.invoiceNumber}</span>
                         <span className={`text-xs px-2 py-0.5 rounded font-semibold ${
                           inv.status === 'PAID' ? 'bg-emerald-100 text-emerald-800' :
                           inv.status === 'PARTIAL' ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800'
@@ -178,10 +178,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
                           {inv.status}
                         </span>
                       </div>
-                      <p className="text-xs text-slate-500 mt-0.5">{customer?.name || 'Walk-in customer'}</p>
+                      <p className="text-xs text-slate-400 mt-0.5">{customer?.name || 'Walk-in customer'}</p>
                     </div>
                     <div className="text-right">
-                      <p className="font-bold text-slate-900">{rupees(inv.totalPaise)}</p>
+                      <p className="font-bold text-white">{rupees(inv.totalPaise)}</p>
                       <p className="text-xs text-slate-400">Paid: {rupees(inv.paidPaise)}</p>
                     </div>
                   </div>
@@ -192,41 +192,41 @@ export const Dashboard: React.FC<DashboardProps> = ({
         </div>
 
         {/* Quick Menu */}
-        <div className="bg-white rounded-xl p-6 shadow-sm border border-slate-100 flex flex-col justify-between">
+        <div className="bg-[#121e3b] rounded-xl p-6 shadow-sm border border-blue-300/10 flex flex-col justify-between">
           <div>
-            <h3 className="font-bold text-lg text-slate-900 mb-4">Quick Shortcuts</h3>
+            <h3 className="font-bold text-lg text-white mb-4">Quick Shortcuts</h3>
             <div className="space-y-2.5">
               <button
                 onClick={openNewCustomer}
-                className="w-full text-left px-4 py-2.5 rounded-lg bg-slate-50 hover:bg-[#263b66] text-slate-200 font-medium text-sm flex items-center justify-between transition"
+                className="w-full text-left px-4 py-2.5 rounded-lg bg-[#1b2a4c] hover:bg-[#263b66] text-slate-200 font-medium text-sm flex items-center justify-between transition"
               >
                 <span>Add New Customer</span>
                 <Users className="w-4 h-4 text-slate-400" />
               </button>
               <button
                 onClick={openNewProduct}
-                className="w-full text-left px-4 py-2.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 font-medium text-sm flex items-center justify-between transition"
+                className="w-full text-left px-4 py-2.5 rounded-lg bg-[#1b2a4c] hover:bg-[#263b66] text-slate-200 font-medium text-sm flex items-center justify-between transition"
               >
                 <span>Add Product / Item</span>
                 <Package className="w-4 h-4 text-slate-400" />
               </button>
               <button
                 onClick={() => setTab('operations')}
-                className="w-full text-left px-4 py-2.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 font-medium text-sm flex items-center justify-between transition"
+                className="w-full text-left px-4 py-2.5 rounded-lg bg-[#1b2a4c] hover:bg-[#263b66] text-slate-200 font-medium text-sm flex items-center justify-between transition"
               >
                 <span>Suppliers & Expenses</span>
                 <Briefcase className="w-4 h-4 text-slate-400" />
               </button>
               <button
                 onClick={() => setTab('cloud')}
-                className="w-full text-left px-4 py-2.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 font-medium text-sm flex items-center justify-between transition"
+                className="w-full text-left px-4 py-2.5 rounded-lg bg-[#1b2a4c] hover:bg-[#263b66] text-slate-200 font-medium text-sm flex items-center justify-between transition"
               >
                 <span>Backup & Restore Data</span>
                 <Cloud className="w-4 h-4 text-slate-400" />
               </button>
             </div>
           </div>
-          <div className="mt-6 pt-4 border-t border-slate-100">
+          <div className="mt-6 pt-4 border-t border-blue-300/10">
             <p className="text-xs text-slate-400 text-center">R-Billing • Secure Offline & Cloud Storage</p>
           </div>
         </div>
