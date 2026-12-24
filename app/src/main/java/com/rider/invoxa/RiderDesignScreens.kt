@@ -1,6 +1,7 @@
 package com.rider.invoxa
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,6 +19,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -29,6 +32,32 @@ import com.rider.invoxa.data.Product
 
 private fun rbMoney(paise: Long): String =
     "₹" + String.format(java.util.Locale("en", "IN"), "%,.0f", paise / 100.0)
+
+
+@Composable
+private fun RbAssetIcon(name: String, tint: Color, size: androidx.compose.ui.unit.Dp = 22.dp) {
+    val drawable = when (name) {
+        "home" -> R.drawable.ic_home
+        "invoice" -> R.drawable.ic_invoice
+        "new_invoice" -> R.drawable.ic_new_invoice
+        "customer" -> R.drawable.ic_customer
+        "more" -> R.drawable.ic_more
+        "payment" -> R.drawable.ic_payment
+        "item" -> R.drawable.ic_item
+        "search" -> R.drawable.ic_search
+        "alerts" -> R.drawable.ic_alerts
+        "assistant" -> R.drawable.ic_assistant
+        "backup" -> R.drawable.ic_backup
+        "challans" -> R.drawable.ic_challans
+        "purchases" -> R.drawable.ic_purchases
+        "user" -> R.drawable.ic_user
+        "back" -> R.drawable.ic_back
+        "less" -> R.drawable.ic_less
+        else -> R.drawable.ic_chevron_right
+    }
+    Image(painter = painterResource(drawable), contentDescription = null,
+        colorFilter = ColorFilter.tint(tint), modifier = Modifier.size(size))
+}
 
 @Composable
 private fun RbRoot(content: @Composable ColumnScope.() -> Unit) {
@@ -78,7 +107,7 @@ private fun RbHeader(title: String, subtitle: String = "", onProfile: () -> Unit
             if (subtitle.isNotBlank()) Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
         }
         Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(13.dp)).clickable(onClick = onProfile), contentAlignment = Alignment.Center) {
-            Text("♙", color = MaterialTheme.colorScheme.onSurface, fontSize = 21.sp)
+            RbAssetIcon("user", MaterialTheme.colorScheme.onSurface, 21.dp)
         }
     }
 }
@@ -112,11 +141,11 @@ private fun RbDock(active: String, onHome: () -> Unit, onInvoices: () -> Unit, o
         shadowElevation = 14.dp
     ) {
         Row(Modifier.fillMaxWidth().height(70.dp).padding(horizontal = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-            listOf(Triple("⌂", "Home", onHome), Triple("▤", "Invoices", onInvoices)).forEach { item ->
+            listOf(Triple("home", "Home", onHome), Triple("invoice", "Invoices", onInvoices)).forEach { item ->
                 Box(Modifier.weight(1f).fillMaxHeight().padding(vertical = 5.dp).clip(RoundedCornerShape(50))
                     .background(if (active == item.second) silver else Color.Transparent)
                     .clickable { item.third() }, contentAlignment = Alignment.Center) {
-                    Text(item.first, color = if (active == item.second) Color(0xFF141416) else Color(0xFFB5B6BB), fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                    RbAssetIcon(item.first, if (active == item.second) Color(0xFF141416) else Color(0xFFB5B6BB), 23.dp)
                 }
             }
             Box(Modifier.weight(1.15f), contentAlignment = Alignment.Center) {
@@ -127,11 +156,11 @@ private fun RbDock(active: String, onHome: () -> Unit, onInvoices: () -> Unit, o
                     Text("+", color = if (dayMode) Color.White else Color(0xFF111114), fontSize = 34.sp, fontWeight = FontWeight.Light)
                 }
             }
-            listOf(Triple("♙", "Customers", onCustomers), Triple("▦", "More", onMore)).forEach { item ->
+            listOf(Triple("customer", "Customers", onCustomers), Triple("more", "More", onMore)).forEach { item ->
                 Box(Modifier.weight(1f).fillMaxHeight().padding(vertical = 5.dp).clip(RoundedCornerShape(50))
                     .background(if (active == item.second) silver else Color.Transparent)
                     .clickable { item.third() }, contentAlignment = Alignment.Center) {
-                    Text(item.first, color = if (active == item.second) Color(0xFF141416) else Color(0xFFB5B6BB), fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                    RbAssetIcon(item.first, if (active == item.second) Color(0xFF141416) else Color(0xFFB5B6BB), 22.dp)
                 }
             }
         }
@@ -294,10 +323,10 @@ fun RiderDesignHomeScreen(
                 }
             }
             Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 15.dp), horizontalArrangement = Arrangement.SpaceAround) {
-                listOf(Triple("▤", "Invoice", onCreate), Triple("₹", "Payment", onPayment), Triple("♙", "Customer", onCustomers), Triple("◇", "Item", onItems)).forEach { action ->
+                listOf(Triple("new_invoice", "Invoice", onCreate), Triple("payment", "Payment", onPayment), Triple("customer", "Customer", onCustomers), Triple("item", "Item", onItems)).forEach { action ->
                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { action.third() }) {
                         Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
-                            Text(action.first, color = MaterialTheme.colorScheme.onSurface, fontSize = 22.sp)
+                            RbAssetIcon(action.first, MaterialTheme.colorScheme.onSurface, 22.dp)
                         }
                         Text(action.second, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, modifier = Modifier.padding(top = 6.dp))
                     }
@@ -425,9 +454,9 @@ fun RiderDesignMoreScreen(
         }
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
             val tiles = listOf(
-                Triple("◇", "Stock", "Inventory"), Triple("♙", "Suppliers", "Suppliers"), Triple("▤", "Purchases", "Purchases"),
-                Triple("₹", "Expenses", "Expenses"), Triple("▧", "Quotes", "Quotes"), Triple("⇢", "Challans", "Challans"),
-                Triple("✧", "Assistant", "Assistant"), Triple("☁", "Backup", "Backup"), Triple("♙", "Profile", "Profile")
+                Triple("item", "Stock", "Inventory"), Triple("customer", "Suppliers", "Suppliers"), Triple("purchases", "Purchases", "Purchases"),
+                Triple("payment", "Expenses", "Expenses"), Triple("invoice", "Quotes", "Quotes"), Triple("challans", "Challans", "Challans"),
+                Triple("assistant", "Assistant", "Assistant"), Triple("backup", "Backup", "Backup"), Triple("user", "Profile", "Profile")
             )
             tiles.chunked(3).forEach { row ->
                 Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -435,7 +464,7 @@ fun RiderDesignMoreScreen(
                         RbCard(Modifier.weight(1f).height(104.dp).clickable { onNavigate(tile.third) }) {
                             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                                 Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
-                                    Text(tile.first, color = MaterialTheme.colorScheme.primary, fontSize = 22.sp)
+                                    RbAssetIcon(tile.first, MaterialTheme.colorScheme.primary, 22.dp)
                                 }
                                 Text(tile.second, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, modifier = Modifier.padding(top = 9.dp))
                             }
