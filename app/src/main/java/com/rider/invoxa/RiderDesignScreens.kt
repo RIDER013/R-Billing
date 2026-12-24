@@ -113,33 +113,16 @@ private fun RbHeader(title: String, subtitle: String = "", onProfile: () -> Unit
 private fun RbCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val dayMode = MaterialTheme.colorScheme.background.red > 0.5f
     val metallic = if (dayMode) Brush.linearGradient(
-        listOf(Color(0xFF3A3A3E), Color(0xFF0C0C0E), Color(0xFF1D1D20), Color(0xFF050506), Color(0xFF2B2B2F))
+        listOf(Color(0xFFFDFDFD), Color(0xFFD8D9DC), Color(0xFFF5F5F6), Color(0xFFC9CACE))
     ) else Brush.linearGradient(
-        listOf(Color(0xFFA9ABB0), Color(0xFFFBFBFC), Color(0xFFB4B6BB), Color(0xFFF1F2F4), Color(0xFF94969C))
+        listOf(Color(0xFF303035), Color(0xFF0C0C0E), Color(0xFF1E1E22), Color(0xFF08080A))
     )
-    val shape = RoundedCornerShape(12.dp)
     Card(
-        modifier = modifier.shadow(10.dp, shape).clip(shape).background(metallic),
-        shape = shape,
+        modifier = modifier.shadow(10.dp, RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp)).background(metallic),
+        shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-        border = androidx.compose.foundation.BorderStroke(1.dp, if (dayMode) Color(0x88333338) else Color(0x88FFFFFF)),
-        content = {
-            Box(Modifier.fillMaxWidth()) {
-                Image(
-                    painter = painterResource(R.drawable.rb_brushed_grain),
-                    contentDescription = null,
-                    contentScale = ContentScale.FillBounds,
-                    modifier = Modifier.matchParentSize()
-                )
-                Image(
-                    painter = painterResource(if (dayMode) R.drawable.rb_engraving_card_day else R.drawable.rb_engraving_card_night),
-                    contentDescription = null,
-                    contentScale = ContentScale.FillBounds,
-                    modifier = Modifier.align(Alignment.TopStart).offset(x = 190.dp, y = (-90).dp).size(340.dp)
-                )
-                Column(content = content)
-            }
-        }
+        border = androidx.compose.foundation.BorderStroke(1.dp, if (dayMode) Color(0x88333338) else Color(0x887F8086)),
+        content = content
     )
 }
 
@@ -329,7 +312,7 @@ fun RiderDesignHomeScreen(
                     ),
                     label = "platinum-sweep-progress"
                 )
-            Column(
+            Box(
                 Modifier.fillMaxWidth().padding(top = 16.dp).height(214.dp)
                     .shadow(18.dp, RoundedCornerShape(16.dp))
                     .clip(RoundedCornerShape(16.dp)).background(cardBrush)
@@ -353,8 +336,20 @@ fun RiderDesignHomeScreen(
                             )
                         }
                     }
-                    .padding(horizontal = 23.dp, vertical = 18.dp)
             ) {
+                Image(
+                    painter = painterResource(R.drawable.rb_brushed_grain),
+                    contentDescription = null,
+                    contentScale = ContentScale.FillBounds,
+                    modifier = Modifier.matchParentSize()
+                )
+                Image(
+                    painter = painterResource(if (dayMode) R.drawable.rb_engraving_card_day else R.drawable.rb_engraving_card_night),
+                    contentDescription = null,
+                    contentScale = ContentScale.FillBounds,
+                    modifier = Modifier.align(Alignment.TopStart).offset(x = 190.dp, y = (-90).dp).size(340.dp)
+                )
+                Column(Modifier.fillMaxSize().padding(horizontal = 23.dp, vertical = 18.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("R-BILLING", color = cardInk, fontSize = 17.sp, fontWeight = FontWeight.Black, fontFamily = MaterialTheme.typography.titleLarge.fontFamily, letterSpacing = 3.sp)
                     Spacer(Modifier.weight(1f))
@@ -380,6 +375,7 @@ fun RiderDesignHomeScreen(
                             Text(stat.second, color = cardInk.copy(alpha = .72f), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp, modifier = Modifier.padding(top = 3.dp))
                         }
                     }
+                }
                 }
             }
             Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 15.dp), horizontalArrangement = Arrangement.SpaceAround) {
