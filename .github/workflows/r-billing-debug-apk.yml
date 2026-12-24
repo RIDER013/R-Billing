@@ -123,8 +123,6 @@ jobs:
             echo "Stable debug keystore secret not configured; Gradle will use a runner-generated debug keystore."
           fi
       - name: Assemble and verify debug APK certificate
-        env:
-          GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
         shell: bash
         run: |
           set -euo pipefail
