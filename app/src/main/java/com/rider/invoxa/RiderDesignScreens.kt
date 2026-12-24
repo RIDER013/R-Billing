@@ -633,10 +633,24 @@ fun RiderDesignAssistantScreen(
 
 @Composable
 private fun RbAssistantBubble(message: String, user: Boolean) {
-    Card(Modifier.padding(bottom = 8.dp).widthIn(max = 300.dp),
+    val dayMode = MaterialTheme.colorScheme.background.red > 0.5f
+    val userBrush = if (dayMode) {
+        Brush.linearGradient(listOf(Color(0xFF303035), Color(0xFF080809), Color(0xFF242428)))
+    } else {
+        Brush.linearGradient(listOf(Color(0xFFFDFDFD), Color(0xFFD8D9DC), Color(0xFFF5F5F6)))
+    }
+    Card(
+        Modifier.padding(bottom = 8.dp).widthIn(max = 300.dp)
+            .then(if (user) Modifier.background(userBrush, RoundedCornerShape(18.dp, 18.dp, 5.dp, 18.dp)) else Modifier),
         shape = if (user) RoundedCornerShape(18.dp, 18.dp, 5.dp, 18.dp) else RoundedCornerShape(18.dp, 18.dp, 18.dp, 5.dp),
-        colors = CardDefaults.cardColors(containerColor = if (user) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface),
-        border = if (user) null else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-        Text(message, color = if (user) Color.White else MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, modifier = Modifier.padding(12.dp))
+        colors = CardDefaults.cardColors(containerColor = if (user) Color.Transparent else MaterialTheme.colorScheme.surface),
+        border = if (user) androidx.compose.foundation.BorderStroke(1.dp, if (dayMode) Color(0xFF4A4A50) else Color(0xFFE5E6E8))
+            else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Text(
+            message,
+            color = if (user && dayMode) Color.White else MaterialTheme.colorScheme.onSurface,
+            fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+        )
     }
 }
