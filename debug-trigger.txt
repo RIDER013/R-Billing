@@ -3,3 +3,4 @@ UI verification rerun after preserving customer invoice history.
 Gradle build files restored for the native Android project.
 Final layout-scope fix included.
 Compose import fixes applied; rebuild and verify screens.
+Fix state delegates and rerun Debug APK UI verification.
