@@ -756,16 +756,21 @@ private fun InvoiceEditor(
         taxValid && tax >= 0L && discount != null && computedTotal != null && computedTotal >= 0L &&
         (existing == null || existing.id == 0L || computedTotal >= existing.paidPaise) &&
         (dueText.isBlank() || parseDate(dueText) != null)
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(horizontal = 16.dp, vertical = 12.dp)) {
-        Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onCancel) {
-                Text("‹", color = MaterialTheme.colorScheme.onSurface, fontSize = 28.sp)
+    val dayMode = MaterialTheme.colorScheme.background.red > 0.5f
+    val invoiceBackdrop = if (dayMode) Brush.linearGradient(listOf(Color(0xFFB9BBBE), Color(0xFFEDEDEF), Color(0xFFC6C8CB), Color(0xFFF4F4F5))) else Brush.linearGradient(listOf(Color(0xFF050506), Color(0xFF1A1A1E), Color(0xFF08080A), Color(0xFF17171A)))
+    val invoiceCardBrush = if (dayMode) Brush.linearGradient(listOf(Color(0xFFFDFDFD), Color(0xFFD8D9DC), Color(0xFFF5F5F6))) else Brush.linearGradient(listOf(Color(0xFF303035), Color(0xFF0C0C0E), Color(0xFF1E1E22)))
+    Column(Modifier.fillMaxSize().background(invoiceBackdrop).padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Row(Modifier.fillMaxWidth().height(52.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(42.dp).clip(RoundedCornerShape(50)).background(invoiceCardBrush).border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(50)).clickable(onClick = onCancel), contentAlignment = Alignment.Center) {
+                Text("‹", color = MaterialTheme.colorScheme.onSurface, fontSize = 30.sp)
             }
-            Text(if (existing == null || existing.id == 0L) "New invoice" else "Edit invoice",
-                color = MaterialTheme.colorScheme.onSurface, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+            Text(if (existing == null || existing.id == 0L) "NEW INVOICE" else "EDIT INVOICE",
+                color = MaterialTheme.colorScheme.onSurface, fontSize = 22.sp, fontWeight = FontWeight.Black, letterSpacing = 1.8.sp,
+                modifier = Modifier.padding(start = 14.dp))
         }
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
-            Card(Modifier.fillMaxWidth().padding(top = 10.dp), shape = RoundedCornerShape(20.dp),
+            Card(Modifier.fillMaxWidth().padding(top = 10.dp).shadow(8.dp, RoundedCornerShape(14.dp)),
+                shape = RoundedCornerShape(14.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                 Row(Modifier.fillMaxWidth().clickable { menu = true }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -785,7 +790,8 @@ private fun InvoiceEditor(
                 DropdownMenuItem(text = { Text("Walk-in customer") }, onClick = { customerId = null; menu = false })
                 customers.forEach { c -> DropdownMenuItem(text = { Text(c.name) }, onClick = { customerId = c.id; menu = false }) }
             }
-            Card(Modifier.fillMaxWidth().padding(top = 12.dp), shape = RoundedCornerShape(20.dp),
+            Card(Modifier.fillMaxWidth().padding(top = 12.dp).shadow(8.dp, RoundedCornerShape(14.dp)),
+                shape = RoundedCornerShape(14.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                 Column {
@@ -869,7 +875,8 @@ private fun InvoiceEditor(
             }
             Spacer(Modifier.height(12.dp))
         }
-        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),
+        Card(Modifier.fillMaxWidth().shadow(12.dp, RoundedCornerShape(14.dp)),
+            shape = RoundedCornerShape(14.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
             Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
