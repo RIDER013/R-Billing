@@ -450,9 +450,32 @@ fun RiderDesignAssistantScreen(
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 12.dp)) {
             if (messages.isEmpty()) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { RbAssistantBubble("Due?", true) }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) { RbAssistantBubble("$outstanding\n$pendingCount invoices", false) }
+                Card(
+                    Modifier.fillMaxWidth(.82f).padding(bottom = 10.dp),
+                    shape = RoundedCornerShape(18.dp, 18.dp, 18.dp, 6.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                        Text(outstanding, color = MaterialTheme.colorScheme.onSurface, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                        Text("$pendingCount invoices pending", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+                        Box(Modifier.fillMaxWidth().padding(top = 10.dp).height(6.dp).clip(RoundedCornerShape(5.dp)).background(MaterialTheme.colorScheme.outlineVariant)) {
+                            Box(Modifier.fillMaxWidth(.28f).fillMaxHeight().clip(RoundedCornerShape(5.dp)).background(Color(0xFFE3B25A)))
+                        }
+                    }
+                }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { RbAssistantBubble("Stock?", true) }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) { RbAssistantBubble("$lowStockCount items low", false) }
+                Card(
+                    Modifier.fillMaxWidth(.82f),
+                    shape = RoundedCornerShape(18.dp, 18.dp, 18.dp, 6.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                ) {
+                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(8.dp).clip(RoundedCornerShape(50)).background(Color(0xFFE3B25A)))
+                        Text("$lowStockCount items low", color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp))
+                    }
+                }
             } else {
                 messages.forEach { message ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (message.first) Arrangement.End else Arrangement.Start) {
