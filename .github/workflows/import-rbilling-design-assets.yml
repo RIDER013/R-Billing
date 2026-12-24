@@ -28,7 +28,7 @@ jobs:
       - name: Download supplied original ZIP
         run: |
           python -m pip install --disable-pip-version-check gdown
-          gdown --id 1B4b-mPP0LqeFxYMbmhdR94Nkr3lVC3Qf --output /tmp/R-Billing-UI-Day-Night.zip
+          gdown 'https://drive.google.com/uc?id=1B4b-mPP0LqeFxYMbmhdR94Nkr3lVC3Qf' --output /tmp/R-Billing-UI-Day-Night.zip
           test -s /tmp/R-Billing-UI-Day-Night.zip
 
       - name: Verify and import all 15 original PNG assets
