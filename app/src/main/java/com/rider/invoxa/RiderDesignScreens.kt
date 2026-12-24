@@ -446,8 +446,17 @@ fun RiderDesignInvoicesScreen(
         Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("All", "Due", "Paid").forEach { value ->
                 val selected = filter == value
-                Box(Modifier.clip(RoundedCornerShape(12.dp)).background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface).border(1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp)).clickable { filter = value }.padding(horizontal = 17.dp, vertical = 9.dp)) {
-                    Text(value, color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                val dayMode = MaterialTheme.colorScheme.background.red > 0.5f
+                val selectedBrush = Brush.linearGradient(listOf(Color(0xFF38383C), Color(0xFF080809), Color(0xFF252529)))
+                val idleBrush = if (dayMode) Brush.linearGradient(listOf(Color(0xFFFDFDFD), Color(0xFFD8D9DC), Color(0xFFF5F5F6))) else Brush.linearGradient(listOf(Color(0xFF303035), Color(0xFF111114)))
+                Box(
+                    Modifier.clip(RoundedCornerShape(12.dp))
+                        .background(if (selected) selectedBrush else idleBrush)
+                        .border(1.dp, if (selected) Color(0xFFE5E6E8) else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
+                        .clickable { filter = value }
+                        .padding(horizontal = 18.dp, vertical = 10.dp)
+                ) {
+                    Text(value, color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -459,8 +468,16 @@ fun RiderDesignInvoicesScreen(
                         val status = invoiceDisplayStatus(invoice)
                         var menuExpanded by remember(invoice.id) { mutableStateOf(false) }
                         Row(Modifier.fillMaxWidth().clickable { onHistory(invoice) }.padding(horizontal = 13.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
-                                Text(customerName.split(" ").mapNotNull { it.firstOrNull() }.take(2).joinToString(""), color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Box(
+                                Modifier.size(44.dp).clip(RoundedCornerShape(50))
+                                    .background(Brush.linearGradient(listOf(Color(0xFF080809), Color(0xFF303035), Color(0xFF09090A))))
+                                    .border(1.dp, Color(0xFFBFC0C4), RoundedCornerShape(50)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    customerName.split(" ").mapNotNull { it.firstOrNull() }.take(2).joinToString(""),
+                                    color = Color(0xFFF1F1F2), fontSize = 13.sp, fontWeight = FontWeight.SemiBold
+                                )
                             }
                             Column(Modifier.weight(1f).padding(start = 11.dp)) {
                                 Text(customerName, color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
