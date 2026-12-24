@@ -476,7 +476,7 @@ private fun BillingApp(db: AppDatabase) {
                                             .onFailure { Toast.makeText(context, "Backup failed: " + it.message, Toast.LENGTH_LONG).show() }
                                     }
                                 }, modifier = Modifier.weight(1f)) { Text("Export backup") }
-                                OutlinedButton(Modifier.weight(1f), onClick = { importLauncher.launch(arrayOf("application/json", "text/*")) }) { Text("Restore backup") }
+                                OutlinedButton(onClick = { importLauncher.launch(arrayOf("application/json", "text/*")) }, modifier = Modifier.weight(1f)) { Text("Restore backup") }
                             }
                         }
                         RiderBottomDock(Screen.MORE, onNavigate = { screen = it.name }, onCreate = {
