@@ -412,7 +412,7 @@ private fun BillingApp(db: AppDatabase) {
                 Screen.CUSTOMERS -> {
                     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text("Customers", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                            Text("Customers", color = MaterialTheme.colorScheme.onSurface, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                             TextButton(onClick = { customerToEdit = null; screen = Screen.CUSTOMER_FORM.name }) { Text("+ Add") }
                         }
                         OutlinedTextField(customerQuery, { customerQuery = it }, label = { Text("Search name, phone or email") }, modifier = Modifier.fillMaxWidth())
@@ -420,7 +420,7 @@ private fun BillingApp(db: AppDatabase) {
                             items(customers.filter { it.name.contains(customerQuery, true) || it.phone.contains(customerQuery, true) || it.email.contains(customerQuery, true) }, key = { it.id }) { customer ->
                                 Card(Modifier.fillMaxWidth().padding(vertical = 4.dp), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                                     Column(Modifier.padding(12.dp)) {
-                                        Text(customer.name, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                        Text(customer.name, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
                                         Text(customer.phone, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         Row {
                                             TextButton(onClick = { customerToEdit = customer.id; screen = Screen.CUSTOMER_FORM.name }) { Text("Edit") }
@@ -514,7 +514,7 @@ private fun BillingApp(db: AppDatabase) {
                     onRemind = { invoice, customerName -> sharePaymentReminder(context, customerName, invoice) }, onBack = { screen = Screen.MORE.name })
                 Screen.BUSINESS -> {
                     Column(Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState())) {
-                        Text("Business profile", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                        Text("Business profile", color = MaterialTheme.colorScheme.onSurface, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(12.dp))
                         OutlinedTextField(businessName, { businessName = it }, label = { Text("Business name") }, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(businessAddress, { businessAddress = it }, label = { Text("Business address") }, modifier = Modifier.fillMaxWidth())
@@ -759,10 +759,10 @@ private fun InvoiceEditor(
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(horizontal = 16.dp, vertical = 12.dp)) {
         Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onCancel) {
-                Text("‹", color = Color.White, fontSize = 28.sp)
+                Text("‹", color = MaterialTheme.colorScheme.onSurface, fontSize = 28.sp)
             }
             Text(if (existing == null || existing.id == 0L) "New invoice" else "Edit invoice",
-                color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                color = MaterialTheme.colorScheme.onSurface, fontSize = 21.sp, fontWeight = FontWeight.Bold)
         }
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
             Card(Modifier.fillMaxWidth().padding(top = 10.dp), shape = RoundedCornerShape(20.dp),
@@ -770,11 +770,11 @@ private fun InvoiceEditor(
                 border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                 Row(Modifier.fillMaxWidth().clickable { menu = true }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.outlineVariant), contentAlignment = Alignment.Center) {
-                        Text("♙", color = Color.White, fontSize = 19.sp)
+                        Text("♙", color = MaterialTheme.colorScheme.onSurface, fontSize = 19.sp)
                     }
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
                         Text(customers.firstOrNull { it.id == customerId }?.name ?: "Select customer",
-                            color = Color.White, fontWeight = FontWeight.SemiBold)
+                            color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
                         Text(customers.firstOrNull { it.id == customerId }?.phone.orEmpty().ifBlank { "Customer details" },
                             color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                     }
@@ -794,7 +794,7 @@ private fun InvoiceEditor(
                         Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
-                                    Text(item.description.ifBlank { "Item ${index + 1}" }, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                    Text(item.description.ifBlank { "Item ${index + 1}" }, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
                                     Text(rupees(money(item.price) ?: 0L), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                                 }
                                 var productMenu by remember(index) { mutableStateOf(false) }
@@ -821,12 +821,12 @@ private fun InvoiceEditor(
                                     TextButton(onClick = {
                                         val q = (item.quantity.toDoubleOrNull() ?: 1.0) - 1.0
                                         if (q > 0) items = items.toMutableList().also { it[index] = item.copy(quantity = q.toString()) }
-                                    }) { Text("−", color = Color.White, fontSize = 22.sp) }
-                                    Text(item.quantity, color = Color.White, fontWeight = FontWeight.Bold)
+                                    }) { Text("−", color = MaterialTheme.colorScheme.onSurface, fontSize = 22.sp) }
+                                    Text(item.quantity, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
                                     TextButton(onClick = {
                                         val q = (item.quantity.toDoubleOrNull() ?: 0.0) + 1.0
                                         items = items.toMutableList().also { it[index] = item.copy(quantity = q.toString()) }
-                                    }) { Text("+", color = Color.White, fontSize = 22.sp) }
+                                    }) { Text("+", color = MaterialTheme.colorScheme.onSurface, fontSize = 22.sp) }
                                 }
                             }
                             if (items.size > 1) TextButton(onClick = { items = items.toMutableList().also { it.removeAt(index) } }) {
@@ -853,7 +853,7 @@ private fun InvoiceEditor(
                     Box(Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
                         .background(if (active) Color(0xFF258BFF) else MaterialTheme.colorScheme.surfaceVariant).padding(vertical = 10.dp),
                         contentAlignment = Alignment.Center) {
-                        Text(label, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                        Text(label, color = if (active) Color.White else MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                     }
                 }
             }
@@ -875,7 +875,7 @@ private fun InvoiceEditor(
             Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Total", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-                    Text(rupees((computedTotal ?: 0L).coerceAtLeast(0L)), color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                    Text(rupees((computedTotal ?: 0L).coerceAtLeast(0L)), color = MaterialTheme.colorScheme.onSurface, fontSize = 25.sp, fontWeight = FontWeight.Bold)
                 }
                 Button(onClick = {
                     val total = subtotal + tax - discount!!
