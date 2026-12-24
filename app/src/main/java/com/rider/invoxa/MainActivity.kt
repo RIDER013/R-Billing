@@ -1015,31 +1015,44 @@ private fun CloudAccountScreen(context: Context, db: AppDatabase, isFirstLaunch:
     var currentUser by remember { mutableStateOf(auth.currentUser) }
     var busy by remember { mutableStateOf(false) }
     var conflict by remember { mutableStateOf(auth.currentUser?.uid?.let { context.getSharedPreferences("cloud_sync", 0).getBoolean("conflict_$it", false) } ?: false) }
-    var status by remember { mutableStateOf("Sign in or create an account to use cloud backup and sync.") }
+    var status by remember { mutableStateOf("") }
     val googleSignInLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == android.app.Activity.RESULT_OK) {
             try {
                 val account = com.google.android.gms.auth.api.signin.GoogleSignIn
                     .getSignedInAccountFromIntent(result.data)
                     .getResult(com.google.android.gms.common.api.ApiException::class.java)
-                val credential = com.google.firebase.auth.GoogleAuthProvider.getCredential(account.idToken, null)
+                val idToken = account.idToken
+                    ?: error("Google returned no ID token. Check the Web client ID and enable Google sign-in in Firebase Authentication.")
+                val credential = com.google.firebase.auth.GoogleAuthProvider.getCredential(idToken, null)
                 busy = true
+                status = "Signing in..."
                 auth.signInWithCredential(credential).addOnCompleteListener { task ->
                     busy = false
                     if (task.isSuccessful) {
                         currentUser = auth.currentUser
                         conflict = false
                         context.getSharedPreferences("app_entry", 0).edit().putBoolean("choice_made", true).apply()
-                        status = "Google account connected. Cloud sync queued."
+                        status = "Signed in successfully."
                         SyncScheduler.requestNow(context)
                         if (isFirstLaunch) onBack()
-                    } else status = task.exception?.localizedMessage ?: "Google sign-in failed."
+                    } else {
+                        val failure = task.exception
+                        val code = (failure as? com.google.firebase.auth.FirebaseAuthException)?.errorCode
+                        status = if (code.isNullOrBlank()) {
+                            failure?.localizedMessage ?: "Firebase sign-in failed."
+                        } else {
+                            "Firebase sign-in failed ($code): ${failure.localizedMessage ?: "Please check Firebase Google provider settings."}"
+                        }
+                    }
                 }
+            } catch (error: com.google.android.gms.common.api.ApiException) {
+                status = "Google sign-in failed: ${com.google.android.gms.auth.api.signin.GoogleSignInStatusCodes.getStatusCodeString(error.statusCode)} (code ${error.statusCode})."
             } catch (error: Exception) {
-                status = error.localizedMessage ?: "Google sign-in was cancelled or failed."
+                status = error.localizedMessage ?: "Google sign-in failed. Please try again."
             }
         } else {
-            status = "Google sign-in cancelled."
+            status = "Google sign-in was cancelled (result ${result.resultCode})."
         }
     }
 
@@ -1082,66 +1095,103 @@ private fun CloudAccountScreen(context: Context, db: AppDatabase, isFirstLaunch:
         context.getSharedPreferences("cloud_sync", 0).edit().putString("last_hash_$userId", hash).apply()
     }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-        if (currentUser == null) {
-            Button(
-                enabled = !busy && googleClientId.isNotBlank(),
-                onClick = { googleSignInLauncher.launch(googleSignInClient.signInIntent) },
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("Continue with Google") }
-            if (googleClientId.isBlank()) {
-                Text("Google sign-in setup is pending: add the Firebase Web OAuth client ID to the GOOGLE_WEB_CLIENT_ID GitHub Actions secret.", color = MaterialTheme.colorScheme.error)
-            }
-            if (isFirstLaunch) {
-                OutlinedButton(enabled = !busy, onClick = onContinueOffline, modifier = Modifier.fillMaxWidth()) {
-                    Text("Continue without signing in")
+    if (isFirstLaunch) {
+        RiderWelcomeScreen(
+            busy = busy,
+            message = status.ifBlank { if (googleClientId.isBlank()) "Google sign-in setup is incomplete. Configure the Web client ID." else "" },
+            googleEnabled = googleClientId.isNotBlank() && !busy,
+            onGoogle = {
+                status = ""
+                googleSignInLauncher.launch(googleSignInClient.signInIntent)
+            },
+            onOffline = onContinueOffline
+        )
+    } else {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+            if (currentUser == null) {
+                Button(
+                    enabled = !busy && googleClientId.isNotBlank(),
+                    onClick = { status = ""; googleSignInLauncher.launch(googleSignInClient.signInIntent) },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Continue with Google") }
+                if (googleClientId.isBlank()) {
+                    Text("Google sign-in setup is incomplete. Configure the Web client ID.", color = MaterialTheme.colorScheme.error)
                 }
-            }
-        } else {
-            val uid = currentUser!!.uid
-            Text(currentUser?.displayName?.takeIf { it.isNotBlank() } ?: "Google account")
-            Text(currentUser?.email.orEmpty())
-            Button(enabled = !busy, onClick = {
-                busy = true
-                conflict = false
-                scope.launch {
-                    try {
-                        val localPayload = createBackup(context, db)
-                        val localHash = cloudPayloadHash(localPayload)
-                        val doc = firestore.collection("users").document(uid).collection("backups").document("latest").get().await()
-                        val remotePayload = doc.getString("payload")
-                        if (remotePayload.isNullOrBlank()) {
-                            uploadLocal(uid, localPayload, expectedRemoteHash = "")
-                            status = "First cloud sync complete: this device was uploaded."
-                        } else {
-                            val remoteHash = doc.getString("sha256") ?: cloudPayloadHash(remotePayload)
-                            val baseline = context.getSharedPreferences("cloud_sync", 0).getString("last_hash_$uid", "").orEmpty()
-                            when {
-                                localHash == remoteHash -> {
-                                    context.getSharedPreferences("cloud_sync", 0).edit().putString("last_hash_$uid", localHash).apply()
-                                    status = "Already in sync. No records changed."
-                                }
-                                baseline.isNotBlank() && localHash == baseline -> {
-                                    restoreRemote(uid, remotePayload, remoteHash)
-                                    status = "Cloud changes downloaded and restored to this device."
-                                }
-                                baseline.isNotBlank() && remoteHash == baseline -> {
-                                    uploadLocal(uid, localPayload, expectedRemoteHash = remoteHash)
-                                    status = "This device's changes uploaded to cloud."
-                                }
-                                else -> {
-                                    conflict = true
-                                    status = "Sync conflict: both this device and cloud have changed. Choose which complete snapshot to keep."
+            } else {
+                val uid = currentUser!!.uid
+                Text(currentUser?.displayName?.takeIf { it.isNotBlank() } ?: "Google account")
+                Text(currentUser?.email.orEmpty())
+                Button(enabled = !busy, onClick = {
+                    busy = true
+                    conflict = false
+                    scope.launch {
+                        try {
+                            val localPayload = createBackup(context, db)
+                            val localHash = cloudPayloadHash(localPayload)
+                            val doc = firestore.collection("users").document(uid).collection("backups").document("latest").get().await()
+                            val remotePayload = doc.getString("payload")
+                            if (remotePayload.isNullOrBlank()) {
+                                uploadLocal(uid, localPayload, expectedRemoteHash = "")
+                                status = "First cloud sync complete: this device was uploaded."
+                            } else {
+                                val remoteHash = doc.getString("sha256") ?: cloudPayloadHash(remotePayload)
+                                val baseline = context.getSharedPreferences("cloud_sync", 0).getString("last_hash_$uid", "").orEmpty()
+                                when {
+                                    localHash == remoteHash -> {
+                                        context.getSharedPreferences("cloud_sync", 0).edit().putString("last_hash_$uid", localHash).apply()
+                                        status = "Already in sync. No records changed."
+                                    }
+                                    baseline.isNotBlank() && localHash == baseline -> {
+                                        restoreRemote(uid, remotePayload, remoteHash)
+                                        status = "Cloud changes downloaded and restored to this device."
+                                    }
+                                    baseline.isNotBlank() && remoteHash == baseline -> {
+                                        uploadLocal(uid, localPayload, expectedRemoteHash = remoteHash)
+                                        status = "This device's changes uploaded to cloud."
+                                    }
+                                    else -> {
+                                        conflict = true
+                                        status = "Sync conflict: both this device and cloud have changed. Choose which complete snapshot to keep."
+                                    }
                                 }
                             }
+                        } catch (e: Exception) {
+                            status = e.localizedMessage ?: "Cloud sync failed."
+                        } finally { busy = false }
+                    }
+                }, modifier = Modifier.fillMaxWidth()) { Text("Sync now") }
+                if (conflict) {
+                    Text("Conflict choice", style = MaterialTheme.typography.titleMedium)
+                    OutlinedButton(enabled = !busy, onClick = {
+                        busy = true
+                        scope.launch {
+                            try {
+                                val payload = createBackup(context, db)
+                                val latest = firestore.collection("users").document(uid).collection("backups").document("latest").get().await()
+                                val latestPayload = latest.getString("payload")
+                                val expectedHash = if (latestPayload.isNullOrBlank()) "" else latest.getString("sha256") ?: cloudPayloadHash(latestPayload)
+                                uploadLocal(uid, payload, expectedRemoteHash = expectedHash)
+                                conflict = false
+                                status = "Conflict resolved: this device's records are now the cloud snapshot."
+                            } catch (e: Exception) { status = e.localizedMessage ?: "Upload failed." }
+                            finally { busy = false }
                         }
-                    } catch (e: Exception) {
-                        status = e.localizedMessage ?: "Cloud sync failed."
-                    } finally { busy = false }
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Keep this device (upload local)") }
+                    OutlinedButton(enabled = !busy, onClick = {
+                        busy = true
+                        scope.launch {
+                            try {
+                                val doc = firestore.collection("users").document(uid).collection("backups").document("latest").get().await()
+                                val payload = doc.getString("payload") ?: error("Cloud snapshot is missing.")
+                                val hash = doc.getString("sha256") ?: cloudPayloadHash(payload)
+                                restoreRemote(uid, payload, hash)
+                                conflict = false
+                                status = "Conflict resolved: cloud records replaced this device's records."
+                            } catch (e: Exception) { status = e.localizedMessage ?: "Cloud restore failed." }
+                            finally { busy = false }
+                        }
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Keep cloud (restore to this device)") }
                 }
-            }, modifier = Modifier.fillMaxWidth()) { Text("Sync now") }
-            if (conflict) {
-                Text("Conflict choice", style = MaterialTheme.typography.titleMedium)
                 OutlinedButton(enabled = !busy, onClick = {
                     busy = true
                     scope.launch {
@@ -1152,66 +1202,35 @@ private fun CloudAccountScreen(context: Context, db: AppDatabase, isFirstLaunch:
                             val expectedHash = if (latestPayload.isNullOrBlank()) "" else latest.getString("sha256") ?: cloudPayloadHash(latestPayload)
                             uploadLocal(uid, payload, expectedRemoteHash = expectedHash)
                             conflict = false
-                            status = "Conflict resolved: this device's records are now the cloud snapshot."
-                        } catch (e: Exception) { status = e.localizedMessage ?: "Upload failed." }
+                            status = "Cloud snapshot uploaded."
+                        } catch (e: Exception) { status = e.localizedMessage ?: "Cloud upload failed." }
                         finally { busy = false }
                     }
-                }, modifier = Modifier.fillMaxWidth()) { Text("Keep this device (upload local)") }
+                }, modifier = Modifier.fillMaxWidth()) { Text("Upload this device") }
                 OutlinedButton(enabled = !busy, onClick = {
                     busy = true
                     scope.launch {
                         try {
                             val doc = firestore.collection("users").document(uid).collection("backups").document("latest").get().await()
-                            val payload = doc.getString("payload") ?: error("Cloud snapshot is missing.")
+                            val payload = doc.getString("payload") ?: error("No cloud backup found.")
                             val hash = doc.getString("sha256") ?: cloudPayloadHash(payload)
                             restoreRemote(uid, payload, hash)
                             conflict = false
-                            status = "Conflict resolved: cloud records replaced this device's records."
+                            status = "Cloud snapshot restored. This device's current records were replaced."
                         } catch (e: Exception) { status = e.localizedMessage ?: "Cloud restore failed." }
                         finally { busy = false }
                     }
-                }, modifier = Modifier.fillMaxWidth()) { Text("Keep cloud (restore to this device)") }
+                }, modifier = Modifier.fillMaxWidth()) { Text("Restore cloud to this device") }
+                OutlinedButton(enabled = !busy, onClick = {
+                    auth.signOut()
+                    currentUser = null
+                    conflict = false
+                    status = "Signed out."
+                }, modifier = Modifier.fillMaxWidth()) { Text("Sign out") }
             }
-            OutlinedButton(enabled = !busy, onClick = {
-                busy = true
-                scope.launch {
-                    try {
-                        val payload = createBackup(context, db)
-                        val latest = firestore.collection("users").document(uid).collection("backups").document("latest").get().await()
-                        val latestPayload = latest.getString("payload")
-                        val expectedHash = if (latestPayload.isNullOrBlank()) "" else latest.getString("sha256") ?: cloudPayloadHash(latestPayload)
-                        uploadLocal(uid, payload, expectedRemoteHash = expectedHash)
-                        conflict = false
-                        status = "Cloud snapshot uploaded."
-                    } catch (e: Exception) { status = e.localizedMessage ?: "Cloud upload failed." }
-                    finally { busy = false }
-                }
-            }, modifier = Modifier.fillMaxWidth()) { Text("Upload this device") }
-            OutlinedButton(enabled = !busy, onClick = {
-                busy = true
-                scope.launch {
-                    try {
-                        val doc = firestore.collection("users").document(uid).collection("backups").document("latest").get().await()
-                        val payload = doc.getString("payload") ?: error("No cloud backup found.")
-                        val hash = doc.getString("sha256") ?: cloudPayloadHash(payload)
-                        restoreRemote(uid, payload, hash)
-                        conflict = false
-                        status = "Cloud snapshot restored. This device's current records were replaced."
-                    } catch (e: Exception) { status = e.localizedMessage ?: "Cloud restore failed." }
-                    finally { busy = false }
-                }
-            }, modifier = Modifier.fillMaxWidth()) { Text("Restore cloud to this device") }
-            OutlinedButton(enabled = !busy, onClick = {
-                auth.signOut()
-                currentUser = null
-                conflict = false
-                status = "Signed out."
-            }, modifier = Modifier.fillMaxWidth()) { Text("Sign out") }
-        }
-        Spacer(Modifier.height(12.dp))
-        if (busy) CircularProgressIndicator()
-        if (status.isNotBlank() && (currentUser != null || googleClientId.isBlank())) Text(status, style = MaterialTheme.typography.bodyMedium)
-        if (!isFirstLaunch) {
+            Spacer(Modifier.height(12.dp))
+            if (busy) CircularProgressIndicator()
+            if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodyMedium, color = if (status.contains("failed", true) || status.contains("error", true)) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
             Spacer(Modifier.height(12.dp))
             OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back") }
         }
