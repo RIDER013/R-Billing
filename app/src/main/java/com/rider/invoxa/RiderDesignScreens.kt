@@ -1,5 +1,7 @@
 package com.rider.invoxa
 
+import androidx.compose.animation.core.*
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -16,6 +18,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -288,11 +291,39 @@ fun RiderDesignHomeScreen(
                 listOf(Color(0xFFA9ABB0), Color(0xFFFBFBFC), Color(0xFFB4B6BB), Color(0xFFF1F2F4), Color(0xFF94969C))
             )
             val cardInk = if (dayMode) Color(0xFFF1F1F3) else Color(0xFF111114)
+            val sweepProgress by rememberInfiniteTransition(label = "platinum-sweep")
+                .animateFloat(
+                    initialValue = -0.28f,
+                    targetValue = 1.28f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(durationMillis = 5000, easing = LinearEasing)
+                    ),
+                    label = "platinum-sweep-progress"
+                )
             Column(
                 Modifier.fillMaxWidth().padding(top = 16.dp).height(214.dp)
                     .shadow(18.dp, RoundedCornerShape(16.dp))
                     .clip(RoundedCornerShape(16.dp)).background(cardBrush)
-                    .border(1.dp, if (dayMode) Color(0x99FFFFFF) else Color(0xAAFFFFFF), RoundedCornerShape(16.dp))
+                    .border(1.dp, if (dayMode) Color(0x99FFFFFF) else Color(0xAAFFFFFF), RoundedCornerShape(16.dp)).drawWithContent {
+                        drawContent()
+                        if (!dayMode) {
+                            val sweepX = size.width * sweepProgress
+                            val sweepWidth = size.width * 0.22f
+                            drawRect(
+                                brush = Brush.linearGradient(
+                                    colors = listOf(
+                                        Color.White.copy(alpha = 0f),
+                                        Color.White.copy(alpha = 0.17f),
+                                        Color.White.copy(alpha = 0f)
+                                    ),
+                                    start = androidx.compose.ui.geometry.Offset(sweepX - sweepWidth, 0f),
+                                    end = androidx.compose.ui.geometry.Offset(sweepX + sweepWidth, size.height)
+                                ),
+                                topLeft = androidx.compose.ui.geometry.Offset(sweepX - sweepWidth, 0f),
+                                size = androidx.compose.ui.geometry.Size(sweepWidth * 2f, size.height)
+                            )
+                        }
+                    }
                     .padding(horizontal = 23.dp, vertical = 18.dp)
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
