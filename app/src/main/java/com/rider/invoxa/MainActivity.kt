@@ -279,20 +279,20 @@ private fun BillingApp(db: AppDatabase) {
         }
     }
 
-    val appColorScheme = if (nightMode) darkColorScheme(
+    val appColorScheme = if (nightMode) lightColorScheme(
+        primary = Color(0xFF202126), secondary = Color(0xFF55565B),
+        background = Color(0xFFD0D1D4), surface = Color(0xFFE4E5E8),
+        onBackground = Color(0xFF141416), onSurface = Color(0xFF141416),
+        surfaceVariant = Color(0xFFCACBD0), onSurfaceVariant = Color(0xFF55565B),
+        outline = Color(0xFF85878D), outlineVariant = Color(0xFFB8BAC0),
+        error = Color(0xFFB42336)
+    ) else darkColorScheme(
         primary = Color(0xFF258BFF), secondary = Color(0xFF9B5CFF),
         background = Color(0xFF080F22), surface = Color(0xFF121E3B),
         onBackground = Color(0xFFF5F7FF), onSurface = Color(0xFFF5F7FF),
         surfaceVariant = Color(0xFF172544), onSurfaceVariant = Color(0xFFA5B4D0),
         outline = Color(0xFF26385C), outlineVariant = Color(0xFF1B2A4C),
         error = Color(0xFFFF647C)
-    ) else lightColorScheme(
-        primary = Color(0xFF1767D8), secondary = Color(0xFF7048D5),
-        background = Color(0xFFFAF9F5), surface = Color.White,
-        onBackground = Color(0xFF202534), onSurface = Color(0xFF202534),
-        surfaceVariant = Color(0xFFF0F2F7), onSurfaceVariant = Color(0xFF687386),
-        outline = Color(0xFFD9DEE8), outlineVariant = Color(0xFFE6E9EF),
-        error = Color(0xFFBA1A1A)
     )
     MaterialTheme(colorScheme = appColorScheme) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
