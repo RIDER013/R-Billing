@@ -189,81 +189,95 @@ fun RiderDesignHomeScreen(
     onProfile: () -> Unit = {}
 ) {
     val due = (outstanding - overdue).coerceAtLeast(0L)
+    val total = billed.coerceAtLeast(1L)
     RbRoot {
-        RbHeader("R-Billing", "", onProfile)
+        Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.secondary))), contentAlignment = Alignment.Center) {
+                Text("R", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Black)
+            }
+            Text("R-Billing", color = MaterialTheme.colorScheme.onSurface, fontSize = 21.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 10.dp).weight(1f))
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(13.dp)).clickable(onClick = onProfile), contentAlignment = Alignment.Center) {
+                Text("♙", color = MaterialTheme.colorScheme.onSurface, fontSize = 21.sp)
+            }
+        }
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
-            Spacer(Modifier.height(10.dp))
-            Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(23.dp), colors = CardDefaults.cardColors(containerColor = Color.Transparent)) {
-                Box(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF1767D8), Color(0xFF7048D5), Color(0xFF243E91)))).padding(16.dp)) {
-                    Column {
-                        Text("TOTAL BILLED", color = Color(0xFFD9E8FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        Text(rbMoney(billed), color = MaterialTheme.colorScheme.onSurface, fontSize = 29.sp, fontWeight = FontWeight.ExtraBold)
-                        Text("Your business at a glance", color = Color(0xFFD9E8FF), fontSize = 10.sp)
-                        Spacer(Modifier.height(13.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                            RbHeroStat("Received", rbMoney(paid), Color(0xFF16845B))
-                            RbHeroStat("Due", rbMoney(due), Color(0xFFB7791F))
-                            RbHeroStat("Overdue", rbMoney(overdue), Color(0xFFFFB0BD))
+            RbCard(Modifier.fillMaxWidth().padding(top = 16.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.size(176.dp), contentAlignment = Alignment.Center) {
+                        Canvas(Modifier.fillMaxSize()) {
+                            val sw = 13.dp.toPx()
+                            val arcSize = androidx.compose.ui.geometry.Size(size.width - sw, size.height - sw)
+                            val topLeft = androidx.compose.ui.geometry.Offset(sw / 2f, sw / 2f)
+                            drawArc(Color(0xFF26385C), -90f, 360f, false, topLeft, arcSize, style = Stroke(sw, cap = StrokeCap.Round))
+                            var angle = -90f
+                            val segments = listOf(
+                                paid.toFloat() / total.toFloat() to Color(0xFF21D995),
+                                due.toFloat() / total.toFloat() to Color(0xFFF5B942),
+                                overdue.toFloat() / total.toFloat() to Color(0xFFFF647C)
+                            )
+                            segments.forEach { (fraction, color) ->
+                                val sweep = (fraction.coerceIn(0f, 1f) * 360f).coerceAtMost(360f - (angle + 90f).coerceAtLeast(0f))
+                                if (sweep > 0f) drawArc(color, angle, sweep, false, topLeft, arcSize, style = Stroke(sw, cap = StrokeCap.Round))
+                                angle += sweep
+                            }
+                        }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("Billed", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                            Text(rbMoney(billed), color = MaterialTheme.colorScheme.onSurface, fontSize = 27.sp, fontWeight = FontWeight.Bold)
                         }
                     }
-                    Box(Modifier.align(Alignment.TopEnd).size(66.dp).clip(RoundedCornerShape(20.dp)).background(Color(0x22FFFFFF)), contentAlignment = Alignment.Center) {
-                        Text("₹✓", color = MaterialTheme.colorScheme.onSurface, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+                    Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceAround) {
+                        listOf(Triple(paid, "Received", Color(0xFF21D995)), Triple(due, "Due", Color(0xFFF5B942)), Triple(overdue, "Overdue", Color(0xFFFF647C))).forEach { item ->
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(rbMoney(item.first), color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(Modifier.size(7.dp).clip(RoundedCornerShape(50)).background(item.third))
+                                    Text(item.second, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, modifier = Modifier.padding(start = 4.dp))
+                                }
+                            }
+                        }
                     }
                 }
             }
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                RbMetric("♙", "Customers", customers.size.toString(), MaterialTheme.colorScheme.primary, Modifier.weight(1f))
-                RbMetric("▤", "Invoices", invoices.size.toString(), MaterialTheme.colorScheme.secondary, Modifier.weight(1f))
+            Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 15.dp), horizontalArrangement = Arrangement.SpaceAround) {
+                listOf(Triple("▤", "Invoice", onCreate), Triple("₹", "Payment", onPayment), Triple("♙", "Customer", onCustomers), Triple("◇", "Item", onItems)).forEach { action ->
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { action.third() }) {
+                        Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+                            Text(action.first, color = MaterialTheme.colorScheme.onSurface, fontSize = 22.sp)
+                        }
+                        Text(action.second, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, modifier = Modifier.padding(top = 6.dp))
+                    }
+                }
             }
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                RbMetric("₹", "Total billed", rbMoney(billed), Color(0xFF16845B), Modifier.weight(1f))
-                RbMetric("✓", "Received", rbMoney(paid), Color(0xFFB7791F), Modifier.weight(1f))
-            }
-            Spacer(Modifier.height(15.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Quick Actions", color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.weight(1f))
-                TextButton(onClick = onMore, contentPadding = PaddingValues(0.dp)) { Text("View All →", color = MaterialTheme.colorScheme.primary, fontSize = 11.sp) }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                RbQuickTile("♙+", "Customer", MaterialTheme.colorScheme.primary, onCustomers, Modifier.weight(1f))
-                RbQuickTile("▤+", "Invoice", MaterialTheme.colorScheme.secondary, onCreate, Modifier.weight(1f))
-                RbQuickTile("₹", "Payment", Color(0xFF16845B), onPayment, Modifier.weight(1f))
-                RbQuickTile("◇", "Inventory", Color(0xFFB7791F), onItems, Modifier.weight(1f))
-            }
-            Spacer(Modifier.height(14.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Recent Invoices", color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = onInvoices, contentPadding = PaddingValues(0.dp)) { Text("See all →", color = MaterialTheme.colorScheme.primary, fontSize = 11.sp) }
+                TextButton(onClick = onInvoices, contentPadding = PaddingValues(0.dp)) { Text("See all →", fontSize = 11.sp) }
             }
             RbCard(Modifier.fillMaxWidth()) {
                 Column {
-                    invoices.take(5).forEachIndexed { index, invoice ->
+                    invoices.take(3).forEachIndexed { index, invoice ->
                         val customer = customers.firstOrNull { it.id == invoice.customerId }
-                        val status = invoiceDisplayStatus(invoice)
-                        val accent = when (status) { "PAID" -> Color(0xFF16845B); "OVERDUE" -> MaterialTheme.colorScheme.error; else -> Color(0xFFB7791F) }
-                        Row(Modifier.fillMaxWidth().clickable { onInvoiceClick(invoice) }.padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.outlineVariant), contentAlignment = Alignment.Center) {
-                                Text(customer?.name?.take(2)?.uppercase() ?: "WC", color = MaterialTheme.colorScheme.onSurface, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Row(Modifier.fillMaxWidth().clickable { onInvoiceClick(invoice) }.padding(horizontal = 13.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+                                Text(customer?.name?.split(" ")?.mapNotNull { it.firstOrNull() }?.take(2)?.joinToString("") ?: "WC", color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
-                            Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                            Column(Modifier.weight(1f).padding(start = 11.dp)) {
                                 Text(customer?.name ?: "Walk-in customer", color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                 Text(invoice.invoiceNumber, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
                             }
                             Column(horizontalAlignment = Alignment.End) {
-                                Text(rbMoney(invoice.totalPaise), color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                                Text(status, color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Text(rbMoney(invoice.totalPaise), color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                val status = invoiceDisplayStatus(invoice)
+                                Text(status, color = when (status) { "PAID" -> Color(0xFF21B981); "OVERDUE" -> MaterialTheme.colorScheme.error; else -> Color(0xFFC28A25) }, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             }
                         }
-                        if (index < invoices.take(5).lastIndex) Divider(color = MaterialTheme.colorScheme.outlineVariant)
+                        if (index < invoices.take(3).lastIndex) Divider(color = MaterialTheme.colorScheme.outlineVariant)
                     }
-                    if (invoices.isEmpty()) Text("No invoices yet", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(17.dp))
+                    if (invoices.isEmpty()) Text("No invoices yet", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
                 }
             }
-            Text("RIDER Smart Assistant • " + lowStockCount + " low-stock alerts", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, modifier = Modifier.padding(top = 10.dp, bottom = 5.dp))
+            Text("RIDER Smart Assistant  •  $lowStockCount low-stock alerts", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, modifier = Modifier.padding(top = 10.dp, bottom = 8.dp))
         }
         RbDock("Home", {}, onInvoices, onCreate, onCustomers, onMore)
     }
@@ -277,79 +291,66 @@ fun RiderDesignInvoicesScreen(
     onPdf: (Invoice, String) -> Unit, onDelete: (Invoice) -> Unit, onCreate: () -> Unit,
     onHome: () -> Unit, onCustomers: () -> Unit, onMore: () -> Unit
 ) {
-    var filter by rememberSaveable { androidx.compose.runtime.mutableStateOf("All") }
-    var searchVisible by rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    var filter by rememberSaveable { mutableStateOf("All") }
+    var searchVisible by rememberSaveable { mutableStateOf(false) }
     val shown = invoices.filter { invoice ->
         val name = customers.firstOrNull { it.id == invoice.customerId }?.name.orEmpty()
-        val status = invoiceDisplayStatus(invoice)
-        (customerFilterId == null || invoice.customerId == customerFilterId) && (invoice.invoiceNumber.contains(query, true) || name.contains(query, true))
+        (customerFilterId == null || invoice.customerId == customerFilterId) &&
+            (invoice.invoiceNumber.contains(query, true) || name.contains(query, true))
     }.filter { invoice ->
         when (filter) { "Paid" -> invoiceDisplayStatus(invoice) == "PAID"; "Due" -> invoiceDisplayStatus(invoice) != "PAID"; else -> true }
     }
     RbRoot {
-        Row(Modifier.fillMaxWidth().height(53.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Invoices", color = MaterialTheme.colorScheme.onSurface, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                Text(invoices.size.toString() + " billing records", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
-            }
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(13.dp)).clickable { searchVisible = !searchVisible }, contentAlignment = Alignment.Center) {
-                Text("⌕", color = MaterialTheme.colorScheme.onSurface, fontSize = 25.sp)
-            }
-            Spacer(Modifier.width(8.dp))
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.secondary))).clickable(onClick = onCreate), contentAlignment = Alignment.Center) {
-                Text("+", color = MaterialTheme.colorScheme.onSurface, fontSize = 25.sp)
-            }
+        Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Invoices", color = MaterialTheme.colorScheme.onSurface, fontSize = 21.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            TextButton(onClick = { searchVisible = !searchVisible }, contentPadding = PaddingValues(6.dp)) { Text("⌕", fontSize = 25.sp, color = MaterialTheme.colorScheme.onSurface) }
         }
-        if (searchVisible) OutlinedTextField(value = query, onValueChange = onQueryChange, modifier = Modifier.fillMaxWidth().padding(top = 7.dp), placeholder = { Text("Search invoice or customer") }, singleLine = true, shape = RoundedCornerShape(13.dp))
-        Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (searchVisible) OutlinedTextField(value = query, onValueChange = onQueryChange, modifier = Modifier.fillMaxWidth().padding(top = 6.dp), placeholder = { Text("Search invoice or customer") }, singleLine = true, shape = RoundedCornerShape(13.dp))
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("All", "Due", "Paid").forEach { value ->
                 val selected = filter == value
-                Box(Modifier.clip(RoundedCornerShape(12.dp)).background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface).border(1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp)).clickable { filter = value }.padding(horizontal = 18.dp, vertical = 9.dp)) {
-                    Text(value, color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Box(Modifier.clip(RoundedCornerShape(12.dp)).background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface).border(1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp)).clickable { filter = value }.padding(horizontal = 17.dp, vertical = 9.dp)) {
+                    Text(value, color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
-            Spacer(Modifier.weight(1f))
-            Text(shown.size.toString() + " shown", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
         }
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            shown.forEach { invoice ->
-                val customerName = customers.firstOrNull { it.id == invoice.customerId }?.name ?: "Walk-in customer"
-                val status = invoiceDisplayStatus(invoice)
-                val accent = when (status) { "PAID" -> Color(0xFF16845B); "OVERDUE" -> MaterialTheme.colorScheme.error; else -> Color(0xFFB7791F) }
-                RbCard(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(12.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(41.dp).clip(RoundedCornerShape(13.dp)).background(MaterialTheme.colorScheme.outlineVariant), contentAlignment = Alignment.Center) {
-                                Text(customerName.take(2).uppercase(), color = MaterialTheme.colorScheme.onSurface, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+            RbCard(Modifier.fillMaxWidth()) {
+                Column {
+                    shown.forEachIndexed { index, invoice ->
+                        val customerName = customers.firstOrNull { it.id == invoice.customerId }?.name ?: "Walk-in customer"
+                        val status = invoiceDisplayStatus(invoice)
+                        var menuExpanded by remember(invoice.id) { mutableStateOf(false) }
+                        Row(Modifier.fillMaxWidth().clickable { onHistory(invoice) }.padding(horizontal = 13.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+                                Text(customerName.split(" ").mapNotNull { it.firstOrNull() }.take(2).joinToString(""), color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
-                            Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                            Column(Modifier.weight(1f).padding(start = 11.dp)) {
                                 Text(customerName, color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                 Text(invoice.invoiceNumber, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
                             }
                             Column(horizontalAlignment = Alignment.End) {
-                                Text(rbMoney(invoice.totalPaise), color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                                Text(status, color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Text(rbMoney(invoice.totalPaise), color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                Text(status, color = when (status) { "PAID" -> Color(0xFF21B981); "OVERDUE" -> MaterialTheme.colorScheme.error; else -> Color(0xFFC28A25) }, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Box {
+                                TextButton(onClick = { menuExpanded = true }, contentPadding = PaddingValues(start = 7.dp, end = 0.dp)) { Text("⋮", color = MaterialTheme.colorScheme.onSurface, fontSize = 20.sp) }
+                                DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                                    DropdownMenuItem(text = { Text("Edit") }, onClick = { menuExpanded = false; onEdit(invoice) })
+                                    DropdownMenuItem(text = { Text("Duplicate") }, onClick = { menuExpanded = false; onDuplicate(invoice) })
+                                    DropdownMenuItem(text = { Text("Remind") }, onClick = { menuExpanded = false; onRemind(invoice, customerName) })
+                                    DropdownMenuItem(text = { Text("Share") }, onClick = { menuExpanded = false; onShare(invoice, customerName) })
+                                    DropdownMenuItem(text = { Text("Payment") }, onClick = { menuExpanded = false; onPayment(invoice) })
+                                    DropdownMenuItem(text = { Text("PDF") }, onClick = { menuExpanded = false; onPdf(invoice, customerName) })
+                                    DropdownMenuItem(text = { Text("Delete", color = MaterialTheme.colorScheme.error) }, onClick = { menuExpanded = false; onDelete(invoice) })
+                                }
                             }
                         }
-                        Spacer(Modifier.height(8.dp))
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Received  " + rbMoney(invoice.paidPaise), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
-                            Text("Balance  " + rbMoney((invoice.totalPaise - invoice.paidPaise).coerceAtLeast(0L)), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
-                        }
-                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 3.dp), horizontalArrangement = Arrangement.spacedBy(1.dp)) {
-                            TextButton(onClick = { onEdit(invoice) }) { Text("Edit") }
-                            TextButton(onClick = { onDuplicate(invoice) }) { Text("Duplicate") }
-                            TextButton(onClick = { onRemind(invoice, customerName) }) { Text("Remind") }
-                            TextButton(onClick = { onShare(invoice, customerName) }) { Text("Share") }
-                            TextButton(onClick = { onPayment(invoice) }) { Text("Payment") }
-                            TextButton(onClick = { onHistory(invoice) }) { Text("History") }
-                            TextButton(onClick = { onPdf(invoice, customerName) }) { Text("PDF") }
-                            TextButton(onClick = { onDelete(invoice) }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
-                        }
+                        if (index < shown.lastIndex) Divider(color = MaterialTheme.colorScheme.outlineVariant)
                     }
+                    if (shown.isEmpty()) Text("No invoices found", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(18.dp))
                 }
             }
-            if (shown.isEmpty()) Text("No invoices found", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(18.dp))
         }
         RbDock("Invoices", onHome, {}, onCreate, onCustomers, onMore)
     }
@@ -362,52 +363,37 @@ fun RiderDesignMoreScreen(
     nightMode: Boolean, onNightModeChange: (Boolean) -> Unit
 ) {
     RbRoot {
-        RbHeader("More", "Business tools & settings")
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = 10.dp)) {
-            Text("BUSINESS MANAGEMENT", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("More", color = MaterialTheme.colorScheme.onSurface, fontSize = 21.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            TextButton(onClick = { onNightModeChange(!nightMode) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
+                Text(if (nightMode) "Platinum" else "Day Mode", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
             val tiles = listOf(
-                Triple("◇", "Inventory", "Inventory"), Triple("♙", "Suppliers", "Suppliers"), Triple("▤", "Purchases", "Purchases"),
+                Triple("◇", "Stock", "Inventory"), Triple("♙", "Suppliers", "Suppliers"), Triple("▤", "Purchases", "Purchases"),
                 Triple("₹", "Expenses", "Expenses"), Triple("▧", "Quotes", "Quotes"), Triple("⇢", "Challans", "Challans"),
                 Triple("✧", "Assistant", "Assistant"), Triple("☁", "Backup", "Backup"), Triple("♙", "Profile", "Profile")
             )
             tiles.chunked(3).forEach { row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     row.forEach { tile ->
-                        RbCard(Modifier.weight(1f).height(101.dp).clickable { onNavigate(tile.third) }) {
+                        RbCard(Modifier.weight(1f).height(104.dp).clickable { onNavigate(tile.third) }) {
                             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                Box(Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).background(MaterialTheme.colorScheme.primary.copy(alpha = .15f)), contentAlignment = Alignment.Center) {
+                                Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
                                     Text(tile.first, color = MaterialTheme.colorScheme.primary, fontSize = 22.sp)
                                 }
-                                Text(tile.second, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, modifier = Modifier.padding(top = 7.dp))
+                                Text(tile.second, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, modifier = Modifier.padding(top = 9.dp))
                             }
                         }
                     }
-                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
-                }
-                Spacer(Modifier.height(8.dp))
-            }
-            Text("APPEARANCE", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp, bottom = 7.dp))
-            RbCard(Modifier.fillMaxWidth()) {
-                Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(if (nightMode) "Platinum Night" else "Day Mode", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                        Text(if (nightMode) "Dark interface" else "Light interface", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
-                    }
-                    Switch(checked = nightMode, onCheckedChange = onNightModeChange)
                 }
             }
-            Text("DATA & BACKUP", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp, bottom = 7.dp))
-            RbCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(13.dp)) {
-                    Text("Keep your business data safe", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                    Text("Export or restore an offline backup file.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, modifier = Modifier.padding(top = 3.dp))
-                    Row(Modifier.fillMaxWidth().padding(top = 9.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = onExport, modifier = Modifier.weight(1f), shape = RoundedCornerShape(13.dp)) { Text("Export backup", fontSize = 11.sp) }
-                        OutlinedButton(onClick = onRestore, modifier = Modifier.weight(1f), shape = RoundedCornerShape(13.dp)) { Text("Restore backup", fontSize = 11.sp) }
-                    }
-                }
+            Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onExport, modifier = Modifier.weight(1f), shape = RoundedCornerShape(13.dp)) { Text("Export backup", fontSize = 11.sp) }
+                OutlinedButton(onClick = onRestore, modifier = Modifier.weight(1f), shape = RoundedCornerShape(13.dp)) { Text("Restore backup", fontSize = 11.sp) }
             }
+            Text(if (nightMode) "Platinum Night • Metallic finish" else "Day Mode • Deep navy finish", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, modifier = Modifier.padding(top = 10.dp, bottom = 8.dp))
         }
         RbDock("More", onHome, onInvoices, onCreate, onCustomers, onMore)
     }
