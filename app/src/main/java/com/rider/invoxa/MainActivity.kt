@@ -798,8 +798,13 @@ private fun InvoiceEditor(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                 Row(Modifier.fillMaxWidth().clickable { menu = true }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.outlineVariant), contentAlignment = Alignment.Center) {
-                        Text("♙", color = MaterialTheme.colorScheme.onSurface, fontSize = 19.sp)
+                    Box(
+                        Modifier.size(44.dp).clip(RoundedCornerShape(50))
+                            .background(Brush.linearGradient(listOf(Color(0xFF080809), Color(0xFF303035), Color(0xFF09090A))))
+                            .border(1.dp, Color(0xFFBFC0C4), RoundedCornerShape(50)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("♙", color = Color(0xFFF1F1F2), fontSize = 21.sp)
                     }
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
                         Text(customers.firstOrNull { it.id == customerId }?.name ?: "Select customer",
@@ -880,10 +885,17 @@ private fun InvoiceEditor(
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("UNPAID" to "Unpaid", "PARTIAL" to "Part", "PAID" to "Paid").forEach { (key, label) ->
                     val active = (existing?.status ?: "UNPAID") == key
-                    Box(Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                        .background(if (active) Color(0xFF258BFF) else MaterialTheme.colorScheme.surfaceVariant).padding(vertical = 10.dp),
-                        contentAlignment = Alignment.Center) {
-                        Text(label, color = if (active) Color.White else MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                    Box(
+                        Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                            .background(
+                                if (active) Brush.linearGradient(listOf(Color(0xFF38383C), Color(0xFF080809), Color(0xFF252529)))
+                                else invoiceCardBrush
+                            )
+                            .border(1.dp, if (active) Color(0xFFE5E6E8) else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
+                            .padding(vertical = 12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(label, color = if (active) Color.White else MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                     }
                 }
             }
@@ -927,7 +939,10 @@ private fun InvoiceEditor(
                         InvoiceItem(invoiceId = inv.id, description = d.description.trim(), quantity = qty, unitPricePaise = price, lineTotalPaise = amounts[i].second, productId = d.productId)
                     }
                     onSave(inv, rows)
-                }, enabled = valid, shape = RoundedCornerShape(14.dp)) { Text("Save") }
+                }, enabled = valid, shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF111114), contentColor = Color.White),
+                    modifier = Modifier.height(54.dp).widthIn(min = 116.dp)
+                ) { Text("Save", fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
             }
         }
     }
