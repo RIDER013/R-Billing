@@ -18,9 +18,6 @@ android {
         versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "R_BILLING_API_BASE_URL", "\"https://r-billing.ridergeming170.workers.dev\"")
-        val googleWebClientId = System.getenv("GOOGLE_WEB_CLIENT_ID")
-            ?: providers.gradleProperty("GOOGLE_WEB_CLIENT_ID").orNull.orEmpty()
-        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${googleWebClientId}\"")
     }
 
     buildFeatures {
