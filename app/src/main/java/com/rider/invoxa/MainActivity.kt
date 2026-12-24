@@ -1000,12 +1000,11 @@ private fun CloudAccountScreen(context: Context, db: AppDatabase, onBack: () -> 
     val scope = rememberCoroutineScope()
     val googleClientId = BuildConfig.GOOGLE_WEB_CLIENT_ID
     val googleSignInClient = remember(googleClientId) {
-        com.google.android.gms.auth.api.signin.GoogleSignIn.getClient(
-            context,
-            com.google.android.gms.auth.api.signin.GoogleSignInOptions.Builder(
-                com.google.android.gms.auth.api.signin.GoogleSignInOptions.DEFAULT_SIGN_IN
-            ).requestIdToken(googleClientId).requestEmail().build()
-        )
+        val options = com.google.android.gms.auth.api.signin.GoogleSignInOptions.Builder(
+            com.google.android.gms.auth.api.signin.GoogleSignInOptions.DEFAULT_SIGN_IN
+        ).requestEmail()
+        if (googleClientId.isNotBlank()) options.requestIdToken(googleClientId)
+        com.google.android.gms.auth.api.signin.GoogleSignIn.getClient(context, options.build())
     }
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
