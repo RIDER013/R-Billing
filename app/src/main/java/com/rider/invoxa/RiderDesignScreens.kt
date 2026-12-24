@@ -48,7 +48,7 @@ private fun RbRoot(content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-private fun RbHeader(title: String, subtitle: String = "") {
+private fun RbHeader(title: String, subtitle: String = "", onProfile: () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().height(54.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(Brush.linearGradient(listOf(RB_BLUE, RB_PURPLE))), contentAlignment = Alignment.Center) {
             Text("R", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black)
@@ -57,8 +57,8 @@ private fun RbHeader(title: String, subtitle: String = "") {
             Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             if (subtitle.isNotBlank()) Text(subtitle, color = RB_MUTED, fontSize = 10.sp)
         }
-        Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(RB_CARD).border(1.dp, RB_BORDER, RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
-            Text("♧", color = Color.White, fontSize = 20.sp)
+        Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(RB_CARD).border(1.dp, RB_BORDER, RoundedCornerShape(13.dp)).clickable(onClick = onProfile), contentAlignment = Alignment.Center) {
+            Text("♙", color = Color.White, fontSize = 21.sp)
         }
     }
 }
@@ -137,11 +137,12 @@ fun RiderDesignHomeScreen(
     billed: Long, paid: Long, outstanding: Long, overdue: Long,
     invoices: List<Invoice>, customers: List<Customer>, products: List<Product>, lowStockCount: Int,
     onInvoices: () -> Unit, onCreate: () -> Unit, onCustomers: () -> Unit, onMore: () -> Unit,
-    onPayment: () -> Unit, onItems: () -> Unit, onInvoiceClick: (Invoice) -> Unit
+    onPayment: () -> Unit, onItems: () -> Unit, onInvoiceClick: (Invoice) -> Unit,
+    onProfile: () -> Unit = {}
 ) {
     val due = (outstanding - overdue).coerceAtLeast(0L)
     RbRoot {
-        RbHeader("R-Billing", "Smart Billing • Smart Business")
+        RbHeader("R-Billing", "Smart Billing • Smart Business", onProfile)
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
             Spacer(Modifier.height(10.dp))
             Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(23.dp), colors = CardDefaults.cardColors(containerColor = Color.Transparent)) {
