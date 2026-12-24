@@ -274,13 +274,28 @@ fun RiderDesignHomeScreen(
     val due = (outstanding - overdue).coerceAtLeast(0L)
     val total = billed.coerceAtLeast(1L)
     RbRoot {
-        Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.secondary))), contentAlignment = Alignment.Center) {
-                Text("R", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Black)
+        Row(Modifier.fillMaxWidth().height(58.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(44.dp).clip(RoundedCornerShape(50))
+                    .background(Brush.linearGradient(listOf(Color(0xFF080809), Color(0xFF303035), Color(0xFF09090A))))
+                    .border(1.5.dp, Color(0xFFE5E6E8), RoundedCornerShape(50)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("R", color = Color(0xFFF1F1F2), fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
             }
-            Text("R-Billing", color = MaterialTheme.colorScheme.onSurface, fontSize = 21.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 10.dp).weight(1f))
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(13.dp)).clickable(onClick = onProfile), contentAlignment = Alignment.Center) {
-                Text("♙", color = MaterialTheme.colorScheme.onSurface, fontSize = 21.sp)
+            Text(
+                "R-BILLING", color = MaterialTheme.colorScheme.onSurface, fontSize = 23.sp,
+                fontWeight = FontWeight.Bold, letterSpacing = 2.sp,
+                modifier = Modifier.padding(start = 10.dp).weight(1f)
+            )
+            Box(
+                Modifier.size(42.dp).clip(RoundedCornerShape(50))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(50))
+                    .clickable(onClick = onProfile),
+                contentAlignment = Alignment.Center
+            ) {
+                RbAssetIcon("user", MaterialTheme.colorScheme.onSurface, 22.dp)
             }
         }
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
@@ -373,8 +388,16 @@ fun RiderDesignHomeScreen(
                     invoices.take(3).forEachIndexed { index, invoice ->
                         val customer = customers.firstOrNull { it.id == invoice.customerId }
                         Row(Modifier.fillMaxWidth().clickable { onInvoiceClick(invoice) }.padding(horizontal = 13.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
-                                Text(customer?.name?.split(" ")?.mapNotNull { it.firstOrNull() }?.take(2)?.joinToString("") ?: "WC", color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Box(
+                                Modifier.size(44.dp).clip(RoundedCornerShape(50))
+                                    .background(Brush.linearGradient(listOf(Color(0xFF080809), Color(0xFF303035), Color(0xFF09090A))))
+                                    .border(1.dp, Color(0xFFBFC0C4), RoundedCornerShape(50)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    customer?.name?.split(" ")?.mapNotNull { it.firstOrNull() }?.take(2)?.joinToString("") ?: "WC",
+                                    color = Color(0xFFF1F1F2), fontSize = 13.sp, fontWeight = FontWeight.SemiBold
+                                )
                             }
                             Column(Modifier.weight(1f).padding(start = 11.dp)) {
                                 Text(customer?.name ?: "Walk-in customer", color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
