@@ -58,11 +58,66 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p "$HOME/.android"
+
+          KEYSTORE="$HOME/.android/debug.keystore"
+          KEYSTORE_DIR="$HOME/.android"
+          KEYSTORE_ALIAS="androiddebugkey"
+
+          report_failure() {
+            local step="$1"
+            local code="$2"
+            echo "::error title=Debug signing diagnostic::$step failed (exit code $code)."
+            exit "$code"
+          }
+
           if [[ -n "${ANDROID_DEBUG_KEYSTORE_BASE64:-}" ]]; then
-            test -n "${ANDROID_DEBUG_KEYSTORE_PASSWORD:-}" || { echo "Missing ANDROID_DEBUG_KEYSTORE_PASSWORD secret"; exit 1; }
-            printf '%s' "$ANDROID_DEBUG_KEYSTORE_BASE64" | base64 --decode > "$HOME/.android/debug.keystore"
-            keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass "$ANDROID_DEBUG_KEYSTORE_PASSWORD" -alias androiddebugkey | grep -E 'Alias name:|SHA1:|SHA256:'
+            if [[ -z "${ANDROID_DEBUG_KEYSTORE_PASSWORD:-}" ]]; then
+              echo "::error title=Debug signing diagnostic::ANDROID_DEBUG_KEYSTORE_PASSWORD is empty while ANDROID_DEBUG_KEYSTORE_BASE64 is configured."
+              exit 1
+            fi
+
+            if mkdir -p "$KEYSTORE_DIR"; then
+              echo "PASS: Create Android config directory"
+            else
+              rc=$?
+              report_failure "Create Android config directory" "$rc"
+            fi
+
+            if printf '%s' "$ANDROID_DEBUG_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"; then
+              echo "PASS: Decode ANDROID_DEBUG_KEYSTORE_BASE64"
+            else
+              rc=$?
+              report_failure "Decode ANDROID_DEBUG_KEYSTORE_BASE64" "$rc"
+            fi
+
+            if KEYSTORE_SIZE="$(stat -c '%s' "$KEYSTORE")"; then
+              echo "Decoded keystore size: $KEYSTORE_SIZE bytes"
+            else
+              rc=$?
+              report_failure "Read decoded keystore file size" "$rc"
+            fi
+
+            if [[ "$KEYSTORE_SIZE" -ge 512 && "$KEYSTORE_SIZE" -le 1048576 ]]; then
+              echo "PASS: Decoded keystore size validation (512 bytes–1 MiB)"
+            else
+              echo "::error title=Debug signing diagnostic::Decoded keystore size is invalid: $KEYSTORE_SIZE bytes (expected 512 bytes–1 MiB)."
+              exit 1
+            fi
+
+            if keytool -list -keystore "$KEYSTORE" -storepass "$ANDROID_DEBUG_KEYSTORE_PASSWORD" -alias "$KEYSTORE_ALIAS"; then
+              echo "PASS: keytool keystore/password/alias verification"
+            else
+              rc=$?
+              report_failure "keytool keystore/password/alias verification" "$rc"
+            fi
+
+            if keytool -list -v -keystore "$KEYSTORE" -storepass "$ANDROID_DEBUG_KEYSTORE_PASSWORD" -alias "$KEYSTORE_ALIAS"; then
+              echo "PASS: keytool detailed certificate verification"
+            else
+              rc=$?
+              report_failure "keytool detailed certificate verification" "$rc"
+            fi
+
             echo "Using the configured fixed R-Billing debug keystore."
           else
             echo "Stable debug keystore secret not configured; Gradle will use a runner-generated debug keystore."
