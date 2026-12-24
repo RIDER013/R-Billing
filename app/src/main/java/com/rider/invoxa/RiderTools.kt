@@ -4,6 +4,13 @@ import android.content.Context
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -125,42 +132,121 @@ internal fun RiderAssistantScreen(
     val dueSoon = summary.dueSoon
     val lowStock = summary.lowStock
     val outstanding = summary.outstandingPaise
-    val today = formatDate(summary.now)
+    val billed = invoices.sumOf { it.totalPaise }
+    var prompt by rememberSaveable { mutableStateOf("") }
+    var messages by remember { mutableStateOf(listOf<Pair<Boolean, String>>()) }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Text("RIDER Smart Assistant", style = MaterialTheme.typography.titleLarge)
-        Text("Offline insights • No API key or internet required")
-        Spacer(Modifier.height(10.dp))
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(14.dp)) {
-                Text("Outstanding: ${formatRupees(outstanding)}", style = MaterialTheme.typography.titleMedium)
-                Text("Overdue invoices: ${overdue.size}")
-                Text("Due in 7 days: ${dueSoon.size}")
-                Text("Low-stock products: ${lowStock.size}")
+    fun sendQuestion(value: String) {
+        val question = value.trim()
+        if (question.isBlank()) return
+        val normalized = question.lowercase()
+        val answer = when {
+            normalized.contains("due") || normalized.contains("pending") ->
+                formatRupees(outstanding) + " outstanding across " + pending.size + " unpaid invoices. Overdue: " + overdue.size + "."
+            normalized.contains("stock") || normalized.contains("item") ->
+                lowStock.size.toString() + " products are at or below their low-stock alert level."
+            normalized.contains("sales") || normalized.contains("billed") ->
+                "Total billed amount is " + formatRupees(billed) + " across " + invoices.size + " invoices."
+            normalized.contains("remind") || normalized.contains("follow") ->
+                overdue.size.toString() + " overdue invoices and " + dueSoon.size + " invoices due in the next 7 days need follow-up."
+            else ->
+                "I can summarize your outstanding dues, invoice sales, payment follow-ups and low-stock products using the data stored on this device."
+        }
+        messages = messages + (true to question) + (false to answer)
+        prompt = ""
+    }
+
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onBack) { Text("‹", fontSize = 25.sp) }
+            Text("Assistant", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(7.dp).clip(RoundedCornerShape(50)).background(Color(0xFF21D995)))
+                Text("  Offline", color = Color(0xFFA5B4D0), fontSize = 12.sp)
             }
         }
-        Spacer(Modifier.height(10.dp))
-        Text("Payment follow-ups", style = MaterialTheme.typography.titleMedium)
-        (overdue + dueSoon).distinctBy { it.id }.forEach { invoice ->
-            val customerName = customers.firstOrNull { it.id == invoice.customerId }?.name ?: "Customer"
-            Card(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-                Column(Modifier.padding(10.dp)) {
-                    Text(invoice.invoiceNumber)
-                    Text("$customerName • Balance ${formatRupees((invoice.totalPaise - invoice.paidPaise).coerceAtLeast(0L))}")
-                    val dueDate = invoice.dueDate ?: summary.now
-                    Text(if (formatDate(dueDate) < today) "Overdue since ${formatDate(dueDate)}" else "Due ${formatDate(dueDate)}")
-                    TextButton(onClick = { onRemind(invoice, customerName) }) { Text("Share payment reminder") }
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+            if (messages.isEmpty()) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    Card(shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 18.dp, bottomEnd = 5.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF315FBD))) {
+                        Text("Welcome. Ask about your billing, dues or stock.", color = Color.White, modifier = Modifier.padding(13.dp))
+                    }
+                }
+                Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.Start) {
+                    Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF121E3B))) {
+                        Column(Modifier.padding(14.dp)) {
+                            Text(formatRupees(outstanding), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            Text(pending.size.toString() + " unpaid invoices", color = Color(0xFFA5B4D0), fontSize = 12.sp)
+                            Spacer(Modifier.height(8.dp))
+                            Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFF1B2A4C))) {
+                                Box(Modifier.fillMaxWidth(if (billed > 0) (outstanding.toFloat() / billed.toFloat()).coerceIn(0f, 1f) else 0f)
+                                    .height(6.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFFF5B942)))
+                            }
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.Start) {
+                    Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF121E3B))) {
+                        Text(lowStock.size.toString() + " items low on stock", color = Color(0xFFF5F7FF), modifier = Modifier.padding(13.dp))
+                    }
+                }
+            } else {
+                messages.forEach { message ->
+                    Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = if (message.first) Arrangement.End else Arrangement.Start) {
+                        Card(
+                            shape = if (message.first) RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 18.dp, bottomEnd = 5.dp)
+                                else RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 5.dp, bottomEnd = 18.dp),
+                            colors = CardDefaults.cardColors(containerColor = if (message.first) Color(0xFF315FBD) else Color(0xFF121E3B))
+                        ) {
+                            Text(message.second, color = Color.White, modifier = Modifier.padding(13.dp))
+                        }
+                    }
                 }
             }
+            Spacer(Modifier.height(14.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Remind", "Stock", "Sales").forEach { quick ->
+                    Box(Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFF172544))
+                        .clickable { sendQuestion(quick) }.padding(horizontal = 14.dp, vertical = 9.dp)) {
+                        Text(quick, color = Color(0xFFA5B4D0), fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                    }
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            Text("Payment follow-ups", color = Color.White, fontWeight = FontWeight.SemiBold)
+            (overdue + dueSoon).distinctBy { it.id }.forEach { invoice ->
+                val customerName = customers.firstOrNull { it.id == invoice.customerId }?.name ?: "Customer"
+                Card(Modifier.fillMaxWidth().padding(top = 7.dp), shape = RoundedCornerShape(15.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF121E3B))) {
+                    Row(Modifier.fillMaxWidth().padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(customerName, color = Color.White, fontWeight = FontWeight.SemiBold)
+                            Text(invoice.invoiceNumber + "  •  " + formatRupees((invoice.totalPaise - invoice.paidPaise).coerceAtLeast(0L)),
+                                color = Color(0xFFA5B4D0), fontSize = 11.sp)
+                        }
+                        TextButton(onClick = { onRemind(invoice, customerName) }) { Text("Remind") }
+                    }
+                }
+            }
+            if (overdue.isEmpty() && dueSoon.isEmpty()) Text("No upcoming payment reminders.", color = Color(0xFFA5B4D0), modifier = Modifier.padding(vertical = 8.dp))
+            Text("Stock alerts", color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 14.dp))
+            lowStock.forEach { product ->
+                Text(product.name + ": " + product.stockQuantity + " " + product.unit + " left",
+                    color = Color(0xFFA5B4D0), fontSize = 12.sp, modifier = Modifier.padding(top = 5.dp))
+            }
+            if (lowStock.isEmpty()) Text("No low-stock alerts.", color = Color(0xFFA5B4D0), modifier = Modifier.padding(top = 5.dp))
         }
-        if (overdue.isEmpty() && dueSoon.isEmpty()) Text("No upcoming payment reminders.")
-        Spacer(Modifier.height(8.dp))
-        Text("Stock alerts", style = MaterialTheme.typography.titleMedium)
-        lowStock.forEach { product -> Text("• ${product.name}: ${product.stockQuantity} ${product.unit} left (alert at ${product.lowStockThreshold})") }
-        if (lowStock.isEmpty()) Text("No low-stock alerts.")
-        Spacer(Modifier.height(8.dp))
-        Text("Tip: Follow up on overdue invoices first, then review products at or below their alert level.")
-        TextButton(onClick = onBack) { Text("Back") }
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(Color(0xFF121E3B)).padding(7.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(prompt, { prompt = it }, modifier = Modifier.weight(1f),
+                placeholder = { Text("Ask…") }, singleLine = true, shape = RoundedCornerShape(24.dp))
+            Spacer(Modifier.width(7.dp))
+            Button(onClick = { sendQuestion(prompt) }, shape = RoundedCornerShape(50), contentPadding = PaddingValues(horizontal = 15.dp, vertical = 13.dp)) {
+                Text("➤", fontSize = 18.sp)
+            }
+        }
     }
 }
 
