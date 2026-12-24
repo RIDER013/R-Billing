@@ -63,7 +63,7 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-private enum class Screen { HOME, MORE, CUSTOMERS, CUSTOMER_FORM, INVOICES, INVOICE_FORM, BUSINESS, INVENTORY, PRODUCT_FORM, ASSISTANT, OPERATIONS, CLOUD }
+private enum class Screen { WELCOME, HOME, MORE, CUSTOMERS, CUSTOMER_FORM, INVOICES, INVOICE_FORM, BUSINESS, INVENTORY, PRODUCT_FORM, ASSISTANT, OPERATIONS, CLOUD }
 private data class DraftItem(val description: String = "", val quantity: String = "1", val price: String = "", val productId: Long? = null)
 
 class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
@@ -213,7 +213,8 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
 private fun BillingApp(db: AppDatabase) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var screen by rememberSaveable { mutableStateOf(Screen.HOME.name) }
+    val entryPrefs = remember { context.getSharedPreferences("app_entry", 0) }
+    var screen by rememberSaveable { mutableStateOf(if (com.google.firebase.auth.FirebaseAuth.getInstance().currentUser != null || entryPrefs.getBoolean("choice_made", false)) Screen.HOME.name else Screen.WELCOME.name) }
     var operationsTab by rememberSaveable { mutableStateOf("Suppliers") }
     var customerToEdit by rememberSaveable { mutableStateOf<Long?>(null) }
     var invoiceToEdit by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -282,6 +283,11 @@ private fun BillingApp(db: AppDatabase) {
     )) {
         Surface(Modifier.fillMaxSize(), color = Color(0xFF080F22)) {
             when (Screen.valueOf(screen)) {
+                Screen.WELCOME -> CloudAccountScreen(
+                    context = context, db = db, isFirstLaunch = true,
+                    onBack = { entryPrefs.edit().putBoolean("choice_made", true).apply(); screen = Screen.HOME.name },
+                    onContinueOffline = { entryPrefs.edit().putBoolean("choice_made", true).apply(); screen = Screen.HOME.name }
+                )
                 Screen.HOME -> {
                     val overduePaise = invoices.filter { invoiceDisplayStatus(it) == "OVERDUE" }
                         .sumOf { (it.totalPaise - it.paidPaise).coerceAtLeast(0L) }
@@ -508,7 +514,7 @@ private fun BillingApp(db: AppDatabase) {
                         TextButton(onClick = { screen = Screen.MORE.name }) { Text("Back") }
                     }
                 }
-                Screen.CLOUD -> CloudAccountScreen(context = context, db = db, onBack = { screen = Screen.MORE.name })
+                Screen.CLOUD -> CloudAccountScreen(context = context, db = db, isFirstLaunch = false, onBack = { screen = Screen.HOME.name }, onContinueOffline = { screen = Screen.HOME.name })
             }
         }
     }
@@ -994,7 +1000,7 @@ private fun cloudPayloadHash(payload: String): String =
         .joinToString("") { "%02x".format(it) }
 
 @Composable
-private fun CloudAccountScreen(context: Context, db: AppDatabase, onBack: () -> Unit) {
+private fun CloudAccountScreen(context: Context, db: AppDatabase, isFirstLaunch: Boolean, onBack: () -> Unit, onContinueOffline: () -> Unit) {
     val auth = remember { com.google.firebase.auth.FirebaseAuth.getInstance() }
     val firestore = remember { com.google.firebase.firestore.FirebaseFirestore.getInstance() }
     val scope = rememberCoroutineScope()
@@ -1006,8 +1012,6 @@ private fun CloudAccountScreen(context: Context, db: AppDatabase, onBack: () -> 
         if (googleClientId.isNotBlank()) options.requestIdToken(googleClientId)
         com.google.android.gms.auth.api.signin.GoogleSignIn.getClient(context, options.build())
     }
-    var email by rememberSaveable { mutableStateOf("") }
-    var password by rememberSaveable { mutableStateOf("") }
     var currentUser by remember { mutableStateOf(auth.currentUser) }
     var busy by remember { mutableStateOf(false) }
     var conflict by remember { mutableStateOf(auth.currentUser?.uid?.let { context.getSharedPreferences("cloud_sync", 0).getBoolean("conflict_$it", false) } ?: false) }
@@ -1025,8 +1029,10 @@ private fun CloudAccountScreen(context: Context, db: AppDatabase, onBack: () -> 
                     if (task.isSuccessful) {
                         currentUser = auth.currentUser
                         conflict = false
+                        context.getSharedPreferences("app_entry", 0).edit().putBoolean("choice_made", true).apply()
                         status = "Google account connected. Cloud sync queued."
                         SyncScheduler.requestNow(context)
+                        if (isFirstLaunch) onBack()
                     } else status = task.exception?.localizedMessage ?: "Google sign-in failed."
                 }
             } catch (error: Exception) {
@@ -1077,10 +1083,6 @@ private fun CloudAccountScreen(context: Context, db: AppDatabase, onBack: () -> 
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-        Text("Cloud account & sync", style = MaterialTheme.typography.headlineSmall)
-        Spacer(Modifier.height(8.dp))
-        Text("Sync compares this device with your cloud snapshot. If both sides changed since the last sync, it stops and asks you to choose, instead of silently overwriting billing records.")
-        Spacer(Modifier.height(12.dp))
         if (currentUser == null) {
             Button(
                 enabled = !busy && googleClientId.isNotBlank(),
@@ -1090,46 +1092,15 @@ private fun CloudAccountScreen(context: Context, db: AppDatabase, onBack: () -> 
             if (googleClientId.isBlank()) {
                 Text("Google sign-in setup is pending: add the Firebase Web OAuth client ID to the GOOGLE_WEB_CLIENT_ID GitHub Actions secret.", color = MaterialTheme.colorScheme.error)
             }
-            OutlinedTextField(email, { email = it }, label = { Text("Email") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-            OutlinedTextField(password, { password = it }, label = { Text("Password") }, modifier = Modifier.fillMaxWidth(), singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password))
-            Button(enabled = !busy && email.isNotBlank() && password.length >= 6, onClick = {
-                busy = true
-                auth.signInWithEmailAndPassword(email.trim(), password).addOnCompleteListener { task ->
-                    busy = false
-                    if (task.isSuccessful) {
-                        currentUser = auth.currentUser
-                        conflict = false
-                        status = "Signed in. Background sync has been queued."
-                        SyncScheduler.requestNow(context)
-                    } else status = task.exception?.localizedMessage ?: "Sign-in failed."
+            if (isFirstLaunch) {
+                OutlinedButton(enabled = !busy, onClick = onContinueOffline, modifier = Modifier.fillMaxWidth()) {
+                    Text("Continue without signing in")
                 }
-            }, modifier = Modifier.fillMaxWidth()) { Text("Sign in") }
-            OutlinedButton(enabled = !busy && email.isNotBlank() && password.length >= 6, onClick = {
-                busy = true
-                auth.createUserWithEmailAndPassword(email.trim(), password).addOnCompleteListener { task ->
-                    busy = false
-                    if (task.isSuccessful) {
-                        currentUser = auth.currentUser
-                        status = "Account created and signed in. Background sync has been queued."
-                        SyncScheduler.requestNow(context)
-                    } else status = task.exception?.localizedMessage ?: "Account creation failed."
-                }
-            }, modifier = Modifier.fillMaxWidth()) { Text("Create account") }
-            Text("Password must contain at least 6 characters.")
-            Spacer(Modifier.height(8.dp))
-            OutlinedButton(
-                enabled = !busy,
-                onClick = onBack,
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("Continue without signing in") }
-            Text(
-                "You can use R-Billing offline without an account. Cloud backup and sync require sign-in.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            }
         } else {
             val uid = currentUser!!.uid
-            Text("Signed in as: ${currentUser?.email.orEmpty()}")
+            Text(currentUser?.displayName?.takeIf { it.isNotBlank() } ?: "Google account")
+            Text(currentUser?.email.orEmpty())
             Button(enabled = !busy, onClick = {
                 busy = true
                 conflict = false
@@ -1239,9 +1210,11 @@ private fun CloudAccountScreen(context: Context, db: AppDatabase, onBack: () -> 
         }
         Spacer(Modifier.height(12.dp))
         if (busy) CircularProgressIndicator()
-        Text(status, style = MaterialTheme.typography.bodyMedium)
-        Spacer(Modifier.height(12.dp))
-        OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back") }
+        if (status.isNotBlank() && (currentUser != null || googleClientId.isBlank())) Text(status, style = MaterialTheme.typography.bodyMedium)
+        if (!isFirstLaunch) {
+            Spacer(Modifier.height(12.dp))
+            OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back") }
+        }
     }
 }
 
