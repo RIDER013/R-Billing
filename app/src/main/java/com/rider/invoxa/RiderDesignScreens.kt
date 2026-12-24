@@ -461,8 +461,15 @@ fun RiderDesignInvoicesScreen(
     RbRoot {
         Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("INVOICES", color = MaterialTheme.colorScheme.onSurface, fontSize = 21.sp, fontWeight = FontWeight.Bold, fontFamily = MaterialTheme.typography.headlineSmall.fontFamily, modifier = Modifier.weight(1f))
-            IconButton(onClick = { searchVisible = !searchVisible }) {
-                RbAssetIcon("search", MaterialTheme.colorScheme.onSurface, 24.dp)
+            Box(
+                Modifier.size(40.dp).clip(RoundedCornerShape(50))
+                    .background(if (dayMode) Brush.linearGradient(listOf(Color(0xFFFDFDFD), Color(0xFFD8D9DC), Color(0xFFF5F5F6)))
+                        else Brush.linearGradient(listOf(Color(0xFF303035), Color(0xFF0C0C0E), Color(0xFF1E1E22))))
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(50))
+                    .clickable { searchVisible = !searchVisible },
+                contentAlignment = Alignment.Center
+            ) {
+                RbAssetIcon("search", if (dayMode) Color(0xFF111114) else Color(0xFFF1F1F3), 21.dp)
             }
         }
         if (searchVisible) OutlinedTextField(value = query, onValueChange = onQueryChange, modifier = Modifier.fillMaxWidth().padding(top = 6.dp), placeholder = { Text("Search invoice or customer") }, singleLine = true, shape = RoundedCornerShape(13.dp))
@@ -551,7 +558,7 @@ fun RiderDesignMoreScreen(
         Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("MORE", color = MaterialTheme.colorScheme.onSurface, fontSize = 21.sp, fontWeight = FontWeight.Bold, fontFamily = MaterialTheme.typography.headlineSmall.fontFamily, modifier = Modifier.weight(1f))
             TextButton(onClick = { onNightModeChange(!nightMode) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
-                Text(if (nightMode) "Platinum" else "Day Mode", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text(if (nightMode) "Day Mode" else "Platinum Night", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
         }
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
@@ -582,11 +589,6 @@ fun RiderDesignMoreScreen(
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onExport, modifier = Modifier.weight(1f), shape = RoundedCornerShape(13.dp)) { Text("Export backup", fontSize = 11.sp) }
-                OutlinedButton(onClick = onRestore, modifier = Modifier.weight(1f), shape = RoundedCornerShape(13.dp)) { Text("Restore backup", fontSize = 11.sp) }
-            }
-            Text(if (nightMode) "Platinum Night • Black platinum finish" else "Day Mode • Silver metallic finish", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, modifier = Modifier.padding(top = 10.dp, bottom = 8.dp))
         }
         RbDock("More", onHome, onInvoices, onCreate, onCustomers, onMore)
     }
