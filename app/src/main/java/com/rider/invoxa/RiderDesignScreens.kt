@@ -285,7 +285,7 @@ fun RiderDesignHomeScreen(
             }
             Text(
                 "R-BILLING", color = MaterialTheme.colorScheme.onSurface, fontSize = 23.sp,
-                fontWeight = FontWeight.Bold, letterSpacing = 2.sp,
+                fontWeight = FontWeight.Bold, fontFamily = MaterialTheme.typography.headlineSmall.fontFamily, letterSpacing = 2.sp,
                 modifier = Modifier.padding(start = 10.dp).weight(1f)
             )
             Box(
@@ -342,9 +342,9 @@ fun RiderDesignHomeScreen(
                     .padding(horizontal = 23.dp, vertical = 18.dp)
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("R-BILLING", color = cardInk, fontSize = 17.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
+                    Text("R-BILLING", color = cardInk, fontSize = 17.sp, fontWeight = FontWeight.Black, fontFamily = MaterialTheme.typography.titleLarge.fontFamily, letterSpacing = 3.sp)
                     Spacer(Modifier.weight(1f))
-                    Text("PLATINUM", color = cardInk.copy(alpha = .82f), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                    Text("PLATINUM", color = cardInk.copy(alpha = .82f), fontSize = 10.sp, fontWeight = FontWeight.Bold, fontFamily = MaterialTheme.typography.labelSmall.fontFamily, letterSpacing = 2.sp)
                 }
                 Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(44.dp, 33.dp).clip(RoundedCornerShape(6.dp))
@@ -352,7 +352,7 @@ fun RiderDesignHomeScreen(
                         .border(1.dp, Color(0xFF77787E), RoundedCornerShape(6.dp)))
                     Spacer(Modifier.weight(1f))
                     Column(horizontalAlignment = Alignment.End) {
-                        Text("BILLED", color = cardInk.copy(alpha = .72f), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                        Text("BILLED", color = cardInk.copy(alpha = .72f), fontSize = 10.sp, fontWeight = FontWeight.Bold, fontFamily = MaterialTheme.typography.labelSmall.fontFamily, letterSpacing = 2.sp)
                         Text(rbMoney(billed), color = cardInk, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
                     }
                 }
@@ -446,7 +446,7 @@ fun RiderDesignInvoicesScreen(
     }
     RbRoot {
         Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Invoices", color = MaterialTheme.colorScheme.onSurface, fontSize = 21.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text("Invoices", color = MaterialTheme.colorScheme.onSurface, fontSize = 21.sp, fontWeight = FontWeight.Bold, fontFamily = MaterialTheme.typography.headlineSmall.fontFamily, modifier = Modifier.weight(1f))
             TextButton(onClick = { searchVisible = !searchVisible }, contentPadding = PaddingValues(6.dp)) { Text("⌕", fontSize = 25.sp, color = MaterialTheme.colorScheme.onSurface) }
         }
         if (searchVisible) OutlinedTextField(value = query, onValueChange = onQueryChange, modifier = Modifier.fillMaxWidth().padding(top = 6.dp), placeholder = { Text("Search invoice or customer") }, singleLine = true, shape = RoundedCornerShape(13.dp))
@@ -532,7 +532,7 @@ fun RiderDesignMoreScreen(
 ) {
     RbRoot {
         Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("More", color = MaterialTheme.colorScheme.onSurface, fontSize = 21.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text("More", color = MaterialTheme.colorScheme.onSurface, fontSize = 21.sp, fontWeight = FontWeight.Bold, fontFamily = MaterialTheme.typography.headlineSmall.fontFamily, modifier = Modifier.weight(1f))
             TextButton(onClick = { onNightModeChange(!nightMode) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
                 Text(if (nightMode) "Platinum" else "Day Mode", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
@@ -588,7 +588,7 @@ fun RiderDesignAssistantScreen(
                 Text("‹", color = MaterialTheme.colorScheme.onSurface, fontSize = 28.sp)
             }
             Column(Modifier.weight(1f).padding(start = 5.dp)) {
-                Text("Assistant", color = MaterialTheme.colorScheme.onSurface, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text("Assistant", color = MaterialTheme.colorScheme.onSurface, fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = MaterialTheme.typography.headlineSmall.fontFamily)
             }
             Text("●  Offline", color = Color(0xFF21A978), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
         }
