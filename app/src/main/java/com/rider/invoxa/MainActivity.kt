@@ -470,12 +470,12 @@ private fun BillingApp(db: AppDatabase) {
                                 Spacer(Modifier.height(10.dp))
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(Modifier.weight(1f), onClick = {
+                                OutlinedButton(onClick = {
                                     scope.launch {
                                         runCatching { backupPayload = createBackup(context, db); exportLauncher.launch("r-billing-backup.json") }
                                             .onFailure { Toast.makeText(context, "Backup failed: " + it.message, Toast.LENGTH_LONG).show() }
                                     }
-                                }) { Text("Export backup") }
+                                }, modifier = Modifier.weight(1f)) { Text("Export backup") }
                                 OutlinedButton(Modifier.weight(1f), onClick = { importLauncher.launch(arrayOf("application/json", "text/*")) }) { Text("Restore backup") }
                             }
                         }
