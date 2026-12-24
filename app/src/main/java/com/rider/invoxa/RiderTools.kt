@@ -184,7 +184,7 @@ internal fun RiderAssistantScreen(
         prompt = ""
     }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp)) {
+    Column(Modifier.fillMaxSize().background(Color(0xFF080F22)).padding(horizontal = 20.dp, vertical = 18.dp)) {
         Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("‹", fontSize = 25.sp) }
             Text("Assistant", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
@@ -203,7 +203,7 @@ internal fun RiderAssistantScreen(
                     }
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.Start) {
-                    Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF121E3B))) {
+                    Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF121E3B)), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF1B2A4C))) {
                         Column(Modifier.padding(14.dp)) {
                             Text(formatRupees(outstanding), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                             Text(pending.size.toString() + " unpaid invoices", color = Color(0xFFA5B4D0), fontSize = 12.sp)
@@ -236,7 +236,7 @@ internal fun RiderAssistantScreen(
             Spacer(Modifier.height(14.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("Remind", "Stock", "Sales").forEach { quick ->
-                    Box(Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFF172544))
+                    Box(Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFF1B2A4C))
                         .clickable { sendQuestion(quick) }.padding(horizontal = 14.dp, vertical = 9.dp)) {
                         Text(quick, color = Color(0xFFA5B4D0), fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                     }
