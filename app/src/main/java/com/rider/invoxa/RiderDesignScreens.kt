@@ -219,41 +219,43 @@ fun RiderDesignHomeScreen(
             }
         }
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
-            RbCard(Modifier.fillMaxWidth().padding(top = 16.dp)) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.size(176.dp), contentAlignment = Alignment.Center) {
-                        val ringTrackColor = MaterialTheme.colorScheme.outlineVariant
-                        Canvas(Modifier.fillMaxSize()) {
-                            val sw = 13.dp.toPx()
-                            val arcSize = androidx.compose.ui.geometry.Size(size.width - sw, size.height - sw)
-                            val topLeft = androidx.compose.ui.geometry.Offset(sw / 2f, sw / 2f)
-                            drawArc(ringTrackColor, -90f, 360f, false, topLeft, arcSize, style = Stroke(sw, cap = StrokeCap.Round))
-                            var angle = -90f
-                            val segments = listOf(
-                                paid.toFloat() / total.toFloat() to Color(0xFF21D995),
-                                due.toFloat() / total.toFloat() to Color(0xFFF5B942),
-                                overdue.toFloat() / total.toFloat() to Color(0xFFFF647C)
-                            )
-                            segments.forEach { (fraction, color) ->
-                                val sweep = (fraction.coerceIn(0f, 1f) * 360f).coerceAtMost(360f - (angle + 90f).coerceAtLeast(0f))
-                                if (sweep > 0f) drawArc(color, angle, sweep, false, topLeft, arcSize, style = Stroke(sw, cap = StrokeCap.Round))
-                                angle += sweep
-                            }
-                        }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("Billed", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-                            Text(rbMoney(billed), color = MaterialTheme.colorScheme.onSurface, fontSize = 27.sp, fontWeight = FontWeight.Bold)
-                        }
+            val dayMode = MaterialTheme.colorScheme.background.red > 0.5f
+            val cardBrush = if (dayMode) Brush.linearGradient(
+                listOf(Color(0xFF3A3A3E), Color(0xFF0C0C0E), Color(0xFF1D1D20), Color(0xFF050506), Color(0xFF2B2B2F))
+            ) else Brush.linearGradient(
+                listOf(Color(0xFFA9ABB0), Color(0xFFFBFBFC), Color(0xFFB4B6BB), Color(0xFFF1F2F4), Color(0xFF94969C))
+            )
+            val cardInk = if (dayMode) Color(0xFFF1F1F3) else Color(0xFF111114)
+            Column(
+                Modifier.fillMaxWidth().padding(top = 16.dp).height(214.dp)
+                    .shadow(18.dp, RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(16.dp)).background(cardBrush)
+                    .border(1.dp, if (dayMode) Color(0x99FFFFFF) else Color(0xAAFFFFFF), RoundedCornerShape(16.dp))
+                    .padding(horizontal = 23.dp, vertical = 18.dp)
+            ) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("R-BILLING", color = cardInk, fontSize = 17.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
+                    Spacer(Modifier.weight(1f))
+                    Text("PLATINUM", color = cardInk.copy(alpha = .82f), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                }
+                Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(44.dp, 33.dp).clip(RoundedCornerShape(6.dp))
+                        .background(Brush.linearGradient(listOf(Color(0xFFF5F5F6), Color(0xFF97989D), Color(0xFFE4E4E6))))
+                        .border(1.dp, Color(0xFF77787E), RoundedCornerShape(6.dp)))
+                    Spacer(Modifier.weight(1f))
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text("BILLED", color = cardInk.copy(alpha = .72f), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                        Text(rbMoney(billed), color = cardInk, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
                     }
-                    Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceAround) {
-                        listOf(Triple(paid, "Received", Color(0xFF21D995)), Triple(due, "Due", Color(0xFFF5B942)), Triple(overdue, "Overdue", Color(0xFFFF647C))).forEach { item ->
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(rbMoney(item.first), color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Box(Modifier.size(7.dp).clip(RoundedCornerShape(50)).background(item.third))
-                                    Text(item.second, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, modifier = Modifier.padding(start = 4.dp))
-                                }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
+                    listOf(Triple(paid, "RECEIVED", Color(0xFF43C293)), Triple(due, "DUE", Color(0xFFE3B25A)), Triple(overdue, "OVERDUE", Color(0xFFE8707F))).forEach { stat ->
+                        Column {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(7.dp).clip(RoundedCornerShape(50)).background(stat.third))
+                                Text(rbMoney(stat.first), color = cardInk, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 5.dp))
                             }
+                            Text(stat.second, color = cardInk.copy(alpha = .72f), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp, modifier = Modifier.padding(top = 3.dp))
                         }
                     }
                 }
