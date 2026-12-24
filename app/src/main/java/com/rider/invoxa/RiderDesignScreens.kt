@@ -39,6 +39,29 @@ private fun RbRoot(content: @Composable ColumnScope.() -> Unit) {
         listOf(Color(0xFF050506), Color(0xFF1B1B1F), Color(0xFF08080A), Color(0xFF17171A), Color(0xFF040405))
     )
     Box(Modifier.fillMaxSize().background(rootBrush)) {
+        Canvas(Modifier.fillMaxSize()) {
+            val ink = if (dayMode) Color(0xFF252529).copy(alpha = .11f) else Color(0xFFE6E7EA).copy(alpha = .10f)
+            for (ring in 0 until 13) {
+                val rx = size.width * (.22f + ring * .065f)
+                val ry = size.height * (.12f + ring * .067f)
+                val path = androidx.compose.ui.graphics.Path()
+                for (step in 0..180) {
+                    val angle = step / 180f * (Math.PI * 2.0).toFloat()
+                    val wobble = 1f + .035f * kotlin.math.sin(angle * 7f + ring * .8f) + .018f * kotlin.math.cos(angle * 13f - ring)
+                    val x = size.width / 2f + kotlin.math.cos(angle) * rx * wobble
+                    val y = size.height / 2f + kotlin.math.sin(angle) * ry * wobble
+                    if (step == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                }
+                path.close()
+                drawPath(path, ink, style = Stroke(width = 1.dp.toPx()))
+            }
+            val grain = if (dayMode) Color.Black.copy(alpha = .035f) else Color.White.copy(alpha = .025f)
+            var y = 0f
+            while (y < size.height) {
+                drawLine(grain, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), 0.45f)
+                y += 3.dp.toPx()
+            }
+        }
         Box(Modifier.fillMaxSize().padding(8.dp).border(1.dp, if (dayMode) Color(0x88333338) else Color(0x887F8086), RoundedCornerShape(14.dp)))
         Column(Modifier.fillMaxSize().padding(start = 18.dp, end = 18.dp, top = 15.dp, bottom = 7.dp), content = content)
     }
