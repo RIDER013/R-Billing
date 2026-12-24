@@ -1116,6 +1116,17 @@ private fun CloudAccountScreen(context: Context, db: AppDatabase, onBack: () -> 
                 }
             }, modifier = Modifier.fillMaxWidth()) { Text("Create account") }
             Text("Password must contain at least 6 characters.")
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(
+                enabled = !busy,
+                onClick = onBack,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Continue without signing in") }
+            Text(
+                "You can use R-Billing offline without an account. Cloud backup and sync require sign-in.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         } else {
             val uid = currentUser!!.uid
             Text("Signed in as: ${currentUser?.email.orEmpty()}")
