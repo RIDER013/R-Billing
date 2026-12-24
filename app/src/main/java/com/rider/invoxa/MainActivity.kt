@@ -622,7 +622,7 @@ private fun RbAmountLegend(label: String, amount: Long, color: Color) {
 private fun RbQuickAction(icon: String, label: String, onClick: () -> Unit) {
     Column(Modifier.clickable(onClick = onClick).padding(horizontal = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
-            Text(icon, color = Color.White, fontSize = 22.sp)
+            Text(icon, color = MaterialTheme.colorScheme.onSurface, fontSize = 22.sp)
         }
         Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, modifier = Modifier.padding(top = 5.dp))
     }
@@ -636,7 +636,7 @@ private fun RiderBottomDock(active: Screen, onNavigate: (Screen) -> Unit, onCrea
             listOf(Triple("⌂", "Home", Screen.HOME), Triple("▤", "Invoices", Screen.INVOICES)).forEach { item ->
                 Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(15.dp)).clickable { onNavigate(item.third) },
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    Text(item.first, color = if (active == item.third) Color.White else MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 21.sp)
+                    Text(item.first, color = if (active == item.third) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 21.sp)
                     Text(item.second, color = if (active == item.third) Color.White else MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp)
                 }
             }
