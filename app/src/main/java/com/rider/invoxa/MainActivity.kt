@@ -1017,42 +1017,46 @@ private fun CloudAccountScreen(context: Context, db: AppDatabase, isFirstLaunch:
     var conflict by remember { mutableStateOf(auth.currentUser?.uid?.let { context.getSharedPreferences("cloud_sync", 0).getBoolean("conflict_$it", false) } ?: false) }
     var status by remember { mutableStateOf("") }
     val googleSignInLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (result.resultCode == android.app.Activity.RESULT_OK) {
-            try {
-                val account = com.google.android.gms.auth.api.signin.GoogleSignIn
-                    .getSignedInAccountFromIntent(result.data)
-                    .getResult(com.google.android.gms.common.api.ApiException::class.java)
-                val idToken = account.idToken
-                    ?: error("Google returned no ID token. Check the Web client ID and enable Google sign-in in Firebase Authentication.")
-                val credential = com.google.firebase.auth.GoogleAuthProvider.getCredential(idToken, null)
-                busy = true
-                status = "Signing in..."
-                auth.signInWithCredential(credential).addOnCompleteListener { task ->
-                    busy = false
-                    if (task.isSuccessful) {
-                        currentUser = auth.currentUser
-                        conflict = false
-                        context.getSharedPreferences("app_entry", 0).edit().putBoolean("choice_made", true).apply()
-                        status = "Signed in successfully."
-                        SyncScheduler.requestNow(context)
-                        if (isFirstLaunch) onBack()
+        // RESULT_CANCELED can also contain a Google OAuth configuration error.
+        // Read the Sign-In task from result.data to expose its real ApiException.
+        try {
+            val data = result.data ?: error("Google Sign-In returned no result data (activity result ${result.resultCode}).")
+            val account = com.google.android.gms.auth.api.signin.GoogleSignIn
+                .getSignedInAccountFromIntent(data)
+                .getResult(com.google.android.gms.common.api.ApiException::class.java)
+            val idToken = account.idToken
+                ?: error("Google returned no ID token. Check the Web client ID and enable Google sign-in in Firebase Authentication.")
+            val credential = com.google.firebase.auth.GoogleAuthProvider.getCredential(idToken, null)
+            busy = true
+            status = "Signing in..."
+            auth.signInWithCredential(credential).addOnCompleteListener { task ->
+                busy = false
+                if (task.isSuccessful) {
+                    currentUser = auth.currentUser
+                    conflict = false
+                    context.getSharedPreferences("app_entry", 0).edit().putBoolean("choice_made", true).apply()
+                    status = "Signed in successfully."
+                    SyncScheduler.requestNow(context)
+                    if (isFirstLaunch) onBack()
+                } else {
+                    val failure = task.exception
+                    val code = (failure as? com.google.firebase.auth.FirebaseAuthException)?.errorCode
+                    status = if (code.isNullOrBlank()) {
+                        failure?.localizedMessage ?: "Firebase sign-in failed."
                     } else {
-                        val failure = task.exception
-                        val code = (failure as? com.google.firebase.auth.FirebaseAuthException)?.errorCode
-                        status = if (code.isNullOrBlank()) {
-                            failure?.localizedMessage ?: "Firebase sign-in failed."
-                        } else {
-                            "Firebase sign-in failed ($code): ${failure.localizedMessage ?: "Please check Firebase Google provider settings."}"
-                        }
+                        "Firebase sign-in failed ($code): ${failure.localizedMessage ?: "Please check Firebase Google provider settings."}"
                     }
                 }
-            } catch (error: com.google.android.gms.common.api.ApiException) {
-                status = "Google sign-in failed: ${com.google.android.gms.auth.api.signin.GoogleSignInStatusCodes.getStatusCodeString(error.statusCode)} (code ${error.statusCode})."
-            } catch (error: Exception) {
-                status = error.localizedMessage ?: "Google sign-in failed. Please try again."
             }
-        } else {
-            status = "Google sign-in was cancelled (result ${result.resultCode})."
+        } catch (error: com.google.android.gms.common.api.ApiException) {
+            val detail = com.google.android.gms.auth.api.signin.GoogleSignInStatusCodes.getStatusCodeString(error.statusCode)
+            status = if (error.statusCode == com.google.android.gms.common.api.CommonStatusCodes.SIGN_IN_CANCELED) {
+                "Google sign-in was cancelled by the account picker (code ${error.statusCode}: $detail)."
+            } else {
+                "Google sign-in failed: $detail (code ${error.statusCode}). Check the Android OAuth client package name and SHA-1 certificate in Firebase/Google Cloud."
+            }
+        } catch (error: Exception) {
+            status = error.localizedMessage ?: "Google sign-in failed. Please try again."
         }
     }
 
