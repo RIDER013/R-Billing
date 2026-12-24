@@ -802,11 +802,11 @@ private fun InvoiceEditor(
                 Row(Modifier.fillMaxWidth().clickable { menu = true }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         Modifier.size(44.dp).clip(RoundedCornerShape(50))
-                            .background(Brush.linearGradient(listOf(Color(0xFF080809), Color(0xFF303035), Color(0xFF09090A))))
+                            .background(if (dayMode) Brush.linearGradient(listOf(Color(0xFF080809), Color(0xFF303035), Color(0xFF09090A))) else invoiceCardBrush)
                             .border(1.dp, Color(0xFFBFC0C4), RoundedCornerShape(50)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("♙", color = Color(0xFFF1F1F2), fontSize = 21.sp)
+                        Text("♙", color = if (dayMode) Color(0xFFF1F1F2) else Color(0xFF111114), fontSize = 21.sp)
                     }
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
                         Text(customers.firstOrNull { it.id == customerId }?.name ?: "Select customer",
@@ -900,14 +900,14 @@ private fun InvoiceEditor(
                     Box(
                         Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
                             .background(
-                                if (active) Brush.linearGradient(listOf(Color(0xFF38383C), Color(0xFF080809), Color(0xFF252529)))
+                                if (active && dayMode) Brush.linearGradient(listOf(Color(0xFF38383C), Color(0xFF080809), Color(0xFF252529)))
                                 else invoiceCardBrush
                             )
                             .border(1.dp, if (active) Color(0xFFE5E6E8) else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
                             .padding(vertical = 12.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(label, color = if (active) Color.White else MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        Text(label, color = if (active && dayMode) Color.White else MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                     }
                 }
             }
@@ -952,7 +952,10 @@ private fun InvoiceEditor(
                     }
                     onSave(inv, rows)
                 }, enabled = valid, shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF111114), contentColor = Color.White),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (dayMode) Color(0xFF111114) else Color(0xFFE5E6E8),
+                        contentColor = if (dayMode) Color.White else Color(0xFF111114)
+                    ),
                     modifier = Modifier.height(54.dp).widthIn(min = 116.dp)
                 ) { Text("Save", fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
             }
