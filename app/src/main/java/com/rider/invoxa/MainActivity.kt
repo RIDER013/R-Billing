@@ -301,89 +301,56 @@ private fun BillingApp(db: AppDatabase) {
                     )
                 }
                 Screen.INVOICES -> {
-                    var invoiceFilter by rememberSaveable { mutableStateOf("All") }
-                    var invoiceSearchVisible by rememberSaveable { mutableStateOf(false) }
-                    Column(Modifier.fillMaxSize().background(Color(0xFF080F22)).padding(horizontal = 20.dp, vertical = 18.dp)) {
-                        Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                            Column {
-                                Text("Invoices", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                                Text("${invoices.size} billing records", color = Color(0xFFA5B4D0), fontSize = 11.sp)
-                            }
-                            Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF172544)).clickable { invoiceSearchVisible = !invoiceSearchVisible }, contentAlignment = Alignment.Center) {
-                                Text("⌕", color = Color.White, fontSize = 25.sp)
-                            }
-                        }
-                        if (invoiceSearchVisible) OutlinedTextField(invoiceQuery, { invoiceQuery = it }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), placeholder = { Text("Search invoice or customer") }, singleLine = true, shape = RoundedCornerShape(14.dp))
-                        Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("All", "Due", "Paid").forEach { filter ->
-                                val selected = invoiceFilter == filter
-                                Box(Modifier.clip(RoundedCornerShape(12.dp)).background(if (selected) Color(0xFF258BFF) else Color(0xFF172544)).clickable { invoiceFilter = filter }.padding(horizontal = 17.dp, vertical = 10.dp)) {
-                                    Text(filter, color = if (selected) Color.White else Color(0xFFA5B4D0), fontWeight = FontWeight.SemiBold)
-                                }
-                            }
-                        }
-                        val shown = invoices.filter { inv ->
-                            val name = customers.firstOrNull { it.id == inv.customerId }?.name.orEmpty()
-                            val status = invoiceDisplayStatus(inv)
-                            (historyCustomerId == null || inv.customerId == historyCustomerId) &&
-                                (inv.invoiceNumber.contains(invoiceQuery, true) || name.contains(invoiceQuery, true)) &&
-                                when (invoiceFilter) { "Paid" -> status == "PAID"; "Due" -> status != "PAID"; else -> true }
-                        }
-                        LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(shown, key = { it.id }) { invoice ->
-                                val customer = customers.firstOrNull { it.id == invoice.customerId }
-                                val status = invoiceDisplayStatus(invoice)
-                                val statusColor = when (status) { "PAID" -> Color(0xFF21D995); "OVERDUE" -> Color(0xFFFF647C); else -> Color(0xFFF5B942) }
-                                Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF121E3B)), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF1B2A4C))) {
-                                    Column(Modifier.padding(15.dp)) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFF1B2A4C)), contentAlignment = Alignment.Center {
-                                                Text(customer?.name?.take(1)?.uppercase() ?: "W", color = Color.White, fontWeight = FontWeight.SemiBold)
-                                            }
-                                            Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                                                Text(customer?.name ?: "Walk-in customer", color = Color.White, fontWeight = FontWeight.SemiBold)
-                                                Text(invoice.invoiceNumber, color = Color(0xFFA5B4D0), fontSize = 12.sp)
-                                            }
-                                            Column(horizontalAlignment = Alignment.End) {
-                                                Text(rupees(invoice.totalPaise), color = Color.White, fontWeight = FontWeight.Bold)
-                                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                                    Box(Modifier.size(7.dp).clip(RoundedCornerShape(50)).background(statusColor))
-                                                    Text("  " + status, color = statusColor, fontSize = 10.sp)
-                                                }
-                                            }
-                                        }
-                                        Text("Received " + rupees(invoice.paidPaise) + "   •   Balance " + rupees((invoice.totalPaise - invoice.paidPaise).coerceAtLeast(0L)), color = Color(0xFFA5B4D0), fontSize = 11.sp, modifier = Modifier.padding(top = 10.dp, bottom = 3.dp))
-                                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            TextButton(onClick = { invoiceReturnScreen = Screen.INVOICES.name; invoiceToEdit = invoice.id; invoiceDraft = null; duplicateItems = emptyList(); screen = Screen.INVOICE_FORM.name }) { Text("Edit") }
-                                            TextButton(onClick = {
-                                                scope.launch {
-                                                    runCatching { db.invoiceDao().getWithItems(invoice.id) ?: error("Invoice not found") }
-                                                        .onSuccess { data ->
-                                                            invoiceDraft = data.invoice.copy(id = 0L, invoiceNumber = "", issueDate = System.currentTimeMillis(), status = "UNPAID", paidPaise = 0L)
-                                                            duplicateItems = data.items.map { it.copy(id = 0L, invoiceId = 0L) }
-                                                            invoiceToEdit = null; invoiceReturnScreen = Screen.INVOICES.name; screen = Screen.INVOICE_FORM.name
-                                                        }.onFailure { Toast.makeText(context, "Duplicate failed: " + it.message, Toast.LENGTH_LONG).show() }
-                                                }
-                                            }) { Text("Duplicate") }
-                                            TextButton(onClick = { sharePaymentReminder(context, customer?.name ?: "Customer", invoice) }) { Text("Remind") }
-                                            TextButton(onClick = { shareInvoiceDetails(context, customer?.name ?: "Walk-in customer", invoice) }) { Text("Share") }
-                                            TextButton(onClick = { paymentInvoice = invoice; paymentText = ""; paymentMethod = "Cash"; paymentNote = "" }) { Text("Payment") }
-                                            TextButton(onClick = { paymentHistoryInvoice = invoice }) { Text("History") }
-                                            TextButton(onClick = {
-                                                scope.launch { runCatching { db.invoiceDao().getWithItems(invoice.id)?.let { sharePdf(context, it, customer?.name ?: "Walk-in customer", businessName, businessAddress, businessPhone, businessGstin) } }
-                                                    .onFailure { Toast.makeText(context, "PDF failed: " + it.message, Toast.LENGTH_LONG).show() } }
-                                            }) { Text("PDF") }
-                                            TextButton(onClick = { scope.launch { runCatching { deleteInvoiceAndRestoreInventory(db, invoice.id) }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() } } }) { Text("Delete") }
-                                        }
+                    RiderDesignInvoicesScreen(
+                        invoices = invoices, customers = customers, query = invoiceQuery,
+                        onQueryChange = { invoiceQuery = it },
+                        onEdit = { invoice ->
+                            invoiceReturnScreen = Screen.INVOICES.name
+                            invoiceToEdit = invoice.id
+                            invoiceDraft = null
+                            duplicateItems = emptyList()
+                            screen = Screen.INVOICE_FORM.name
+                        },
+                        onDuplicate = { invoice ->
+                            scope.launch {
+                                runCatching { db.invoiceDao().getWithItems(invoice.id) ?: error("Invoice not found") }
+                                    .onSuccess { data ->
+                                        invoiceDraft = data.invoice.copy(id = 0L, invoiceNumber = "", issueDate = System.currentTimeMillis(), status = "UNPAID", paidPaise = 0L)
+                                        duplicateItems = data.items.map { it.copy(id = 0L, invoiceId = 0L) }
+                                        invoiceToEdit = null
+                                        invoiceReturnScreen = Screen.INVOICES.name
+                                        screen = Screen.INVOICE_FORM.name
                                     }
-                                }
+                                    .onFailure { Toast.makeText(context, "Duplicate failed: " + it.message, Toast.LENGTH_LONG).show() }
                             }
-                        }
-                        if (shown.isEmpty()) Text("No invoices found", color = Color(0xFFA5B4D0), modifier = Modifier.padding(18.dp))
-                        RiderBottomDock(Screen.INVOICES, onNavigate = { screen = it.name }, onCreate = {
-                            invoiceReturnScreen = Screen.INVOICES.name; invoiceToEdit = null; invoiceDraft = null; duplicateItems = emptyList(); screen = Screen.INVOICE_FORM.name
-                        })
-                    }
+                        },
+                        onRemind = { invoice, customerName -> sharePaymentReminder(context, customerName, invoice) },
+                        onShare = { invoice, customerName -> shareInvoiceDetails(context, customerName, invoice) },
+                        onPayment = { invoice -> paymentInvoice = invoice; paymentText = ""; paymentMethod = "Cash"; paymentNote = "" },
+                        onHistory = { invoice -> paymentHistoryInvoice = invoice },
+                        onPdf = { invoice, customerName ->
+                            scope.launch {
+                                runCatching { db.invoiceDao().getWithItems(invoice.id)?.let { sharePdf(context, it, customerName, businessName, businessAddress, businessPhone, businessGstin) } }
+                                    .onFailure { Toast.makeText(context, "PDF failed: " + it.message, Toast.LENGTH_LONG).show() }
+                            }
+                        },
+                        onDelete = { invoice ->
+                            scope.launch {
+                                runCatching { deleteInvoiceAndRestoreInventory(db, invoice.id) }
+                                    .onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() }
+                            }
+                        },
+                        onCreate = {
+                            invoiceReturnScreen = Screen.INVOICES.name
+                            invoiceToEdit = null
+                            invoiceDraft = null
+                            duplicateItems = emptyList()
+                            screen = Screen.INVOICE_FORM.name
+                        },
+                        onHome = { screen = Screen.HOME.name },
+                        onCustomers = { screen = Screen.CUSTOMERS.name },
+                        onMore = { screen = Screen.MORE.name }
+                    )
                 }
                 Screen.MORE -> {
                     RiderDesignMoreScreen(
