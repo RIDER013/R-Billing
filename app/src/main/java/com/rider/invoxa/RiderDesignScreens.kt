@@ -220,7 +220,7 @@ fun RiderDesignHomeScreen(
 
 @Composable
 fun RiderDesignInvoicesScreen(
-    invoices: List<Invoice>, customers: List<Customer>, query: String, onQueryChange: (String) -> Unit,
+    invoices: List<Invoice>, customers: List<Customer>, customerFilterId: Long?, query: String, onQueryChange: (String) -> Unit,
     onEdit: (Invoice) -> Unit, onDuplicate: (Invoice) -> Unit, onRemind: (Invoice, String) -> Unit,
     onShare: (Invoice, String) -> Unit, onPayment: (Invoice) -> Unit, onHistory: (Invoice) -> Unit,
     onPdf: (Invoice, String) -> Unit, onDelete: (Invoice) -> Unit, onCreate: () -> Unit,
@@ -231,7 +231,7 @@ fun RiderDesignInvoicesScreen(
     val shown = invoices.filter { invoice ->
         val name = customers.firstOrNull { it.id == invoice.customerId }?.name.orEmpty()
         val status = invoiceDisplayStatus(invoice)
-        invoice.invoiceNumber.contains(query, true) || name.contains(query, true)
+        (customerFilterId == null || invoice.customerId == customerFilterId) && (invoice.invoiceNumber.contains(query, true) || name.contains(query, true))
     }.filter { invoice ->
         when (filter) { "Paid" -> invoiceDisplayStatus(invoice) == "PAID"; "Due" -> invoiceDisplayStatus(invoice) != "PAID"; else -> true }
     }
