@@ -438,31 +438,30 @@ private fun BillingApp(db: AppDatabase) {
                     )
                 }
                 Screen.CUSTOMERS -> {
-                    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text("Customers", color = MaterialTheme.colorScheme.onSurface, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                            TextButton(onClick = { customerToEdit = null; screen = Screen.CUSTOMER_FORM.name }) { Text("+ Add") }
-                        }
-                        OutlinedTextField(customerQuery, { customerQuery = it }, label = { Text("Search name, phone or email") }, modifier = Modifier.fillMaxWidth())
-                        LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
-                            items(customers.filter { it.name.contains(customerQuery, true) || it.phone.contains(customerQuery, true) || it.email.contains(customerQuery, true) }, key = { it.id }) { customer ->
-                                Card(Modifier.fillMaxWidth().padding(vertical = 4.dp), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-                                    Column(Modifier.padding(12.dp)) {
-                                        Text(customer.name, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
-                                        Text(customer.phone, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        Row {
-                                            TextButton(onClick = { customerToEdit = customer.id; screen = Screen.CUSTOMER_FORM.name }) { Text("Edit") }
-                                            TextButton(onClick = { historyCustomerId = customer.id; screen = Screen.INVOICES.name; customerQuery = customer.name }) { Text("Invoice history") }
-                                            TextButton(onClick = { scope.launch { runCatching { db.customerDao().delete(customer) }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() } } }) { Text("Delete") }
-                                        }
-                                    }
-                                }
+                    RiderDesignCustomersScreen(
+                        customers = customers,
+                        onAdd = { customerToEdit = null; screen = Screen.CUSTOMER_FORM.name },
+                        onEdit = { customerToEdit = it.id; screen = Screen.CUSTOMER_FORM.name },
+                        onHistory = { customer ->
+                            historyCustomerId = customer.id
+                            screen = Screen.INVOICES.name
+                            invoiceQuery = customer.name
+                        },
+                        onDelete = { customer ->
+                            scope.launch {
+                                runCatching { db.customerDao().delete(customer) }
+                                    .onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() }
                             }
-                        }
-                        RiderBottomDock(Screen.CUSTOMERS, onNavigate = { screen = it.name }, onCreate = {
-                            invoiceReturnScreen = Screen.CUSTOMERS.name; invoiceToEdit = null; invoiceDraft = null; duplicateItems = emptyList(); screen = Screen.INVOICE_FORM.name
-                        })
-                    }
+                        },
+                        onHome = { screen = Screen.HOME.name },
+                        onInvoices = { screen = Screen.INVOICES.name },
+                        onCreate = {
+                            invoiceReturnScreen = Screen.CUSTOMERS.name
+                            invoiceToEdit = null; invoiceDraft = null; duplicateItems = emptyList()
+                            screen = Screen.INVOICE_FORM.name
+                        },
+                        onMore = { screen = Screen.MORE.name }
+                    )
                 }
                 Screen.CUSTOMER_FORM -> {
                     CustomerEditor(customers.firstOrNull { it.id == customerToEdit }, onCancel = { screen = Screen.CUSTOMERS.name }) { customer ->
@@ -542,6 +541,8 @@ private fun BillingApp(db: AppDatabase) {
                     onRemind = { invoice, customerName -> sharePaymentReminder(context, customerName, invoice) }, onBack = { screen = Screen.MORE.name })
                 Screen.BUSINESS -> {
                     Column(Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState())) {
+                        Text("PLATINUM PROFILE", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                        Spacer(Modifier.height(5.dp))
                         Text("Business profile", color = MaterialTheme.colorScheme.onSurface, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(12.dp))
                         OutlinedTextField(businessName, { businessName = it }, label = { Text("Business name") }, modifier = Modifier.fillMaxWidth())

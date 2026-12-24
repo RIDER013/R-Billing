@@ -10,6 +10,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -208,52 +210,63 @@ fun RiderWelcomeScreen(
     onGoogle: () -> Unit,
     onOffline: () -> Unit
 ) {
+    val dayMode = MaterialTheme.colorScheme.background.red > 0.5f
     RbRoot {
         Spacer(Modifier.weight(1f))
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+                .background(if (dayMode) Brush.linearGradient(listOf(Color(0xFFF7F7F8), Color(0xFFD0D2D6), Color(0xFFF0F1F2))) else Brush.linearGradient(listOf(Color(0xFF242428), Color(0xFF09090B), Color(0xFF1A1A1E))))
+                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(24.dp))
+                .padding(horizontal = 24.dp, vertical = 30.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
             Box(
-                Modifier.size(82.dp).clip(RoundedCornerShape(25.dp))
-                    .background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.secondary))),
+                Modifier.size(86.dp).clip(RoundedCornerShape(26.dp))
+                    .background(if (dayMode) Brush.linearGradient(listOf(Color(0xFF242428), Color(0xFF09090B))) else Brush.linearGradient(listOf(Color(0xFFFDFDFD), Color(0xFFB9BBC0))))
+                    .border(1.5.dp, Color(0xFF9A9CA2), RoundedCornerShape(26.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                Text("R", color = MaterialTheme.colorScheme.onSurface, fontSize = 48.sp, fontWeight = FontWeight.Black)
+                Text("R", color = if (dayMode) Color.White else Color(0xFF111114), fontSize = 49.sp, fontWeight = FontWeight.Black)
             }
+            Spacer(Modifier.height(22.dp))
+            Text("R-BILLING", color = MaterialTheme.colorScheme.onSurface, fontSize = 27.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
+            Spacer(Modifier.height(7.dp))
+            Text("BILLING • BUSINESS • CONTROL", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
             Spacer(Modifier.height(25.dp))
-            Text("Welcome to R-Billing", color = MaterialTheme.colorScheme.onSurface, fontSize = 27.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(8.dp))
-            Text("Sign in to sync your billing data across devices.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
-            Spacer(Modifier.height(30.dp))
+            Text("Welcome back", color = MaterialTheme.colorScheme.onSurface, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(7.dp))
+            Text("Sign in to sync your billing data across devices.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Spacer(Modifier.height(25.dp))
             Button(
-                onClick = onGoogle,
-                enabled = googleEnabled,
+                onClick = onGoogle, enabled = googleEnabled && !busy,
                 modifier = Modifier.fillMaxWidth().height(54.dp),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(15.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
             ) {
-                Text("G", color = MaterialTheme.colorScheme.onSurface, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                Text("G", color = MaterialTheme.colorScheme.onPrimary, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
                 Spacer(Modifier.width(12.dp))
-                Text("Continue with Google", color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text("Continue with Google", color = MaterialTheme.colorScheme.onPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.height(12.dp))
             OutlinedButton(
-                onClick = onOffline,
-                enabled = !busy,
+                onClick = onOffline, enabled = !busy,
                 modifier = Modifier.fillMaxWidth().height(54.dp),
-                shape = RoundedCornerShape(16.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                shape = RoundedCornerShape(15.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
             ) {
-                Text("Continue without signing in", color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text("Continue without signing in", color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
             if (busy) {
                 Spacer(Modifier.height(16.dp))
                 CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
             }
             if (message.isNotBlank()) {
-                Spacer(Modifier.height(16.dp))
-                Text(message, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                Spacer(Modifier.height(15.dp))
+                Text(message, color = MaterialTheme.colorScheme.error, fontSize = 11.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
         }
         Spacer(Modifier.weight(1f))
+        Text("YOUR BUSINESS. YOUR CONTROL.", modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
     }
 }
 
@@ -353,7 +366,7 @@ fun RiderDesignHomeScreen(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("R-BILLING", color = cardInk, fontSize = 17.sp, fontWeight = FontWeight.Black, fontFamily = MaterialTheme.typography.titleLarge.fontFamily, letterSpacing = 3.sp)
                     Spacer(Modifier.weight(1f))
-                    Text("PLATINUM", color = cardInk.copy(alpha = .82f), fontSize = 10.sp, fontWeight = FontWeight.Bold, fontFamily = MaterialTheme.typography.labelSmall.fontFamily, letterSpacing = 2.sp)
+                    Spacer(Modifier.width(1.dp))
                 }
                 Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(44.dp, 33.dp).clip(RoundedCornerShape(6.dp))
@@ -434,6 +447,81 @@ fun RiderDesignHomeScreen(
             Text("RIDER Smart Assistant  •  $lowStockCount low-stock alerts", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, modifier = Modifier.padding(top = 10.dp, bottom = 8.dp))
         }
         RbDock("Home", {}, onInvoices, onCreate, onCustomers, onMore)
+    }
+}
+
+@Composable
+fun RiderDesignCustomersScreen(
+    customers: List<Customer>,
+    onAdd: () -> Unit,
+    onEdit: (Customer) -> Unit,
+    onHistory: (Customer) -> Unit,
+    onDelete: (Customer) -> Unit,
+    onHome: () -> Unit,
+    onInvoices: () -> Unit,
+    onCreate: () -> Unit,
+    onMore: () -> Unit
+) {
+    var query by rememberSaveable { mutableStateOf("") }
+    val shown = customers.filter {
+        it.name.contains(query, true) || it.phone.contains(query, true) || it.email.contains(query, true)
+    }
+    RbRoot {
+        Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("CUSTOMERS", color = MaterialTheme.colorScheme.onSurface, fontSize = 21.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                Text("${customers.size} saved customers", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
+            }
+            Button(onClick = onAdd, shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 9.dp)) {
+                Text("+ Add", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        OutlinedTextField(
+            value = query, onValueChange = { query = it },
+            modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 10.dp),
+            placeholder = { Text("Search name, phone or email", fontSize = 12.sp) },
+            leadingIcon = { RbAssetIcon("search", MaterialTheme.colorScheme.onSurfaceVariant, 19.dp) },
+            singleLine = true, shape = RoundedCornerShape(14.dp)
+        )
+        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("CUSTOMER DIRECTORY", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+            Spacer(Modifier.weight(1f))
+            Text("${shown.size} RESULTS", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+        }
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 8.dp)) {
+            items(shown, key = { it.id }) { customer ->
+                RbCard(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(45.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
+                            Text(customer.name.trim().firstOrNull()?.uppercase() ?: "C", color = MaterialTheme.colorScheme.onPrimary, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Column(Modifier.weight(1f).padding(start = 11.dp)) {
+                            Text(customer.name, color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            if (customer.phone.isNotBlank()) Text(customer.phone, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+                            if (customer.email.isNotBlank()) Text(customer.email, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, maxLines = 1)
+                        }
+                    }
+                    Divider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 2.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        TextButton(onClick = { onEdit(customer) }) { Text("Edit", fontSize = 10.sp) }
+                        TextButton(onClick = { onHistory(customer) }) { Text("Invoices", fontSize = 10.sp) }
+                        TextButton(onClick = { onDelete(customer) }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("Delete", fontSize = 10.sp) }
+                    }
+                }
+            }
+            if (shown.isEmpty()) {
+                item {
+                    Column(Modifier.fillMaxWidth().padding(vertical = 42.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        RbAssetIcon("customer", MaterialTheme.colorScheme.onSurfaceVariant, 38.dp)
+                        Spacer(Modifier.height(12.dp))
+                        Text(if (query.isBlank()) "No customers yet" else "No matching customers", color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text(if (query.isBlank()) "Add your first customer to get started." else "Try another name, phone or email.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+                        if (query.isBlank()) TextButton(onClick = onAdd) { Text("Add customer") }
+                    }
+                }
+            }
+        }
+        RbDock("Customers", onHome, onInvoices, onCreate, {}, onMore)
     }
 }
 
@@ -558,7 +646,7 @@ fun RiderDesignMoreScreen(
         Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("MORE", color = MaterialTheme.colorScheme.onSurface, fontSize = 21.sp, fontWeight = FontWeight.Bold, fontFamily = MaterialTheme.typography.headlineSmall.fontFamily, modifier = Modifier.weight(1f))
             TextButton(onClick = { onNightModeChange(!nightMode) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
-                Text(if (nightMode) "Day Mode" else "Platinum Night", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text(if (nightMode) "Day Mode" else "Night Mode", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
         }
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
