@@ -184,7 +184,7 @@ internal fun RiderAssistantScreen(
         prompt = ""
     }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp)) {
         Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("‹", fontSize = 25.sp) }
             Text("Assistant", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
