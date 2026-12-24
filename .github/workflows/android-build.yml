@@ -1,36 +1,6 @@
 name: Android APK and AAB build
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'app/**'
-      - 'worker/**'
-      - 'gradle/**'
-      - '*.gradle'
-      - '*.gradle.kts'
-      - '*.properties'
-      - 'settings.gradle*'
-      - 'build.gradle*'
-      - 'gradlew'
-      - 'gradlew.bat'
-      - 'package.json'
-      - 'package-lock.json'
-  pull_request:
-    branches: [main]
-    paths:
-      - 'app/**'
-      - 'worker/**'
-      - 'gradle/**'
-      - '*.gradle'
-      - '*.gradle.kts'
-      - '*.properties'
-      - 'settings.gradle*'
-      - 'build.gradle*'
-      - 'gradlew'
-      - 'gradlew.bat'
-      - 'package.json'
-      - 'package-lock.json'
   workflow_dispatch:
 
 concurrency:
