@@ -55,20 +55,21 @@ jobs:
           script: |
             set -euo pipefail
             adb shell wm size 432x960
+            adb shell wm density 160
             adb install app/build/outputs/apk/debug/app-debug.apk
             adb shell monkey -p com.rider.invoxa 1
             sleep 10
             mkdir -p ui-screenshots
             adb exec-out screencap -p > ui-screenshots/01-home.png
-            adb shell input tap 132 910
+            adb shell input tap 132 900
             sleep 3
             adb exec-out screencap -p > ui-screenshots/02-invoices.png
-            adb shell input tap 216 910
+            adb shell input tap 216 900
             sleep 3
             adb exec-out screencap -p > ui-screenshots/03-new-invoice.png
             adb shell input keyevent 4
             sleep 2
-            adb shell input tap 390 910
+            adb shell input tap 390 900
             sleep 3
             adb exec-out screencap -p > ui-screenshots/04-more.png
             adb shell input tap 72 390
