@@ -24,6 +24,9 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -295,7 +298,27 @@ private fun BillingApp(db: AppDatabase) {
         onSurfaceVariant = Color(0xFF4B4C51), outline = Color(0xFF85878D),
         outlineVariant = Color(0xFFB8BAC0), error = Color(0xFFB32D43)
     )
-    MaterialTheme(colorScheme = appColorScheme) {
+    val interFont = FontFamily(Font(R.font.inter_variable, FontWeight.Normal), Font(R.font.inter_variable, FontWeight.Bold))
+    val cinzelFont = FontFamily(Font(R.font.cinzel_variable, FontWeight.Normal), Font(R.font.cinzel_variable, FontWeight.Bold))
+    val spaceGroteskFont = FontFamily(Font(R.font.space_grotesk_variable, FontWeight.Normal), Font(R.font.space_grotesk_variable, FontWeight.Bold))
+    val rbTypography = Typography().copy(
+        displayLarge = TextStyle(fontFamily = spaceGroteskFont),
+        displayMedium = TextStyle(fontFamily = spaceGroteskFont),
+        displaySmall = TextStyle(fontFamily = spaceGroteskFont),
+        headlineLarge = TextStyle(fontFamily = cinzelFont),
+        headlineMedium = TextStyle(fontFamily = cinzelFont),
+        headlineSmall = TextStyle(fontFamily = cinzelFont),
+        titleLarge = TextStyle(fontFamily = cinzelFont),
+        titleMedium = TextStyle(fontFamily = cinzelFont),
+        titleSmall = TextStyle(fontFamily = cinzelFont),
+        bodyLarge = TextStyle(fontFamily = interFont),
+        bodyMedium = TextStyle(fontFamily = interFont),
+        bodySmall = TextStyle(fontFamily = interFont),
+        labelLarge = TextStyle(fontFamily = cinzelFont),
+        labelMedium = TextStyle(fontFamily = cinzelFont),
+        labelSmall = TextStyle(fontFamily = cinzelFont)
+    )
+    MaterialTheme(colorScheme = appColorScheme, typography = rbTypography) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             when (Screen.valueOf(screen)) {
                 Screen.WELCOME -> CloudAccountScreen(
