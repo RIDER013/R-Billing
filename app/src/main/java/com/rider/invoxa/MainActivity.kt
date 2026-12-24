@@ -12,6 +12,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -185,7 +186,7 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
         val db = AppDatabase.getInstance(applicationContext)
         Checkout.preload(applicationContext)
         SyncScheduler.schedule(this)
-        setContent { MaterialTheme(colorScheme = lightColorScheme()) { BillingApp(db) } }
+        setContent { MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF258BFF), secondary = Color(0xFFB35CFF), tertiary = Color(0xFF21D995), background = Color(0xFF070D20), surface = Color(0xFF141D3A), onPrimary = Color.White, onBackground = Color(0xFFF4F6FF), onSurface = Color(0xFFF4F6FF))) { BillingApp(db) } }
     }
 
     override fun onResume() {
@@ -260,11 +261,12 @@ private fun BillingApp(db: AppDatabase) {
         }
     }
 
-    Surface(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().padding(18.dp)) {
-            Text("RIDER", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
-            Text("R-Billing", style = MaterialTheme.typography.headlineMedium)
-            Spacer(Modifier.height(12.dp))
+    Surface(Modifier.fillMaxSize(), color = Color(0xFF070D20)) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Text("👑 RIDER", color = Color(0xFF43A5FF), style = MaterialTheme.typography.labelLarge)
+            Text("R-Billing", color = Color.White, style = MaterialTheme.typography.headlineMedium)
+            Text("Smart Billing • Smart Business", color = Color(0xFFADBCE0), style = MaterialTheme.typography.bodySmall)
+            Spacer(Modifier.height(16.dp))
             Box(Modifier.weight(1f).fillMaxWidth()) {
             when (Screen.valueOf(screen)) {
                 Screen.HOME -> {
