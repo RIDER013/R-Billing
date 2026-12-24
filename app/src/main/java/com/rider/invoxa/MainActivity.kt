@@ -821,82 +821,123 @@ private fun InvoiceEditor(
         taxValid && tax >= 0L && discount != null && computedTotal != null && computedTotal >= 0L &&
         (existing == null || existing.id == 0L || computedTotal >= existing.paidPaise) &&
         (dueText.isBlank() || parseDate(dueText) != null)
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Text(if (existing == null || existing.id == 0L) "Create invoice" else "Edit invoice", style = MaterialTheme.typography.titleLarge)
-        OutlinedButton(onClick = { menu = true }, modifier = Modifier.fillMaxWidth()) { Text(customers.firstOrNull { it.id == customerId }?.name ?: "Walk-in customer") }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onCancel) { Text("‹", fontSize = 25.sp) }
+            Text(if (existing == null || existing.id == 0L) "New invoice" else "Edit invoice",
+                color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+        }
+        Card(Modifier.fillMaxWidth().padding(top = 8.dp), shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF121E3B))) {
+            Row(Modifier.fillMaxWidth().clickable { menu = true }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF1B2A4C)), contentAlignment = Alignment.Center) {
+                    Text("♙", color = Color.White, fontSize = 20.sp)
+                }
+                Column(Modifier.weight(1f).padding(start = 11.dp)) {
+                    Text(customers.firstOrNull { it.id == customerId }?.name ?: "Walk-in customer", color = Color.White, fontWeight = FontWeight.SemiBold)
+                    Text(customers.firstOrNull { it.id == customerId }?.phone.orEmpty(), color = Color(0xFFA5B4D0), fontSize = 12.sp)
+                }
+                Text("›", color = Color(0xFFA5B4D0), fontSize = 25.sp)
+            }
+        }
         DropdownMenu(menu, { menu = false }) {
             DropdownMenuItem(text = { Text("Walk-in customer") }, onClick = { customerId = null; menu = false })
             customers.forEach { c -> DropdownMenuItem(text = { Text(c.name) }, onClick = { customerId = c.id; menu = false }) }
         }
-        items.forEachIndexed { index, item ->
-            Card(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                Column(Modifier.padding(10.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Item ${index + 1}")
-                        if (items.size > 1) TextButton(onClick = { items = items.toMutableList().also { it.removeAt(index) } }) { Text("Remove") }
-                    }
-                    var productMenu by remember(index) { mutableStateOf(false) }
-                    OutlinedButton(onClick = { productMenu = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(products.firstOrNull { it.id == item.productId }?.name ?: "Select inventory product (optional)")
-                    }
-                    DropdownMenu(productMenu, { productMenu = false }) {
-                        DropdownMenuItem(text = { Text("Custom item") }, onClick = {
-                            items = items.toMutableList().also { it[index] = item.copy(productId = null) }
-                            productMenu = false
-                        })
-                        products.forEach { product ->
-                            DropdownMenuItem(text = { Text("${product.name} • Stock ${product.stockQuantity} ${product.unit}") }, onClick = {
-                                items = items.toMutableList().also { it[index] = item.copy(description = product.name, productId = product.id) }
+        Card(Modifier.fillMaxWidth().padding(top = 12.dp), shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF121E3B))) {
+            Column(Modifier.padding(12.dp)) {
+                items.forEachIndexed { index, item ->
+                    if (index > 0) HorizontalDivider(color = Color(0xFF1B2A4C))
+                    Column(Modifier.padding(vertical = 7.dp)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(item.description.ifBlank { "Item " + (index + 1) }, color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                            if (items.size > 1) TextButton(onClick = { items = items.toMutableList().also { it.removeAt(index) } }) { Text("Remove") }
+                        }
+                        var productMenu by remember(index) { mutableStateOf(false) }
+                        OutlinedButton(onClick = { productMenu = true }, modifier = Modifier.fillMaxWidth()) {
+                            Text(products.firstOrNull { it.id == item.productId }?.name ?: "Select inventory item")
+                        }
+                        DropdownMenu(productMenu, { productMenu = false }) {
+                            DropdownMenuItem(text = { Text("Custom item") }, onClick = {
+                                items = items.toMutableList().also { it[index] = item.copy(productId = null) }
                                 productMenu = false
                             })
+                            products.forEach { product ->
+                                DropdownMenuItem(text = { Text(product.name + " • Stock " + product.stockQuantity + " " + product.unit) }, onClick = {
+                                    items = items.toMutableList().also { it[index] = item.copy(description = product.name, productId = product.id) }
+                                    productMenu = false
+                                })
+                            }
                         }
+                        OutlinedTextField(item.description, { v -> items = items.toMutableList().also { it[index] = item.copy(description = v) } },
+                            label = { Text("Description") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(item.quantity, { v -> items = items.toMutableList().also { it[index] = item.copy(quantity = v) } },
+                                label = { Text("Quantity") }, modifier = Modifier.weight(1f), singleLine = true)
+                            OutlinedTextField(item.price, { v -> items = items.toMutableList().also { it[index] = item.copy(price = v) } },
+                                label = { Text("Price ₹") }, modifier = Modifier.weight(1f), singleLine = true)
+                        }
+                        Text("Line total: " + rupees(amounts[index].second.coerceAtLeast(0L)), color = Color(0xFFA5B4D0), fontSize = 12.sp)
                     }
-                    OutlinedTextField(item.description, { v -> items = items.toMutableList().also { it[index] = item.copy(description = v) } }, label = { Text("Description") }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(item.quantity, { v -> items = items.toMutableList().also { it[index] = item.copy(quantity = v) } }, label = { Text("Quantity") }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(item.price, { v -> items = items.toMutableList().also { it[index] = item.copy(price = v) } }, label = { Text("Unit price ₹") }, modifier = Modifier.fillMaxWidth())
-                    Text("Line total: ${rupees(amounts[index].second)}")
+                }
+                TextButton(onClick = { items = items + DraftItem() }, modifier = Modifier.fillMaxWidth()) { Text("+ Add item") }
+            }
+        }
+        OutlinedButton(onClick = { scanMessage = ""; barcodeScanner.launch(ScanOptions().setPrompt("Scan product barcode").setBeepEnabled(false).setOrientationLocked(false)) },
+            modifier = Modifier.fillMaxWidth().padding(top = 9.dp)) { Text("Scan barcode / POS add item") }
+        if (scanMessage.isNotBlank()) Text(scanMessage, color = Color(0xFFA5B4D0), fontSize = 12.sp)
+        Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(taxText, { taxText = it }, label = { Text("Tax %") }, modifier = Modifier.weight(1f), singleLine = true)
+            OutlinedTextField(discountText, { discountText = it }, label = { Text("Discount ₹") }, modifier = Modifier.weight(1f), singleLine = true)
+        }
+        OutlinedTextField(dueText, { dueText = it }, label = { Text("Due date (yyyy-MM-dd)") }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), singleLine = true)
+        OutlinedTextField(notes, { notes = it }, label = { Text("Invoice notes") }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), minLines = 2)
+        Card(Modifier.fillMaxWidth().padding(top = 12.dp), shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF121E3B))) {
+            Column(Modifier.padding(14.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Subtotal", color = Color(0xFFA5B4D0)); Text(rupees(subtotal.coerceAtLeast(0L)), color = Color.White)
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Tax", color = Color(0xFFA5B4D0)); Text(rupees(tax.coerceAtLeast(0L)), color = Color.White)
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Discount", color = Color(0xFFA5B4D0)); Text(rupees((discount ?: 0L).coerceAtLeast(0L)), color = Color.White)
+                }
+                HorizontalDivider(Modifier.padding(vertical = 9.dp), color = Color(0xFF1B2A4C))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column {
+                        Text("Total", color = Color(0xFFA5B4D0), fontSize = 12.sp)
+                        Text(rupees((computedTotal ?: 0L).coerceAtLeast(0L)), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Button(onClick = {
+                        val total = subtotal + tax - discount!!
+                        val inv = Invoice(
+                            id = existing?.id ?: 0L,
+                            invoiceNumber = existing?.takeIf { it.id > 0L }?.invoiceNumber ?: "RB-" + System.currentTimeMillis(),
+                            customerId = customerId, issueDate = existing?.issueDate ?: System.currentTimeMillis(),
+                            dueDate = if (dueText.isBlank()) null else parseDate(dueText),
+                            subtotalPaise = subtotal, taxPaise = tax, discountPaise = discount, totalPaise = total,
+                            notes = notes.trim(),
+                            status = when { (existing?.paidPaise ?: 0L) >= total -> "PAID"; (existing?.paidPaise ?: 0L) > 0L -> "PARTIAL"; else -> "UNPAID" },
+                            createdAt = existing?.createdAt ?: System.currentTimeMillis(),
+                            paidPaise = if (existing?.id == 0L) 0L else (existing?.paidPaise ?: 0L)
+                        )
+                        val rows = items.mapIndexed { i, d ->
+                            val qty = d.quantity.toDouble()
+                            val price = money(d.price)!!
+                            InvoiceItem(invoiceId = inv.id, description = d.description.trim(), quantity = qty, unitPricePaise = price, lineTotalPaise = amounts[i].second, productId = d.productId)
+                        }
+                        onSave(inv, rows)
+                    }, enabled = valid, shape = RoundedCornerShape(14.dp)) { Text("Save") }
                 }
             }
         }
-        OutlinedButton(onClick = { items = items + DraftItem() }, modifier = Modifier.fillMaxWidth()) { Text("Add item") }
-        OutlinedButton(onClick = { scanMessage = ""; barcodeScanner.launch(ScanOptions().setPrompt("Scan product barcode").setBeepEnabled(false).setOrientationLocked(false)) }, modifier = Modifier.fillMaxWidth()) { Text("Scan barcode / POS add item") }
-        if (scanMessage.isNotBlank()) Text(scanMessage, style = MaterialTheme.typography.bodySmall)
-        OutlinedTextField(taxText, { taxText = it }, label = { Text("GST / Tax %") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(discountText, { discountText = it }, label = { Text("Discount ₹") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(dueText, { dueText = it }, label = { Text("Due date (yyyy-MM-dd)") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(notes, { notes = it }, label = { Text("Invoice notes") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
-        Text("Subtotal: ${rupees(subtotal)}")
-        Text("Tax: ${rupees(tax)}")
-        Text("Total: ${rupees((subtotal + tax - (discount ?: 0)).coerceAtLeast(0))}", style = MaterialTheme.typography.titleMedium)
-        if (existing != null && existing.id > 0L && subtotal + tax - (discount ?: 0L) < existing.paidPaise) {
+        if (existing != null && existing.id > 0L && (computedTotal ?: 0L) < existing.paidPaise) {
             Text("Invoice total cannot be lower than payments already received.", color = MaterialTheme.colorScheme.error)
         }
-        Button(onClick = {
-            val total = subtotal + tax - discount!!
-            val inv = Invoice(
-                id = existing?.id ?: 0L,
-                invoiceNumber = existing?.takeIf { it.id > 0L }?.invoiceNumber ?: "RB-${System.currentTimeMillis()}",
-                customerId = customerId,
-                issueDate = existing?.issueDate ?: System.currentTimeMillis(),
-                dueDate = if (dueText.isBlank()) null else parseDate(dueText),
-                subtotalPaise = subtotal, taxPaise = tax, discountPaise = discount,
-                totalPaise = total, notes = notes.trim(),
-                status = when {
-                    (existing?.paidPaise ?: 0L) >= total -> "PAID"
-                    (existing?.paidPaise ?: 0L) > 0L -> "PARTIAL"
-                    else -> "UNPAID"
-                },
-                createdAt = existing?.createdAt ?: System.currentTimeMillis(),
-                paidPaise = if (existing?.id == 0L) 0L else (existing?.paidPaise ?: 0L)
-            )
-            val rows = items.mapIndexed { i, d ->
-                val qty = d.quantity.toDouble()
-                val price = money(d.price)!!
-                InvoiceItem(invoiceId = inv.id, description = d.description.trim(), quantity = qty, unitPricePaise = price, lineTotalPaise = amounts[i].second, productId = d.productId)
-            }
-            onSave(inv, rows)
-        }, enabled = valid, modifier = Modifier.fillMaxWidth()) { Text("Save invoice") }
-        TextButton(onClick = onCancel) { Text("Cancel") }
+        TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text("Cancel") }
     }
 }
 
