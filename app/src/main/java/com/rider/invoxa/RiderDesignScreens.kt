@@ -155,7 +155,7 @@ fun RiderDesignHomeScreen(
                             RbHeroStat("Overdue", rbMoney(overdue), Color(0xFFFFB0BD))
                         }
                     }
-                    Box(Modifier.align(Alignment.TopEnd).size(66.dp).clip(RoundedCornerShape(20.dp)).background(Color(0x223FFFFFFF)), contentAlignment = Alignment.Center) {
+                    Box(Modifier.align(Alignment.TopEnd).size(66.dp).clip(RoundedCornerShape(20.dp)).background(Color(0x22FFFFFF)), contentAlignment = Alignment.Center) {
                         Text("₹✓", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
                     }
                 }
@@ -207,7 +207,7 @@ fun RiderDesignHomeScreen(
                                 Text(status, color = accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             }
                         }
-                        if (index < invoices.take(5).lastIndex) HorizontalDivider(color = RB_BORDER)
+                        if (index < invoices.take(5).lastIndex) Divider(color = RB_BORDER)
                     }
                     if (invoices.isEmpty()) Text("No invoices yet", color = RB_MUTED, modifier = Modifier.padding(17.dp))
                 }
