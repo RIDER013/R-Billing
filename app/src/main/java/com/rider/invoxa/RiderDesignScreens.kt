@@ -411,35 +411,22 @@ fun RiderDesignAssistantScreen(
     followUps: List<Invoice>, customers: List<Customer>, lowStock: List<Product>,
     onRemind: (Invoice, String) -> Unit, onBack: () -> Unit
 ) {
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(horizontal = 16.dp, vertical = 13.dp)) {
+    RbRoot {
         Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("‹", color = MaterialTheme.colorScheme.onSurface, fontSize = 27.sp) }
-            Column(Modifier.weight(1f)) {
-                Text("RIDER Assistant", color = MaterialTheme.colorScheme.onSurface, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Text("●  Offline business assistant", color = Color(0xFF16845B), fontSize = 10.sp)
+            TextButton(onClick = onBack, contentPadding = PaddingValues(horizontal = 2.dp)) {
+                Text("‹", color = MaterialTheme.colorScheme.onSurface, fontSize = 28.sp)
             }
-            Text("OFFLINE", color = Color(0xFF16845B), fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surface).padding(8.dp))
+            Column(Modifier.weight(1f).padding(start = 5.dp)) {
+                Text("Assistant", color = MaterialTheme.colorScheme.onSurface, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            }
+            Text("●  Offline", color = Color(0xFF21A978), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
         }
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            RbCard(Modifier.weight(1f)) {
-                Column(Modifier.padding(11.dp)) {
-                    Text("Due", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
-                    Text(outstanding, color = MaterialTheme.colorScheme.onSurface, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                    Text(pendingCount.toString() + " invoices", color = Color(0xFFB7791F), fontSize = 9.sp)
-                }
-            }
-            RbCard(Modifier.weight(1f)) {
-                Column(Modifier.padding(11.dp)) {
-                    Text("Stock", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
-                    Text(lowStockCount.toString(), color = MaterialTheme.colorScheme.onSurface, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                    Text("items low", color = MaterialTheme.colorScheme.error, fontSize = 9.sp)
-                }
-            }
-        }
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = 12.dp)) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 12.dp)) {
             if (messages.isEmpty()) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) { RbAssistantBubble("Hi! Ask about dues, sales, invoices or stock.", false) }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { RbAssistantBubble("What should I check today?", true) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { RbAssistantBubble("Due?", true) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) { RbAssistantBubble("$outstanding\n$pendingCount invoices", false) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { RbAssistantBubble("Stock?", true) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) { RbAssistantBubble("$lowStockCount items low", false) }
             } else {
                 messages.forEach { message ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (message.first) Arrangement.End else Arrangement.Start) {
@@ -447,37 +434,19 @@ fun RiderDesignAssistantScreen(
                     }
                 }
             }
-            Text("QUICK QUESTIONS", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text("QUICK QUESTIONS", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 15.dp, bottom = 8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("Remind", "Stock", "Sales").forEach { label ->
-                    Box(Modifier.clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp)).clickable { onQuickQuestion(label) }.padding(horizontal = 14.dp, vertical = 9.dp)) {
-                        Text(label, color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Box(Modifier.clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp)).clickable { onQuickQuestion(label) }.padding(horizontal = 16.dp, vertical = 10.dp)) {
+                        Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
-            Text("PAYMENT FOLLOW-UPS", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp, bottom = 6.dp))
-            followUps.forEach { invoice ->
-                val customerName = customers.firstOrNull { it.id == invoice.customerId }?.name ?: "Customer"
-                RbCard(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
-                    Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(customerName, color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            Text(invoice.invoiceNumber + " • " + rbMoney((invoice.totalPaise - invoice.paidPaise).coerceAtLeast(0L)), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
-                        }
-                        TextButton(onClick = { onRemind(invoice, customerName) }) { Text("Remind", color = MaterialTheme.colorScheme.primary, fontSize = 11.sp) }
-                    }
-                }
-            }
-            if (followUps.isEmpty()) Text("No upcoming payment reminders.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
-            Text("STOCK ALERTS", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 9.dp, bottom = 5.dp))
-            lowStock.forEach { product -> Text(product.name + ": " + product.stockQuantity + " " + product.unit + " left", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, modifier = Modifier.padding(vertical = 3.dp)) }
-            if (lowStock.isEmpty()) Text("No low-stock alerts.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
-            Spacer(Modifier.height(10.dp))
         }
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(25.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(25.dp)).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(value = prompt, onValueChange = onPromptChange, modifier = Modifier.weight(1f), placeholder = { Text("Ask about your business…", fontSize = 12.sp) }, singleLine = true, shape = RoundedCornerShape(22.dp))
-            Spacer(Modifier.width(5.dp))
-            Button(onClick = onSend, shape = RoundedCornerShape(50), contentPadding = PaddingValues(horizontal = 15.dp, vertical = 13.dp)) { Text("➤", fontSize = 17.sp) }
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(MaterialTheme.colorScheme.surface).border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(30.dp)).padding(start = 16.dp, end = 7.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(value = prompt, onValueChange = onPromptChange, modifier = Modifier.weight(1f), placeholder = { Text("Ask…", fontSize = 13.sp) }, singleLine = true, shape = RoundedCornerShape(24.dp))
+            Spacer(Modifier.width(7.dp))
+            Button(onClick = onSend, shape = RoundedCornerShape(50), contentPadding = PaddingValues(horizontal = 15.dp, vertical = 12.dp)) { Text("➤", fontSize = 17.sp) }
         }
     }
 }
@@ -486,8 +455,8 @@ fun RiderDesignAssistantScreen(
 private fun RbAssistantBubble(message: String, user: Boolean) {
     Card(Modifier.padding(bottom = 8.dp).widthIn(max = 300.dp),
         shape = if (user) RoundedCornerShape(18.dp, 18.dp, 5.dp, 18.dp) else RoundedCornerShape(18.dp, 18.dp, 18.dp, 5.dp),
-        colors = CardDefaults.cardColors(containerColor = if (user) Color(0xFF315FBD) else MaterialTheme.colorScheme.surface),
+        colors = CardDefaults.cardColors(containerColor = if (user) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface),
         border = if (user) null else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-        Text(message, color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, modifier = Modifier.padding(12.dp))
+        Text(message, color = if (user) Color.White else MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, modifier = Modifier.padding(12.dp))
     }
 }
