@@ -89,7 +89,7 @@ private fun RbRoot(content: @Composable ColumnScope.() -> Unit) {
         Box(Modifier.fillMaxSize().padding(13.dp).border(
             1.dp, if (dayMode) Color(0x40333338) else Color(0x407F8086), RoundedCornerShape(10.dp)
         ))
-        Column(Modifier.fillMaxSize().padding(start = 18.dp, end = 18.dp, top = 15.dp, bottom = 7.dp), content = content)
+        Column(Modifier.fillMaxSize().padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 7.dp), content = content)
     }
 }
 
@@ -397,9 +397,9 @@ fun RiderDesignHomeScreen(
                 Column {
                     invoices.take(3).forEachIndexed { index, invoice ->
                         val customer = customers.firstOrNull { it.id == invoice.customerId }
-                        Row(Modifier.fillMaxWidth().clickable { onInvoiceClick(invoice) }.padding(horizontal = 13.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().clickable { onInvoiceClick(invoice) }.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(
-                                Modifier.size(44.dp).clip(RoundedCornerShape(50))
+                                Modifier.size(40.dp).clip(RoundedCornerShape(50))
                                     .background(medallionBrush)
                                     .border(1.dp, Color(0xFFBFC0C4), RoundedCornerShape(50)),
                                 contentAlignment = Alignment.Center
@@ -564,7 +564,7 @@ fun RiderDesignMoreScreen(
                 Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     row.forEach { tile ->
                         Column(
-                            Modifier.weight(1f).height(108.dp)
+                            Modifier.weight(1f).height(104.dp)
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(Color.Transparent)
                                 .border(1.2.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(14.dp))
@@ -572,11 +572,11 @@ fun RiderDesignMoreScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
-                            RbAssetIcon(tile.first, MaterialTheme.colorScheme.onSurface, 29.dp)
+                            RbAssetIcon(tile.first, MaterialTheme.colorScheme.onSurface, 24.dp)
                             Text(
                                 tile.second, color = MaterialTheme.colorScheme.onSurface,
-                                fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
-                                modifier = Modifier.padding(top = 12.dp)
+                                fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
+                                modifier = Modifier.padding(top = 10.dp)
                             )
                         }
                     }
@@ -599,10 +599,18 @@ fun RiderDesignAssistantScreen(
     followUps: List<Invoice>, customers: List<Customer>, lowStock: List<Product>,
     onRemind: (Invoice, String) -> Unit, onBack: () -> Unit
 ) {
+    val dayMode = MaterialTheme.colorScheme.background.red > 0.5f
     RbRoot {
         Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack, contentPadding = PaddingValues(horizontal = 2.dp)) {
-                Text("‹", color = MaterialTheme.colorScheme.onSurface, fontSize = 28.sp)
+            Box(
+                Modifier.size(36.dp).clip(RoundedCornerShape(50))
+                    .background(if (dayMode) Brush.linearGradient(listOf(Color(0xFFFDFDFD), Color(0xFFD8D9DC), Color(0xFFF5F5F6)))
+                        else Brush.linearGradient(listOf(Color(0xFF303035), Color(0xFF0C0C0E), Color(0xFF1E1E22))))
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(50))
+                    .clickable(onClick = onBack),
+                contentAlignment = Alignment.Center
+            ) {
+                RbAssetIcon("back", if (dayMode) Color(0xFF111114) else Color(0xFFF1F1F3), 20.dp)
             }
             Column(Modifier.weight(1f).padding(start = 5.dp)) {
                 Text("ASSISTANT", color = MaterialTheme.colorScheme.onSurface, fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = MaterialTheme.typography.headlineSmall.fontFamily)
