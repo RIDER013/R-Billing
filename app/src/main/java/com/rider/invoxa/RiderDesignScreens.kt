@@ -209,11 +209,12 @@ fun RiderDesignHomeScreen(
             RbCard(Modifier.fillMaxWidth().padding(top = 16.dp)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.size(176.dp), contentAlignment = Alignment.Center) {
+                        val ringTrackColor = MaterialTheme.colorScheme.outlineVariant
                         Canvas(Modifier.fillMaxSize()) {
                             val sw = 13.dp.toPx()
                             val arcSize = androidx.compose.ui.geometry.Size(size.width - sw, size.height - sw)
                             val topLeft = androidx.compose.ui.geometry.Offset(sw / 2f, sw / 2f)
-                            drawArc(MaterialTheme.colorScheme.outlineVariant, -90f, 360f, false, topLeft, arcSize, style = Stroke(sw, cap = StrokeCap.Round))
+                            drawArc(ringTrackColor, -90f, 360f, false, topLeft, arcSize, style = Stroke(sw, cap = StrokeCap.Round))
                             var angle = -90f
                             val segments = listOf(
                                 paid.toFloat() / total.toFloat() to Color(0xFF21D995),
