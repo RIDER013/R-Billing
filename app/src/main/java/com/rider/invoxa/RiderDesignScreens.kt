@@ -79,26 +79,36 @@ private fun RbCard(modifier: Modifier = Modifier, content: @Composable ColumnSco
 
 @Composable
 private fun RbDock(active: String, onHome: () -> Unit, onInvoices: () -> Unit, onCreate: () -> Unit, onCustomers: () -> Unit, onMore: () -> Unit) {
-    Surface(Modifier.fillMaxWidth().padding(vertical = 4.dp), shape = RoundedCornerShape(23.dp), color = MaterialTheme.colorScheme.surface,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), shadowElevation = 9.dp) {
-        Row(Modifier.fillMaxWidth().height(66.dp), verticalAlignment = Alignment.CenterVertically) {
+    val dayMode = MaterialTheme.colorScheme.background.red > 0.5f
+    val silver = Color(0xFFE8E9EC)
+    Surface(
+        Modifier.fillMaxWidth().padding(horizontal = 0.dp, vertical = 4.dp),
+        shape = RoundedCornerShape(22.dp),
+        color = Color(0xFF111114),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF77787E)),
+        shadowElevation = 14.dp
+    ) {
+        Row(Modifier.fillMaxWidth().height(70.dp).padding(horizontal = 7.dp), verticalAlignment = Alignment.CenterVertically) {
             listOf(Triple("⌂", "Home", onHome), Triple("▤", "Invoices", onInvoices)).forEach { item ->
-                Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(14.dp)).clickable { item.third() },
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    Text(item.first, color = if (active == item.second) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 21.sp)
-                    Text(item.second, color = if (active == item.second) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp)
+                Box(Modifier.weight(1f).fillMaxHeight().padding(vertical = 5.dp).clip(RoundedCornerShape(50))
+                    .background(if (active == item.second) silver else Color.Transparent)
+                    .clickable { item.third() }, contentAlignment = Alignment.Center) {
+                    Text(item.first, color = if (active == item.second) Color(0xFF141416) else Color(0xFFB5B6BB), fontSize = 24.sp, fontWeight = FontWeight.Bold)
                 }
             }
-            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                Box(Modifier.size(49.dp).clip(RoundedCornerShape(17.dp)).background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.secondary))).clickable(onClick = onCreate), contentAlignment = Alignment.Center) {
-                    Text("+", color = MaterialTheme.colorScheme.onSurface, fontSize = 29.sp)
+            Box(Modifier.weight(1.15f), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(58.dp).clip(RoundedCornerShape(50))
+                    .background(if (dayMode) Brush.linearGradient(listOf(Color(0xFF3A3A3E), Color(0xFF08080A), Color(0xFF2B2B2F))) else Brush.linearGradient(listOf(Color(0xFFFFFFFF), Color(0xFFB9BBC0), Color(0xFFF4F4F5))))
+                    .border(2.dp, Color(0xFFE8E8EA), RoundedCornerShape(50))
+                    .clickable(onClick = onCreate), contentAlignment = Alignment.Center) {
+                    Text("+", color = if (dayMode) Color.White else Color(0xFF111114), fontSize = 34.sp, fontWeight = FontWeight.Light)
                 }
             }
             listOf(Triple("♙", "Customers", onCustomers), Triple("▦", "More", onMore)).forEach { item ->
-                Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(14.dp)).clickable { item.third() },
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    Text(item.first, color = if (active == item.second) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 21.sp)
-                    Text(item.second, color = if (active == item.second) Color.White else MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp)
+                Box(Modifier.weight(1f).fillMaxHeight().padding(vertical = 5.dp).clip(RoundedCornerShape(50))
+                    .background(if (active == item.second) silver else Color.Transparent)
+                    .clickable { item.third() }, contentAlignment = Alignment.Center) {
+                    Text(item.first, color = if (active == item.second) Color(0xFF141416) else Color(0xFFB5B6BB), fontSize = 23.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
