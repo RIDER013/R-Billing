@@ -310,10 +310,10 @@ export function App() {
   });
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col font-sans">
+    <div className="min-h-screen bg-[#080f22] text-slate-100 flex flex-col font-sans">
       <Navbar currentTab={currentTab} setTab={setTab} lowStockCount={lowStockCount} />
 
-      <main className="flex-1 pb-12">
+      <main className="flex-1 pb-12 bg-[#080f22]">
         {currentTab === 'home' && (
           <Dashboard
             customers={data.customers}
