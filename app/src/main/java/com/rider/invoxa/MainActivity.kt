@@ -1050,7 +1050,7 @@ private fun CloudAccountScreen(context: Context, db: AppDatabase, isFirstLaunch:
             }
         } catch (error: com.google.android.gms.common.api.ApiException) {
             val detail = com.google.android.gms.auth.api.signin.GoogleSignInStatusCodes.getStatusCodeString(error.statusCode)
-            status = if (error.statusCode == com.google.android.gms.common.api.CommonStatusCodes.SIGN_IN_CANCELED) {
+            status = if (error.statusCode == com.google.android.gms.auth.api.signin.GoogleSignInStatusCodes.SIGN_IN_CANCELLED) {
                 "Google sign-in was cancelled by the account picker (code ${error.statusCode}: $detail)."
             } else {
                 "Google sign-in failed: $detail (code ${error.statusCode}). Check the Android OAuth client package name and SHA-1 certificate in Firebase/Google Cloud."
