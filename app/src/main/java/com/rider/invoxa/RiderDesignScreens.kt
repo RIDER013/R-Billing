@@ -68,7 +68,7 @@ private fun RbDock(active: String, onHome: () -> Unit, onInvoices: () -> Unit, o
                 Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(14.dp)).clickable { item.third() },
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                     Text(item.first, color = if (active == item.second) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 21.sp)
-                    Text(item.second, color = if (active == item.second) Color.White else MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp)
+                    Text(item.second, color = if (active == item.second) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp)
                 }
             }
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
@@ -208,7 +208,7 @@ fun RiderDesignHomeScreen(
                             val sw = 13.dp.toPx()
                             val arcSize = androidx.compose.ui.geometry.Size(size.width - sw, size.height - sw)
                             val topLeft = androidx.compose.ui.geometry.Offset(sw / 2f, sw / 2f)
-                            drawArc(Color(0xFF26385C), -90f, 360f, false, topLeft, arcSize, style = Stroke(sw, cap = StrokeCap.Round))
+                            drawArc(MaterialTheme.colorScheme.outlineVariant, -90f, 360f, false, topLeft, arcSize, style = Stroke(sw, cap = StrokeCap.Round))
                             var angle = -90f
                             val segments = listOf(
                                 paid.toFloat() / total.toFloat() to Color(0xFF21D995),
