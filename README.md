@@ -1,4 +1,4 @@
-# R-Billing — GST Billing, Inventory & Business Operations Workspace
+# R-Billing — GST Billing, Inventory & Business Operations Workspace 
 
 Professional web application for GST invoicing, inventory management, customer accounts, supplier purchases, expenses, quotations, delivery challans, and business reports. Ported from Android to React + TypeScript + Tailwind CSS.
 
