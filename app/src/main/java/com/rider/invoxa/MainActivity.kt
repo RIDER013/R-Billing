@@ -790,7 +790,8 @@ private fun InvoiceEditor(
                 Text("‹", color = MaterialTheme.colorScheme.onSurface, fontSize = 30.sp)
             }
             Text(if (existing == null || existing.id == 0L) "NEW INVOICE" else "EDIT INVOICE",
-                color = MaterialTheme.colorScheme.onSurface, fontSize = 22.sp, fontWeight = FontWeight.Black, letterSpacing = 1.8.sp,
+                color = MaterialTheme.colorScheme.onSurface, fontSize = 22.sp, fontWeight = FontWeight.Black,
+                fontFamily = MaterialTheme.typography.headlineSmall.fontFamily, letterSpacing = 1.8.sp,
                 modifier = Modifier.padding(start = 14.dp))
         }
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
@@ -929,7 +930,7 @@ private fun InvoiceEditor(
             Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Total", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-                    Text(rupees((computedTotal ?: 0L).coerceAtLeast(0L)), color = MaterialTheme.colorScheme.onSurface, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                    Text(rupees((computedTotal ?: 0L).coerceAtLeast(0L)), color = MaterialTheme.colorScheme.onSurface, fontSize = 25.sp, fontWeight = FontWeight.Bold, fontFamily = MaterialTheme.typography.displaySmall.fontFamily)
                 }
                 Button(onClick = {
                     val total = subtotal + tax - discount!!
