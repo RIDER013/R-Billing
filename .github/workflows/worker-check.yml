@@ -1,0 +1,35 @@
+name: R-Billing Worker Checks
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'worker/**'
+      - 'firestore.rules'
+      - '.github/workflows/worker-check.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  worker-check:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Worker dependencies
+        working-directory: worker
+        run: npm install --no-package-lock --ignore-scripts
+      - name: Check Worker JavaScript syntax
+        working-directory: worker
+        run: npm run check
+      - name: Run Worker tests
+        working-directory: worker
+        run: npm test
+      - name: Validate Wrangler configuration
+        run: python -c "import tomllib; tomllib.load(open('worker/wrangler.toml', 'rb'))"
