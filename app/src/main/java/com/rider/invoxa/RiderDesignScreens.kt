@@ -132,6 +132,64 @@ private fun RbQuickTile(icon: String, label: String, accent: Color, onClick: () 
     }
 }
 
+
+@Composable
+fun RiderWelcomeScreen(
+    busy: Boolean,
+    message: String,
+    googleEnabled: Boolean,
+    onGoogle: () -> Unit,
+    onOffline: () -> Unit
+) {
+    RbRoot {
+        Spacer(Modifier.weight(1f))
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(
+                Modifier.size(82.dp).clip(RoundedCornerShape(25.dp))
+                    .background(Brush.linearGradient(listOf(RB_BLUE, RB_PURPLE))),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("R", color = Color.White, fontSize = 48.sp, fontWeight = FontWeight.Black)
+            }
+            Spacer(Modifier.height(25.dp))
+            Text("Welcome to R-Billing", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(8.dp))
+            Text("Sign in to sync your billing data across devices.", color = RB_MUTED, fontSize = 13.sp)
+            Spacer(Modifier.height(30.dp))
+            Button(
+                onClick = onGoogle,
+                enabled = googleEnabled,
+                modifier = Modifier.fillMaxWidth().height(54.dp),
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = RB_BLUE)
+            ) {
+                Text("G", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                Spacer(Modifier.width(12.dp))
+                Text("Continue with Google", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            }
+            Spacer(Modifier.height(12.dp))
+            OutlinedButton(
+                onClick = onOffline,
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth().height(54.dp),
+                shape = RoundedCornerShape(16.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, RB_BORDER)
+            ) {
+                Text("Continue without signing in", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            }
+            if (busy) {
+                Spacer(Modifier.height(16.dp))
+                CircularProgressIndicator(color = RB_BLUE)
+            }
+            if (message.isNotBlank()) {
+                Spacer(Modifier.height(16.dp))
+                Text(message, color = RB_RED, fontSize = 12.sp)
+            }
+        }
+        Spacer(Modifier.weight(1f))
+    }
+}
+
 @Composable
 fun RiderDesignHomeScreen(
     billed: Long, paid: Long, outstanding: Long, overdue: Long,
@@ -142,7 +200,7 @@ fun RiderDesignHomeScreen(
 ) {
     val due = (outstanding - overdue).coerceAtLeast(0L)
     RbRoot {
-        RbHeader("R-Billing", "Smart Billing • Smart Business", onProfile)
+        RbHeader("R-Billing", "", onProfile)
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
             Spacer(Modifier.height(10.dp))
             Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(23.dp), colors = CardDefaults.cardColors(containerColor = Color.Transparent)) {
