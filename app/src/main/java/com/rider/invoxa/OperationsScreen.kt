@@ -1,6 +1,9 @@
 package com.rider.invoxa
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
@@ -14,7 +17,11 @@ import java.util.Date
 import java.util.Locale
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.rider.invoxa.data.*
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -55,15 +62,37 @@ internal fun OperationsScreen(
     val operationsScrollState = rememberScrollState()
     LaunchedEffect(initialTab) { tab = initialTab; operationsScrollState.scrollTo(0) }
     LaunchedEffect(tab) { operationsScrollState.scrollTo(0) }
-    Column(Modifier.fillMaxSize().verticalScroll(operationsScrollState)) {
-        Text("Business Operations", style = MaterialTheme.typography.titleLarge)
-        Column(Modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxSize().verticalScroll(operationsScrollState).padding(16.dp)) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF121E3B))
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Text("Business Operations", color = Color(0xFFF5F7FF), fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                Text("Suppliers • Purchases • Expenses • Reports", color = Color(0xFFA5B4D0), style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf(listOf("Suppliers", "Purchases", "Expenses"), listOf("Quotes", "Challans", "Reports")).forEach { group ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    group.forEach { t -> TextButton(onClick = { tab = t }) { Text(if (tab == t) "• $t" else t) } }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    group.forEach { t ->
+                        Box(
+                            Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                                .background(if (tab == t) Color(0xFF263D70) else Color(0xFF121E3B))
+                                .clickable { tab = t }
+                                .padding(horizontal = 5.dp, vertical = 11.dp),
+                            contentAlignment = androidx.compose.ui.Alignment.Center
+                        ) {
+                            Text(t, color = if (tab == t) Color.White else Color(0xFFA5B4D0),
+                                fontSize = 12.sp, fontWeight = if (tab == t) FontWeight.Bold else FontWeight.Medium)
+                        }
+                    }
                 }
             }
         }
+        Spacer(Modifier.height(12.dp))
         when (tab) {
             "Suppliers" -> {
                 OutlinedTextField(supplierName, { supplierName = it }, label = { Text("Supplier name") }, modifier = Modifier.fillMaxWidth())
