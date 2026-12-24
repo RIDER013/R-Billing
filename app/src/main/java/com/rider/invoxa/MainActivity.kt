@@ -854,15 +854,25 @@ private fun InvoiceEditor(
                                 OutlinedTextField(item.price, { v -> items = items.toMutableList().also { it[index] = item.copy(price = v) } },
                                     label = { Text("Price ₹") }, modifier = Modifier.weight(1f), singleLine = true)
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    TextButton(onClick = {
-                                        val q = (item.quantity.toDoubleOrNull() ?: 1.0) - 1.0
-                                        if (q > 0) items = items.toMutableList().also { it[index] = item.copy(quantity = q.toString()) }
-                                    }) { Text("−", color = MaterialTheme.colorScheme.onSurface, fontSize = 22.sp) }
+                                    Box(
+                                        Modifier.size(36.dp).clip(RoundedCornerShape(50)).background(invoiceCardBrush)
+                                            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(50))
+                                            .clickable {
+                                                val q = (item.quantity.toDoubleOrNull() ?: 1.0) - 1.0
+                                                if (q > 0) items = items.toMutableList().also { it[index] = item.copy(quantity = q.toString()) }
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) { Text("−", color = MaterialTheme.colorScheme.onSurface, fontSize = 22.sp) }
                                     Text(item.quantity, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
-                                    TextButton(onClick = {
-                                        val q = (item.quantity.toDoubleOrNull() ?: 0.0) + 1.0
-                                        items = items.toMutableList().also { it[index] = item.copy(quantity = q.toString()) }
-                                    }) { Text("+", color = MaterialTheme.colorScheme.onSurface, fontSize = 22.sp) }
+                                    Box(
+                                        Modifier.size(36.dp).clip(RoundedCornerShape(50)).background(invoiceCardBrush)
+                                            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(50))
+                                            .clickable {
+                                                val q = (item.quantity.toDoubleOrNull() ?: 0.0) + 1.0
+                                                items = items.toMutableList().also { it[index] = item.copy(quantity = q.toString()) }
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) { Text("+", color = MaterialTheme.colorScheme.onSurface, fontSize = 22.sp) }
                                 }
                             }
                             if (items.size > 1) TextButton(onClick = { items = items.toMutableList().also { it.removeAt(index) } }) {
