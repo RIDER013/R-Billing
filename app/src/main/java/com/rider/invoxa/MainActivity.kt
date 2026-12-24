@@ -1125,47 +1125,45 @@ private fun CloudAccountScreen(context: Context, db: AppDatabase, isFirstLaunch:
                 }
             } else {
                 val uid = currentUser!!.uid
-                Text(currentUser?.displayName?.takeIf { it.isNotBlank() } ?: "Google account")
-                Text(currentUser?.email.orEmpty())
-                Button(enabled = !busy, onClick = {
-                    busy = true
-                    conflict = false
-                    scope.launch {
-                        try {
-                            val localPayload = createBackup(context, db)
-                            val localHash = cloudPayloadHash(localPayload)
-                            val doc = firestore.collection("users").document(uid).collection("backups").document("latest").get().await()
-                            val remotePayload = doc.getString("payload")
-                            if (remotePayload.isNullOrBlank()) {
-                                uploadLocal(uid, localPayload, expectedRemoteHash = "")
-                                status = "First cloud sync complete: this device was uploaded."
-                            } else {
-                                val remoteHash = doc.getString("sha256") ?: cloudPayloadHash(remotePayload)
-                                val baseline = context.getSharedPreferences("cloud_sync", 0).getString("last_hash_$uid", "").orEmpty()
-                                when {
-                                    localHash == remoteHash -> {
-                                        context.getSharedPreferences("cloud_sync", 0).edit().putString("last_hash_$uid", localHash).apply()
-                                        status = "Already in sync. No records changed."
-                                    }
-                                    baseline.isNotBlank() && localHash == baseline -> {
-                                        restoreRemote(uid, remotePayload, remoteHash)
-                                        status = "Cloud changes downloaded and restored to this device."
-                                    }
-                                    baseline.isNotBlank() && remoteHash == baseline -> {
-                                        uploadLocal(uid, localPayload, expectedRemoteHash = remoteHash)
-                                        status = "This device's changes uploaded to cloud."
-                                    }
-                                    else -> {
-                                        conflict = true
-                                        status = "Sync conflict: both this device and cloud have changed. Choose which complete snapshot to keep."
-                                    }
-                                }
-                            }
-                        } catch (e: Exception) {
-                            status = e.localizedMessage ?: "Cloud sync failed."
-                        } finally { busy = false }
+                val profilePhotoUrl = currentUser?.photoUrl?.toString().orEmpty()
+                val profileBitmap = androidx.compose.runtime.produceState<android.graphics.Bitmap?>(initialValue = null, profilePhotoUrl) {
+                    value = if (profilePhotoUrl.isBlank()) null else runCatching {
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            java.net.URL(profilePhotoUrl).openStream().use(android.graphics.BitmapFactory::decodeStream)
+                        }
+                    }.getOrNull()
+                }.value
+                androidx.compose.foundation.layout.Column(
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 20.dp),
+                    horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
+                ) {
+                    if (profileBitmap != null) {
+                        androidx.compose.foundation.Image(
+                            bitmap = profileBitmap.asImageBitmap(),
+                            contentDescription = "Profile photo",
+                            modifier = Modifier.size(76.dp).clip(androidx.compose.foundation.shape.CircleShape),
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                        )
+                    } else {
+                        androidx.compose.foundation.layout.Box(
+                            modifier = Modifier.size(76.dp)
+                                .clip(androidx.compose.foundation.shape.CircleShape)
+                                .background(MaterialTheme.colorScheme.primary),
+                            contentAlignment = androidx.compose.ui.Alignment.Center
+                        ) {
+                            androidx.compose.material3.Icon(
+                                imageVector = androidx.compose.material.icons.Icons.Default.Person,
+                                contentDescription = "Profile",
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(42.dp)
+                            )
+                        }
                     }
-                }, modifier = Modifier.fillMaxWidth()) { Text("Sync now") }
+                    Spacer(Modifier.height(18.dp))
+                    Text(currentUser?.displayName?.takeIf { it.isNotBlank() } ?: "Google account")
+                    Spacer(Modifier.height(6.dp))
+                    Text(currentUser?.email.orEmpty())
+                }
                 if (conflict) {
                     Text("Conflict choice", style = MaterialTheme.typography.titleMedium)
                     OutlinedButton(enabled = !busy, onClick = {
@@ -1198,21 +1196,6 @@ private fun CloudAccountScreen(context: Context, db: AppDatabase, isFirstLaunch:
                         }
                     }, modifier = Modifier.fillMaxWidth()) { Text("Keep cloud (restore to this device)") }
                 }
-                OutlinedButton(enabled = !busy, onClick = {
-                    busy = true
-                    scope.launch {
-                        try {
-                            val payload = createBackup(context, db)
-                            val latest = firestore.collection("users").document(uid).collection("backups").document("latest").get().await()
-                            val latestPayload = latest.getString("payload")
-                            val expectedHash = if (latestPayload.isNullOrBlank()) "" else latest.getString("sha256") ?: cloudPayloadHash(latestPayload)
-                            uploadLocal(uid, payload, expectedRemoteHash = expectedHash)
-                            conflict = false
-                            status = "Cloud snapshot uploaded."
-                        } catch (e: Exception) { status = e.localizedMessage ?: "Cloud upload failed." }
-                        finally { busy = false }
-                    }
-                }, modifier = Modifier.fillMaxWidth()) { Text("Upload this device") }
                 OutlinedButton(enabled = !busy, onClick = {
                     busy = true
                     scope.launch {
