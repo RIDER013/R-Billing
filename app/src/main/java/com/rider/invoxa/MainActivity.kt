@@ -907,7 +907,13 @@ private fun InvoiceEditor(
                             .padding(vertical = 12.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(label, color = if (active && dayMode) Color.White else MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        Text(
+                            label,
+                            color = if (active) {
+                                if (dayMode) Color.White else Color(0xFF111114)
+                            } else MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.SemiBold, fontSize = 14.sp
+                        )
                     }
                 }
             }
