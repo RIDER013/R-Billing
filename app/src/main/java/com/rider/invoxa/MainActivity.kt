@@ -271,32 +271,66 @@ private fun BillingApp(db: AppDatabase) {
             when (Screen.valueOf(screen)) {
                 Screen.HOME -> {
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                    Text("Offline billing workspace")
-                    Spacer(Modifier.height(10.dp))
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(14.dp)) {
-                            Text("Customers: ${customers.size}     Invoices: $count")
-                            Text("Total billed: ${rupees(billed)}")
-                            Text("Received: ${rupees(paid)}")
-                            Text("Outstanding: ${rupees(outstanding)}", style = MaterialTheme.typography.titleMedium)
+                        Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge, colors = CardDefaults.cardColors(containerColor = Color(0xFF123FC0))) {
+                            Column(Modifier.padding(20.dp)) {
+                                Text("TOTAL INVOICES", color = Color(0xFFDAE7FF), style = MaterialTheme.typography.labelLarge)
+                                Text("$count", color = Color.White, style = MaterialTheme.typography.displayLarge)
+                                Text("Offline billing workspace", color = Color(0xFFB9D6FF))
+                            }
                         }
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    Button(onClick = { screen = Screen.CUSTOMERS.name }, modifier = Modifier.fillMaxWidth()) { Text("Customers") }
-                    Button(onClick = { invoiceReturnScreen = Screen.HOME.name; invoiceToEdit = null; invoiceDraft = null; duplicateItems = emptyList(); screen = Screen.INVOICE_FORM.name }, modifier = Modifier.fillMaxWidth()) { Text("Create invoice") }
-                    Button(onClick = { screen = Screen.INVOICES.name }, modifier = Modifier.fillMaxWidth()) { Text("Invoice history") }
-                    Button(onClick = { screen = Screen.INVENTORY.name }, modifier = Modifier.fillMaxWidth()) { Text("Inventory ($lowStockCount low stock)") }
-                    Button(onClick = { screen = Screen.OPERATIONS.name }, modifier = Modifier.fillMaxWidth()) { Text("Business Operations") }
-                    OutlinedButton(onClick = { screen = Screen.ASSISTANT.name }, modifier = Modifier.fillMaxWidth()) { Text("RIDER Smart Assistant") }
-                    OutlinedButton(onClick = { screen = Screen.BUSINESS.name }, modifier = Modifier.fillMaxWidth()) { Text("Business profile") }
-                    OutlinedButton(onClick = { screen = Screen.CLOUD.name }, modifier = Modifier.fillMaxWidth()) { Text("Cloud account & backup") }
-                    OutlinedButton(onClick = {
-                        scope.launch {
-                            runCatching { backupPayload = createBackup(context, db); exportLauncher.launch("r-billing-backup.json") }
-                                .onFailure { Toast.makeText(context, "Backup failed: ${it.message}", Toast.LENGTH_LONG).show() }
+                        Spacer(Modifier.height(12.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Card(Modifier.weight(1f), colors = CardDefaults.cardColors(containerColor = Color(0xFF172343))) {
+                                Column(Modifier.padding(14.dp)) {
+                                    Text("Customers", color = Color(0xFFB9C7E8))
+                                    Text("${customers.size}", color = Color.White, style = MaterialTheme.typography.headlineMedium)
+                                }
+                            }
+                            Card(Modifier.weight(1f), colors = CardDefaults.cardColors(containerColor = Color(0xFF172343))) {
+                                Column(Modifier.padding(14.dp)) {
+                                    Text("Invoices", color = Color(0xFFB9C7E8))
+                                    Text("$count", color = Color.White, style = MaterialTheme.typography.headlineMedium)
+                                }
+                            }
                         }
-                    }, modifier = Modifier.fillMaxWidth()) { Text("Export backup") }
-                    OutlinedButton(onClick = { importLauncher.launch(arrayOf("application/json", "text/*")) }, modifier = Modifier.fillMaxWidth()) { Text("Restore backup") }
+                        Spacer(Modifier.height(10.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Card(Modifier.weight(1f), colors = CardDefaults.cardColors(containerColor = Color(0xFF172343))) {
+                                Column(Modifier.padding(14.dp)) {
+                                    Text("Total Billed", color = Color(0xFFB9C7E8))
+                                    Text(rupees(billed), color = Color(0xFF38D99A), style = MaterialTheme.typography.titleLarge)
+                                }
+                            }
+                            Card(Modifier.weight(1f), colors = CardDefaults.cardColors(containerColor = Color(0xFF172343))) {
+                                Column(Modifier.padding(14.dp)) {
+                                    Text("Received", color = Color(0xFFB9C7E8))
+                                    Text(rupees(paid), color = Color(0xFFFFC247), style = MaterialTheme.typography.titleLarge)
+                                }
+                            }
+                        }
+                        Card(Modifier.fillMaxWidth().padding(top = 14.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF141F40))) {
+                            Column(Modifier.padding(12.dp)) {
+                                Text("QUICK ACTIONS", color = Color.White, style = MaterialTheme.typography.titleLarge)
+                                Spacer(Modifier.height(8.dp))
+                                Button(onClick = { customerToEdit = null; screen = Screen.CUSTOMER_FORM.name }, modifier = Modifier.fillMaxWidth()) { Text("＋  Add Customer") }
+                                Button(onClick = { invoiceReturnScreen = Screen.HOME.name; invoiceToEdit = null; invoiceDraft = null; duplicateItems = emptyList(); screen = Screen.INVOICE_FORM.name }, modifier = Modifier.fillMaxWidth()) { Text("▤  Create Invoice") }
+                                Button(onClick = { screen = Screen.INVOICES.name }, modifier = Modifier.fillMaxWidth()) { Text("◷  Invoice History") }
+                                Button(onClick = { screen = Screen.INVENTORY.name }, modifier = Modifier.fillMaxWidth()) { Text("◇  Inventory ($lowStockCount low stock)") }
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        OutlinedButton(onClick = { screen = Screen.OPERATIONS.name }, modifier = Modifier.fillMaxWidth()) { Text("💼  Business Operations") }
+                        OutlinedButton(onClick = { screen = Screen.ASSISTANT.name }, modifier = Modifier.fillMaxWidth()) { Text("🤖  RIDER Smart Assistant") }
+                        OutlinedButton(onClick = { screen = Screen.BUSINESS.name }, modifier = Modifier.fillMaxWidth()) { Text("Business Profile") }
+                        OutlinedButton(onClick = { screen = Screen.CLOUD.name }, modifier = Modifier.fillMaxWidth()) { Text("☁  Cloud Account & Backup") }
+                        OutlinedButton(onClick = {
+                            scope.launch {
+                                runCatching { backupPayload = createBackup(context, db); exportLauncher.launch("r-billing-backup.json") }
+                                    .onFailure { Toast.makeText(context, "Backup failed: ${it.message}", Toast.LENGTH_LONG).show() }
+                            }
+                        }, modifier = Modifier.fillMaxWidth()) { Text("⬇  Export Backup") }
+                        OutlinedButton(onClick = { importLauncher.launch(arrayOf("application/json", "text/*")) }, modifier = Modifier.fillMaxWidth()) { Text("⟲  Restore Backup") }
+                        Text("R-Billing  •  Built with ♥ by RIDER", color = Color(0xFF69AFFF), modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     }
                 }
                 Screen.CLOUD -> CloudAccountScreen(
