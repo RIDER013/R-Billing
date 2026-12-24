@@ -733,13 +733,16 @@ private fun InvoiceEditor(
         taxValid && tax >= 0L && discount != null && computedTotal != null && computedTotal >= 0L &&
         (existing == null || existing.id == 0L || computedTotal >= existing.paidPaise) &&
         (dueText.isBlank() || parseDate(dueText) != null)
-    Column(Modifier.fillMaxSize().background(Color(0xFF080F22)).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 18.dp)) {
+    Column(Modifier.fillMaxSize().background(Color(0xFF080F22)).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 15.dp)) {
         Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onCancel) { Text("‹", fontSize = 25.sp) }
-            Text(if (existing == null || existing.id == 0L) "New invoice" else "Edit invoice",
-                color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+            Column {
+                Text(if (existing == null || existing.id == 0L) "New invoice" else "Edit invoice", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                Text("Create a clear, professional bill", color = Color(0xFFA5B4D0), fontSize = 10.sp)
+            }
         }
-        Card(Modifier.fillMaxWidth().padding(top = 8.dp), shape = RoundedCornerShape(16.dp),
+        Text("CUSTOMER", color = Color(0xFFA5B4D0), fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 9.dp, bottom = 2.dp))
+        Card(Modifier.fillMaxWidth().padding(top = 5.dp), shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = Color(0xFF121E3B))) {
             Row(Modifier.fillMaxWidth().clickable { menu = true }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF1B2A4C)), contentAlignment = Alignment.Center) {
@@ -756,8 +759,9 @@ private fun InvoiceEditor(
             DropdownMenuItem(text = { Text("Walk-in customer") }, onClick = { customerId = null; menu = false })
             customers.forEach { c -> DropdownMenuItem(text = { Text(c.name) }, onClick = { customerId = c.id; menu = false }) }
         }
-        Card(Modifier.fillMaxWidth().padding(top = 12.dp), shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF121E3B))) {
+        Text("ITEMS", color = Color(0xFFA5B4D0), fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 15.dp, bottom = 2.dp))
+        Card(Modifier.fillMaxWidth().padding(top = 5.dp), shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF121E3B)), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF1B2A4C))) {
             Column(Modifier.padding(12.dp)) {
                 items.forEachIndexed { index, item ->
                     if (index > 0) Divider(color = Color(0xFF1B2A4C))
