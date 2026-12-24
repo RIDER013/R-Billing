@@ -111,7 +111,7 @@ private fun RbMetric(icon: String, label: String, value: String, accent: Color, 
 }
 
 @Composable
-private fun ColumnScope.RbHeroStat(label: String, amount: String, accent: Color) {
+private fun RowScope.RbHeroStat(label: String, amount: String, accent: Color) {
     Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Color(0x263B65B8)).padding(8.dp)) {
         Text(amount, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         Text(label, color = accent, fontSize = 9.sp)
