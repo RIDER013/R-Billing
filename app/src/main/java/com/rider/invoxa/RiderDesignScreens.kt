@@ -532,13 +532,21 @@ fun RiderDesignMoreScreen(
             tiles.chunked(3).forEach { row ->
                 Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     row.forEach { tile ->
-                        RbCard(Modifier.weight(1f).height(104.dp).clickable { onNavigate(tile.third) }) {
-                            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
-                                    RbAssetIcon(tile.first, MaterialTheme.colorScheme.primary, 22.dp)
-                                }
-                                Text(tile.second, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, modifier = Modifier.padding(top = 9.dp))
-                            }
+                        Column(
+                            Modifier.weight(1f).height(108.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color.Transparent)
+                                .border(1.2.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(14.dp))
+                                .clickable { onNavigate(tile.third) },
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            RbAssetIcon(tile.first, MaterialTheme.colorScheme.onSurface, 29.dp)
+                            Text(
+                                tile.second, color = MaterialTheme.colorScheme.onSurface,
+                                fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
+                                modifier = Modifier.padding(top = 12.dp)
+                            )
                         }
                     }
                 }
