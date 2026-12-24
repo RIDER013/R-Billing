@@ -25,10 +25,10 @@ function safeEqual(a, b) {
   return out === 0;
 }
 async function requireUser(request, env) {
-  const projectId = env.FIREBASE_PROJECT_ID;
-  if (!projectId || projectId.startsWith("REPLACE_WITH_")) throw new Error("Worker FIREBASE_PROJECT_ID is not configured");
   const token = request.headers.get("Authorization")?.replace(/^Bearer\s+/i, "");
   if (!token) throw new Error("Missing Firebase ID token");
+  const projectId = env.FIREBASE_PROJECT_ID;
+  if (!projectId || projectId.startsWith("REPLACE_WITH_")) throw new Error("Worker FIREBASE_PROJECT_ID is not configured");
   const { payload } = await jwtVerify(token, FIREBASE_KEYS, {
     issuer: `https://securetoken.google.com/${projectId}`,
     audience: projectId
