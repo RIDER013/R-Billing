@@ -297,7 +297,8 @@ private fun BillingApp(db: AppDatabase) {
                         onMore = { screen = Screen.MORE.name },
                         onPayment = { screen = Screen.INVOICES.name },
                         onItems = { screen = Screen.INVENTORY.name },
-                        onInvoiceClick = { paymentHistoryInvoice = it }
+                        onInvoiceClick = { paymentHistoryInvoice = it },
+                        onProfile = { screen = Screen.CLOUD.name }
                     )
                 }
                 Screen.INVOICES -> {
@@ -997,6 +998,39 @@ private fun CloudAccountScreen(context: Context, db: AppDatabase, onBack: () -> 
     val auth = remember { com.google.firebase.auth.FirebaseAuth.getInstance() }
     val firestore = remember { com.google.firebase.firestore.FirebaseFirestore.getInstance() }
     val scope = rememberCoroutineScope()
+    val googleClientId = BuildConfig.GOOGLE_WEB_CLIENT_ID
+    val googleSignInClient = remember(googleClientId) {
+        com.google.android.gms.auth.api.signin.GoogleSignIn.getClient(
+            context,
+            com.google.android.gms.auth.api.signin.GoogleSignInOptions.Builder(
+                com.google.android.gms.auth.api.signin.GoogleSignInOptions.DEFAULT_SIGN_IN
+            ).requestIdToken(googleClientId).requestEmail().build()
+        )
+    }
+    val googleSignInLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            try {
+                val account = com.google.android.gms.auth.api.signin.GoogleSignIn
+                    .getSignedInAccountFromIntent(result.data)
+                    .getResult(com.google.android.gms.common.api.ApiException::class.java)
+                val credential = com.google.firebase.auth.GoogleAuthProvider.getCredential(account.idToken, null)
+                busy = true
+                auth.signInWithCredential(credential).addOnCompleteListener { task ->
+                    busy = false
+                    if (task.isSuccessful) {
+                        currentUser = auth.currentUser
+                        conflict = false
+                        status = "Google account connected. Cloud sync queued."
+                        SyncScheduler.requestNow(context)
+                    } else status = task.exception?.localizedMessage ?: "Google sign-in failed."
+                }
+            } catch (error: Exception) {
+                status = error.localizedMessage ?: "Google sign-in was cancelled or failed."
+            }
+        } else {
+            status = "Google sign-in cancelled."
+        }
+    }
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     var currentUser by remember { mutableStateOf(auth.currentUser) }
@@ -1049,6 +1083,14 @@ private fun CloudAccountScreen(context: Context, db: AppDatabase, onBack: () -> 
         Text("Sync compares this device with your cloud snapshot. If both sides changed since the last sync, it stops and asks you to choose, instead of silently overwriting billing records.")
         Spacer(Modifier.height(12.dp))
         if (currentUser == null) {
+            Button(
+                enabled = !busy && googleClientId.isNotBlank(),
+                onClick = { googleSignInLauncher.launch(googleSignInClient.signInIntent) },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Continue with Google") }
+            if (googleClientId.isBlank()) {
+                Text("Google sign-in setup is pending: add the Firebase Web OAuth client ID to the GOOGLE_WEB_CLIENT_ID GitHub Actions secret.", color = MaterialTheme.colorScheme.error)
+            }
             OutlinedTextField(email, { email = it }, label = { Text("Email") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             OutlinedTextField(password, { password = it }, label = { Text("Password") }, modifier = Modifier.fillMaxWidth(), singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password))
             Button(enabled = !busy && email.isNotBlank() && password.length >= 6, onClick = {
