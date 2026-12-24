@@ -6,6 +6,7 @@ on:
       - ui/day-night-reference-conversion
     paths:
       - .github/workflows/ui-compile-check.yml
+      - app/src/main/**
   workflow_dispatch:
 
 permissions:
