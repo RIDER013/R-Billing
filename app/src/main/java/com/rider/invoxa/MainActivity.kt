@@ -469,6 +469,15 @@ private fun BillingApp(db: AppDatabase) {
                                 }
                                 Spacer(Modifier.height(10.dp))
                             }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(Modifier.weight(1f), onClick = {
+                                    scope.launch {
+                                        runCatching { backupPayload = createBackup(context, db); exportLauncher.launch("r-billing-backup.json") }
+                                            .onFailure { Toast.makeText(context, "Backup failed: " + it.message, Toast.LENGTH_LONG).show() }
+                                    }
+                                }) { Text("Export backup") }
+                                OutlinedButton(Modifier.weight(1f), onClick = { importLauncher.launch(arrayOf("application/json", "text/*")) }) { Text("Restore backup") }
+                            }
                         }
                         RiderBottomDock(Screen.MORE, onNavigate = { screen = it.name }, onCreate = {
                             invoiceReturnScreen = Screen.MORE.name; invoiceToEdit = null; invoiceDraft = null; duplicateItems = emptyList(); screen = Screen.INVOICE_FORM.name
@@ -525,7 +534,7 @@ private fun BillingApp(db: AppDatabase) {
                 }
                 Screen.INVENTORY -> {
                     InventoryScreen(products = products, salesSummary = productSales, lowStockCount = lowStockCount,
-                        onAdd = { productToEdit = null; screen = Screen.PRODUCT_FORM.name }, onEdit = { productToEdit = it.id },
+                        onAdd = { productToEdit = null; screen = Screen.PRODUCT_FORM.name }, onEdit = { productToEdit = it.id; screen = Screen.PRODUCT_FORM.name },
                         onDelete = { product ->
                             scope.launch {
                                 runCatching {
@@ -848,7 +857,7 @@ private fun InvoiceEditor(
             colors = CardDefaults.cardColors(containerColor = Color(0xFF121E3B))) {
             Column(Modifier.padding(12.dp)) {
                 items.forEachIndexed { index, item ->
-                    if (index > 0) HorizontalDivider(color = Color(0xFF1B2A4C))
+                    if (index > 0) Divider(color = Color(0xFF1B2A4C))
                     Column(Modifier.padding(vertical = 7.dp)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text(item.description.ifBlank { "Item " + (index + 1) }, color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
@@ -905,7 +914,7 @@ private fun InvoiceEditor(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("Discount", color = Color(0xFFA5B4D0)); Text(rupees((discount ?: 0L).coerceAtLeast(0L)), color = Color.White)
                 }
-                HorizontalDivider(Modifier.padding(vertical = 9.dp), color = Color(0xFF1B2A4C))
+                Divider(Modifier.padding(vertical = 9.dp), color = Color(0xFF1B2A4C))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     Column {
                         Text("Total", color = Color(0xFFA5B4D0), fontSize = 12.sp)
