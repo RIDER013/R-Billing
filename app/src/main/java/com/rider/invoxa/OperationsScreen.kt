@@ -32,7 +32,7 @@ private fun shareOperationText(context: Context, title: String, body: String) {
 internal fun OperationsScreen(
     suppliers: List<Supplier>, purchases: List<PurchaseInvoice>, expenses: List<Expense>,
     quotations: List<Quotation>, challans: List<DeliveryChallan>, invoices: List<Invoice>, customers: List<Customer>, products: List<Product>,
-    onBack: () -> Unit, onAddSupplier: (Supplier) -> Unit, onUpdateSupplier: (Supplier) -> Unit, onDeleteSupplier: (Supplier) -> Unit,
+    initialTab: String = "Suppliers", onBack: () -> Unit, onAddSupplier: (Supplier) -> Unit, onUpdateSupplier: (Supplier) -> Unit, onDeleteSupplier: (Supplier) -> Unit,
     onAddExpense: (Expense) -> Unit, onUpdateExpense: (Expense) -> Unit, onDeleteExpense: (Expense) -> Unit,
     onDeletePurchase: (PurchaseInvoice) -> Unit, onDeleteQuotation: (Quotation) -> Unit, onDeleteChallan: (DeliveryChallan) -> Unit,
     onAddPurchase: (PurchaseInvoice, List<PurchaseItem>) -> Unit,
@@ -45,7 +45,7 @@ internal fun OperationsScreen(
     onUpdateQuotation: (Quotation, List<QuotationItem>) -> Unit,
     onUpdateChallan: (DeliveryChallan, List<DeliveryChallanItem>) -> Unit
 ) {
-    var tab by remember { mutableStateOf("Suppliers") }
+    var tab by rememberSaveable { mutableStateOf(initialTab) }
     var supplierEditId by remember { mutableStateOf<Long?>(null) }; var supplierName by remember { mutableStateOf("") }; var supplierPhone by remember { mutableStateOf("") }; var supplierEmail by remember { mutableStateOf("") }; var supplierAddress by remember { mutableStateOf("") }; var supplierGstin by remember { mutableStateOf("") }
     val context = LocalContext.current
     var expenseEditId by remember { mutableStateOf<Long?>(null) }; var expenseName by remember { mutableStateOf("") }; var expenseCategory by remember { mutableStateOf("General") }; var expenseAmount by remember { mutableStateOf("") }; var expenseDate by remember { mutableStateOf(SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())) }; var expensePaymentMethod by remember { mutableStateOf("Cash") }; var expenseNote by remember { mutableStateOf("") }
@@ -53,6 +53,7 @@ internal fun OperationsScreen(
     var quoteEditId by remember { mutableStateOf<Long?>(null) }; var quoteNo by remember { mutableStateOf("QT-${System.currentTimeMillis()}") }; var quoteCustomerId by remember { mutableStateOf<Long?>(null) }; var quoteLines by remember { mutableStateOf(listOf(OperationLineDraft())) }; var quoteTax by remember { mutableStateOf("0") }; var quoteDiscount by remember { mutableStateOf("0") }; var quoteNotes by remember { mutableStateOf("") }; var quoteValidUntil by remember { mutableStateOf("") }
     var challanEditId by remember { mutableStateOf<Long?>(null) }; var challanNo by remember { mutableStateOf("DC-${System.currentTimeMillis()}") }; var challanCustomerId by remember { mutableStateOf<Long?>(null) }; var challanReference by remember { mutableStateOf("") }; var challanNotes by remember { mutableStateOf("") }; var challanLines by remember { mutableStateOf(listOf(OperationLineDraft())) }; var reportFrom by remember { mutableStateOf("") }; var reportTo by remember { mutableStateOf("") }
     val operationsScrollState = rememberScrollState()
+    LaunchedEffect(initialTab) { tab = initialTab; operationsScrollState.scrollTo(0) }
     LaunchedEffect(tab) { operationsScrollState.scrollTo(0) }
     Column(Modifier.fillMaxSize().verticalScroll(operationsScrollState)) {
         Text("Business Operations", style = MaterialTheme.typography.titleLarge)
