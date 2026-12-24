@@ -50,6 +50,7 @@ import com.rider.invoxa.data.*
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -227,6 +228,8 @@ private fun BillingApp(db: AppDatabase) {
     var nightMode by remember { mutableStateOf(appearancePrefs.getBoolean("night_mode", true)) }
     LaunchedEffect(nightMode) { appearancePrefs.edit().putBoolean("night_mode", nightMode).apply() }
     var screen by rememberSaveable { mutableStateOf(if (com.google.firebase.auth.FirebaseAuth.getInstance().currentUser != null || entryPrefs.getBoolean("choice_made", false)) Screen.HOME.name else Screen.WELCOME.name) }
+    var showRoyalSplash by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) { delay(1900); showRoyalSplash = false }
     var operationsTab by rememberSaveable { mutableStateOf("Suppliers") }
     var customerToEdit by rememberSaveable { mutableStateOf<Long?>(null) }
     var invoiceToEdit by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -324,7 +327,9 @@ private fun BillingApp(db: AppDatabase) {
     )
     MaterialTheme(colorScheme = appColorScheme, typography = rbTypography) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            when (Screen.valueOf(screen)) {
+            if (showRoyalSplash) {
+                RiderRoyalSplashScreen()
+            } else when (Screen.valueOf(screen)) {
                 Screen.WELCOME -> CloudAccountScreen(
                     context = context, db = db, isFirstLaunch = true,
                     onBack = { entryPrefs.edit().putBoolean("choice_made", true).apply(); screen = Screen.HOME.name },
