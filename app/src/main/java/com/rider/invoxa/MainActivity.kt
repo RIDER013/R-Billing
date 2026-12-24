@@ -1202,7 +1202,10 @@ private fun CloudAccountScreen(context: Context, db: AppDatabase, onBack: () -> 
                     scope.launch {
                         try {
                             val payload = createBackup(context, db)
-                            uploadLocal(uid, payload)
+                            val latest = firestore.collection("users").document(uid).collection("backups").document("latest").get().await()
+                            val latestPayload = latest.getString("payload")
+                            val expectedHash = if (latestPayload.isNullOrBlank()) "" else latest.getString("sha256") ?: cloudPayloadHash(latestPayload)
+                            uploadLocal(uid, payload, expectedRemoteHash = expectedHash)
                             conflict = false
                             status = "Conflict resolved: this device's records are now the cloud snapshot."
                         } catch (e: Exception) { status = e.localizedMessage ?: "Upload failed." }
@@ -1229,7 +1232,10 @@ private fun CloudAccountScreen(context: Context, db: AppDatabase, onBack: () -> 
                 scope.launch {
                     try {
                         val payload = createBackup(context, db)
-                        uploadLocal(uid, payload)
+                        val latest = firestore.collection("users").document(uid).collection("backups").document("latest").get().await()
+                        val latestPayload = latest.getString("payload")
+                        val expectedHash = if (latestPayload.isNullOrBlank()) "" else latest.getString("sha256") ?: cloudPayloadHash(latestPayload)
+                        uploadLocal(uid, payload, expectedRemoteHash = expectedHash)
                         conflict = false
                         status = "Cloud snapshot uploaded."
                     } catch (e: Exception) { status = e.localizedMessage ?: "Cloud upload failed." }
