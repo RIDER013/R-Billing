@@ -1,0 +1,90 @@
+name: Import R-Billing design reference assets
+
+on:
+  push:
+    branches:
+      - ui/day-night-reference-conversion
+    paths:
+      - .github/workflows/import-rbilling-design-assets.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: rbilling-design-assets-import
+  cancel-in-progress: false
+
+jobs:
+  import-original-assets:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout design branch
+        uses: actions/checkout@v4
+        with:
+          ref: ui/day-night-reference-conversion
+          fetch-depth: 0
+
+      - name: Download supplied original ZIP
+        run: |
+          python -m pip install --disable-pip-version-check gdown
+          gdown --id 1B4b-mPP0LqeFxYMbmhdR94Nkr3lVC3Qf --output /tmp/R-Billing-UI-Day-Night.zip
+          test -s /tmp/R-Billing-UI-Day-Night.zip
+
+      - name: Verify and import all 15 original PNG assets
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          import shutil
+
+          archive = Path("/tmp/R-Billing-UI-Day-Night.zip")
+          target = Path("app/src/main/res/drawable-nodpi")
+          target.mkdir(parents=True, exist_ok=True)
+          prefix = "R-Billing-Project/"
+          textures = {
+              "assets/images/engraving-day.png": "rb_engraving_day.png",
+              "assets/images/engraving-night.png": "rb_engraving_night.png",
+              "assets/images/engraving-card-day.png": "rb_engraving_card_day.png",
+              "assets/images/engraving-card-night.png": "rb_engraving_card_night.png",
+              "assets/images/brushed-grain.png": "rb_brushed_grain.png",
+          }
+          screens = {
+              "reference/home-day.png": "rb_ref_home_day.png",
+              "reference/home-night.png": "rb_ref_home_night.png",
+              "reference/invoices-day.png": "rb_ref_invoices_day.png",
+              "reference/invoices-night.png": "rb_ref_invoices_night.png",
+              "reference/new-invoice-day.png": "rb_ref_new_invoice_day.png",
+              "reference/new-invoice-night.png": "rb_ref_new_invoice_night.png",
+              "reference/assistant-day.png": "rb_ref_assistant_day.png",
+              "reference/assistant-night.png": "rb_ref_assistant_night.png",
+              "reference/more-day.png": "rb_ref_more_day.png",
+              "reference/more-night.png": "rb_ref_more_night.png",
+          }
+          expected = {prefix + key: name for key, name in {**textures, **screens}.items()}
+          with ZipFile(archive) as z:
+              names = set(z.namelist())
+              missing = sorted(set(expected) - names)
+              if missing:
+                  raise SystemExit("Missing required original PNGs: " + ", ".join(missing))
+              for source, name in expected.items():
+                  data = z.read(source)
+                  if not data.startswith(b"\x89PNG\r\n\x1a\n"):
+                      raise SystemExit(f"Not a PNG: {source}")
+                  out = target / name
+                  out.write_bytes(data)
+                  print(f"Imported {out} ({len(data)} bytes)")
+          print(f"Verified and imported {len(expected)} original PNG resources.")
+          PY
+
+      - name: Commit resources to design branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/src/main/res/drawable-nodpi/rb_*.png
+          if git diff --cached --quiet; then
+            echo "No asset changes to commit."
+            exit 0
+          fi
+          git commit -m "Add original R-Billing texture and reference resources"
+          git push origin HEAD:ui/day-night-reference-conversion
