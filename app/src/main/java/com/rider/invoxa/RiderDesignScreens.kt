@@ -26,16 +26,6 @@ import com.rider.invoxa.data.Customer
 import com.rider.invoxa.data.Invoice
 import com.rider.invoxa.data.Product
 
-private val MaterialTheme.colorScheme.background = Color(0xFF080F22)
-private val MaterialTheme.colorScheme.surface = Color(0xFF121E3B)
-private val MaterialTheme.colorScheme.outlineVariant = Color(0xFF1B2A4C)
-private val MaterialTheme.colorScheme.onSurfaceVariant = Color(0xFFA5B4D0)
-private val MaterialTheme.colorScheme.primary = Color(0xFF258BFF)
-private val MaterialTheme.colorScheme.secondary = Color(0xFF9B5CFF)
-private val Color(0xFF16845B) = Color(0xFF21D995)
-private val Color(0xFFB7791F) = Color(0xFFF5B942)
-private val MaterialTheme.colorScheme.error = Color(0xFFFF647C)
-
 private fun rbMoney(paise: Long): String =
     "₹" + String.format(java.util.Locale("en", "IN"), "%,.0f", paise / 100.0)
 
