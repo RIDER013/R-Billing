@@ -16,15 +16,21 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -34,7 +40,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.room.withTransaction
@@ -279,22 +287,42 @@ private fun BillingApp(db: AppDatabase) {
         }
     }
 
-    val appColorScheme = if (nightMode) lightColorScheme(
-        primary = Color(0xFF202126), secondary = Color(0xFF55565B),
-        background = Color(0xFFD0D1D4), surface = Color(0xFFE4E5E8),
-        onBackground = Color(0xFF141416), onSurface = Color(0xFF141416),
-        surfaceVariant = Color(0xFFCACBD0), onSurfaceVariant = Color(0xFF55565B),
-        outline = Color(0xFF85878D), outlineVariant = Color(0xFFB8BAC0),
-        error = Color(0xFFB42336)
-    ) else darkColorScheme(
-        primary = Color(0xFF258BFF), secondary = Color(0xFF9B5CFF),
-        background = Color(0xFF080F22), surface = Color(0xFF121E3B),
-        onBackground = Color(0xFFF5F7FF), onSurface = Color(0xFFF5F7FF),
-        surfaceVariant = Color(0xFF172544), onSurfaceVariant = Color(0xFFA5B4D0),
-        outline = Color(0xFF26385C), outlineVariant = Color(0xFF1B2A4C),
-        error = Color(0xFFFF647C)
+    val appColorScheme = if (nightMode) darkColorScheme(
+        primary = Color(0xFFE4E5E8), secondary = Color(0xFFB9BBC0),
+        tertiary = Color(0xFF43C293), background = Color(0xFF08080A),
+        surface = Color(0xFF1B1B1F), onBackground = Color(0xFFF1F1F3),
+        onSurface = Color(0xFFF1F1F3), surfaceVariant = Color(0xFF2B2B30),
+        onSurfaceVariant = Color(0xFFA9AAB0), outline = Color(0xFF77787E),
+        outlineVariant = Color(0xFF45464C), error = Color(0xFFE8707F)
+    ) else lightColorScheme(
+        primary = Color(0xFF141416), secondary = Color(0xFF4B4C51),
+        tertiary = Color(0xFF16805A), background = Color(0xFFC6C8CB),
+        surface = Color(0xFFE6E7E9), onBackground = Color(0xFF141416),
+        onSurface = Color(0xFF141416), surfaceVariant = Color(0xFFD2D3D6),
+        onSurfaceVariant = Color(0xFF4B4C51), outline = Color(0xFF85878D),
+        outlineVariant = Color(0xFFB8BAC0), error = Color(0xFFB32D43)
     )
-    MaterialTheme(colorScheme = appColorScheme) {
+    val interFont = FontFamily(Font(R.font.inter_variable, FontWeight.Normal), Font(R.font.inter_variable, FontWeight.Bold))
+    val cinzelFont = FontFamily(Font(R.font.cinzel_variable, FontWeight.Normal), Font(R.font.cinzel_variable, FontWeight.Bold))
+    val spaceGroteskFont = FontFamily(Font(R.font.space_grotesk_variable, FontWeight.Normal), Font(R.font.space_grotesk_variable, FontWeight.Bold))
+    val rbTypography = Typography().copy(
+        displayLarge = TextStyle(fontFamily = spaceGroteskFont),
+        displayMedium = TextStyle(fontFamily = spaceGroteskFont),
+        displaySmall = TextStyle(fontFamily = spaceGroteskFont),
+        headlineLarge = TextStyle(fontFamily = cinzelFont),
+        headlineMedium = TextStyle(fontFamily = cinzelFont),
+        headlineSmall = TextStyle(fontFamily = cinzelFont),
+        titleLarge = TextStyle(fontFamily = cinzelFont),
+        titleMedium = TextStyle(fontFamily = cinzelFont),
+        titleSmall = TextStyle(fontFamily = cinzelFont),
+        bodyLarge = TextStyle(fontFamily = interFont),
+        bodyMedium = TextStyle(fontFamily = interFont),
+        bodySmall = TextStyle(fontFamily = interFont),
+        labelLarge = TextStyle(fontFamily = cinzelFont),
+        labelMedium = TextStyle(fontFamily = cinzelFont),
+        labelSmall = TextStyle(fontFamily = cinzelFont)
+    )
+    MaterialTheme(colorScheme = appColorScheme, typography = rbTypography) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             when (Screen.valueOf(screen)) {
                 Screen.WELCOME -> CloudAccountScreen(
@@ -723,6 +751,12 @@ private fun InvoiceEditor(
     var notes by rememberSaveable(existing?.id) { mutableStateOf(existing?.notes.orEmpty()) }
     var items by remember(existing?.id, initialItems) { mutableStateOf(if (initialItems.isNotEmpty()) initialItems.map { DraftItem(it.description, it.quantity.toString(), (it.unitPricePaise / 100.0).toString(), it.productId) } else listOf(DraftItem())) }
     var scanMessage by remember { mutableStateOf("") }
+    var editingItemIndex by rememberSaveable { mutableStateOf<Int?>(null) }
+    var editingDescription by remember { mutableStateOf("") }
+    var editingPrice by remember { mutableStateOf("") }
+    var editingProductId by remember { mutableStateOf<Long?>(null) }
+    var editingProductMenu by remember { mutableStateOf(false) }
+    var showExtraDetails by rememberSaveable { mutableStateOf(false) }
     val barcodeScanner = rememberLauncherForActivityResult(ScanContract()) { result ->
         val code = result.contents
         if (code != null) {
@@ -756,21 +790,51 @@ private fun InvoiceEditor(
         taxValid && tax >= 0L && discount != null && computedTotal != null && computedTotal >= 0L &&
         (existing == null || existing.id == 0L || computedTotal >= existing.paidPaise) &&
         (dueText.isBlank() || parseDate(dueText) != null)
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(horizontal = 16.dp, vertical = 12.dp)) {
-        Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onCancel) {
-                Text("‹", color = MaterialTheme.colorScheme.onSurface, fontSize = 28.sp)
+    val dayMode = MaterialTheme.colorScheme.background.red > 0.5f
+    val invoiceBackdrop = if (dayMode) Brush.linearGradient(listOf(Color(0xFFB9BBBE), Color(0xFFEDEDEF), Color(0xFFC6C8CB), Color(0xFFF4F4F5))) else Brush.linearGradient(listOf(Color(0xFF050506), Color(0xFF1A1A1E), Color(0xFF08080A), Color(0xFF17171A)))
+    val invoiceCardBrush = if (dayMode) Brush.linearGradient(listOf(Color(0xFFFDFDFD), Color(0xFFD8D9DC), Color(0xFFF5F5F6))) else Brush.linearGradient(listOf(Color(0xFF303035), Color(0xFF0C0C0E), Color(0xFF1E1E22)))
+    Box(Modifier.fillMaxSize().background(invoiceBackdrop)) {
+        Image(
+            painter = painterResource(R.drawable.rb_brushed_grain),
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            modifier = Modifier.fillMaxSize()
+        )
+        Image(
+            painter = painterResource(if (dayMode) R.drawable.rb_engraving_day else R.drawable.rb_engraving_night),
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            modifier = Modifier.align(Alignment.TopCenter).offset(y = (-90).dp).size(520.dp)
+        )
+        Box(Modifier.fillMaxSize().padding(8.dp).border(
+            1.dp, if (dayMode) Color(0x88333338) else Color(0x887F8086), RoundedCornerShape(14.dp)
+        ))
+        Box(Modifier.fillMaxSize().padding(13.dp).border(
+            1.dp, if (dayMode) Color(0x40333338) else Color(0x407F8086), RoundedCornerShape(10.dp)
+        ))
+        Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp)) {
+        Row(Modifier.fillMaxWidth().height(52.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(42.dp).clip(RoundedCornerShape(50)).background(invoiceCardBrush).border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(50)).clickable(onClick = onCancel), contentAlignment = Alignment.Center) {
+                Text("‹", color = MaterialTheme.colorScheme.onSurface, fontSize = 30.sp)
             }
-            Text(if (existing == null || existing.id == 0L) "New invoice" else "Edit invoice",
-                color = MaterialTheme.colorScheme.onSurface, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+            Text(if (existing == null || existing.id == 0L) "NEW INVOICE" else "EDIT INVOICE",
+                color = MaterialTheme.colorScheme.onSurface, fontSize = 20.sp, fontWeight = FontWeight.Black,
+                fontFamily = MaterialTheme.typography.headlineSmall.fontFamily, letterSpacing = 1.8.sp,
+                modifier = Modifier.padding(start = 14.dp))
         }
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
-            Card(Modifier.fillMaxWidth().padding(top = 10.dp), shape = RoundedCornerShape(20.dp),
+            Card(Modifier.fillMaxWidth().padding(top = 16.dp).shadow(8.dp, RoundedCornerShape(14.dp)),
+                shape = RoundedCornerShape(14.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                 Row(Modifier.fillMaxWidth().clickable { menu = true }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.outlineVariant), contentAlignment = Alignment.Center) {
-                        Text("♙", color = MaterialTheme.colorScheme.onSurface, fontSize = 19.sp)
+                    Box(
+                        Modifier.size(40.dp).clip(RoundedCornerShape(50))
+                            .background(if (dayMode) Brush.linearGradient(listOf(Color(0xFF080809), Color(0xFF303035), Color(0xFF09090A))) else invoiceCardBrush)
+                            .border(1.dp, Color(0xFFBFC0C4), RoundedCornerShape(50)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("♙", color = if (dayMode) Color(0xFFF1F1F2) else Color(0xFF111114), fontSize = 21.sp)
                     }
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
                         Text(customers.firstOrNull { it.id == customerId }?.name ?: "Select customer",
@@ -785,57 +849,52 @@ private fun InvoiceEditor(
                 DropdownMenuItem(text = { Text("Walk-in customer") }, onClick = { customerId = null; menu = false })
                 customers.forEach { c -> DropdownMenuItem(text = { Text(c.name) }, onClick = { customerId = c.id; menu = false }) }
             }
-            Card(Modifier.fillMaxWidth().padding(top = 12.dp), shape = RoundedCornerShape(20.dp),
+            Card(Modifier.fillMaxWidth().padding(top = 12.dp).shadow(8.dp, RoundedCornerShape(14.dp)),
+                shape = RoundedCornerShape(14.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                 Column {
                     items.forEachIndexed { index, item ->
                         if (index > 0) Divider(color = MaterialTheme.colorScheme.outlineVariant)
-                        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(item.description.ifBlank { "Item ${index + 1}" }, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
-                                    Text(rupees(money(item.price) ?: 0L), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-                                }
-                                var productMenu by remember(index) { mutableStateOf(false) }
-                                TextButton(onClick = { productMenu = true }) { Text("Choose item", color = Color(0xFF258BFF), fontSize = 12.sp) }
-                                DropdownMenu(productMenu, { productMenu = false }) {
-                                    DropdownMenuItem(text = { Text("Custom item") }, onClick = {
-                                        items = items.toMutableList().also { it[index] = item.copy(productId = null) }; productMenu = false
-                                    })
-                                    products.forEach { product ->
-                                        DropdownMenuItem(text = { Text(product.name + " • " + product.stockQuantity + " " + product.unit) }, onClick = {
-                                            items = items.toMutableList().also { it[index] = item.copy(description = product.name, productId = product.id, price = item.price) }
-                                            productMenu = false
-                                        })
-                                    }
-                                }
+                        Row(
+                            Modifier.fillMaxWidth().clickable {
+                                editingItemIndex = index
+                                editingDescription = item.description
+                                editingPrice = item.price
+                                editingProductId = item.productId
+                            }.padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(item.description.ifBlank { "Item ${index + 1}" }, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
+                                Text(rupees(money(item.price) ?: 0L), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                             }
-                            OutlinedTextField(item.description, { v -> items = items.toMutableList().also { it[index] = item.copy(description = v) } },
-                                label = { Text("Item name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                            Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedTextField(item.price, { v -> items = items.toMutableList().also { it[index] = item.copy(price = v) } },
-                                    label = { Text("Price ₹") }, modifier = Modifier.weight(1f), singleLine = true)
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    TextButton(onClick = {
-                                        val q = (item.quantity.toDoubleOrNull() ?: 1.0) - 1.0
-                                        if (q > 0) items = items.toMutableList().also { it[index] = item.copy(quantity = q.toString()) }
-                                    }) { Text("−", color = MaterialTheme.colorScheme.onSurface, fontSize = 22.sp) }
-                                    Text(item.quantity, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
-                                    TextButton(onClick = {
-                                        val q = (item.quantity.toDoubleOrNull() ?: 0.0) + 1.0
-                                        items = items.toMutableList().also { it[index] = item.copy(quantity = q.toString()) }
-                                    }) { Text("+", color = MaterialTheme.colorScheme.onSurface, fontSize = 22.sp) }
-                                }
-                            }
-                            if (items.size > 1) TextButton(onClick = { items = items.toMutableList().also { it.removeAt(index) } }) {
-                                Text("Remove item", color = Color(0xFFFF8A8A), fontSize = 12.sp)
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Box(
+                                    Modifier.size(36.dp).clip(RoundedCornerShape(50)).background(invoiceCardBrush)
+                                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(50))
+                                        .clickable {
+                                            val q = (item.quantity.toDoubleOrNull() ?: 1.0) - 1.0
+                                            if (q > 0) items = items.toMutableList().also { it[index] = item.copy(quantity = q.toString()) }
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) { Text("−", color = MaterialTheme.colorScheme.onSurface, fontSize = 22.sp) }
+                                Text(item.quantity, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                                Box(
+                                    Modifier.size(36.dp).clip(RoundedCornerShape(50)).background(invoiceCardBrush)
+                                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(50))
+                                        .clickable {
+                                            val q = (item.quantity.toDoubleOrNull() ?: 0.0) + 1.0
+                                            items = items.toMutableList().also { it[index] = item.copy(quantity = q.toString()) }
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) { Text("+", color = MaterialTheme.colorScheme.onSurface, fontSize = 22.sp) }
                             }
                         }
                     }
+                    Divider(color = MaterialTheme.colorScheme.outlineVariant)
                     TextButton(onClick = { items = items + DraftItem() }, modifier = Modifier.fillMaxWidth()) {
-                        Text("+ Add item", color = Color(0xFF258BFF), fontWeight = FontWeight.SemiBold)
+                        Text("+  Item", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -850,32 +909,51 @@ private fun InvoiceEditor(
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("UNPAID" to "Unpaid", "PARTIAL" to "Part", "PAID" to "Paid").forEach { (key, label) ->
                     val active = (existing?.status ?: "UNPAID") == key
-                    Box(Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                        .background(if (active) Color(0xFF258BFF) else MaterialTheme.colorScheme.surfaceVariant).padding(vertical = 10.dp),
-                        contentAlignment = Alignment.Center) {
-                        Text(label, color = if (active) Color.White else MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                    Box(
+                        Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                            .background(
+                                if (active && dayMode) Brush.linearGradient(listOf(Color(0xFF38383C), Color(0xFF080809), Color(0xFF252529)))
+                                else invoiceCardBrush
+                            )
+                            .border(1.dp, if (active) Color(0xFFE5E6E8) else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
+                            .padding(vertical = 12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            label,
+                            color = if (active) {
+                                if (dayMode) Color.White else Color(0xFF111114)
+                            } else MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.SemiBold, fontSize = 14.sp
+                        )
                     }
                 }
             }
-            OutlinedTextField(dueText, { dueText = it }, label = { Text("Due date (yyyy-MM-dd)") },
-                modifier = Modifier.fillMaxWidth().padding(top = 10.dp), singleLine = true)
-            OutlinedTextField(notes, { notes = it }, label = { Text("Invoice notes") },
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp), minLines = 2)
-            OutlinedButton(onClick = { scanMessage = ""; barcodeScanner.launch(ScanOptions().setPrompt("Scan product barcode").setBeepEnabled(false).setOrientationLocked(false)) },
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("Scan barcode / POS item") }
-            if (scanMessage.isNotBlank()) Text(scanMessage, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.padding(8.dp))
+            TextButton(onClick = { showExtraDetails = !showExtraDetails }, modifier = Modifier.fillMaxWidth()) {
+                Text(if (showExtraDetails) "Hide additional details" else "Additional details", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+            }
+            if (showExtraDetails) {
+                OutlinedTextField(dueText, { dueText = it }, label = { Text("Due date (yyyy-MM-dd)") },
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp), singleLine = true)
+                OutlinedTextField(notes, { notes = it }, label = { Text("Invoice notes") },
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp), minLines = 2)
+                OutlinedButton(onClick = { scanMessage = ""; barcodeScanner.launch(ScanOptions().setPrompt("Scan product barcode").setBeepEnabled(false).setOrientationLocked(false)) },
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("Scan barcode / POS item") }
+                if (scanMessage.isNotBlank()) Text(scanMessage, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.padding(8.dp))
+            }
             if (existing != null && existing.id > 0L && (computedTotal ?: 0L) < existing.paidPaise) {
                 Text("Invoice total cannot be lower than payments already received.", color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(8.dp))
             }
             Spacer(Modifier.height(12.dp))
         }
-        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),
+        Card(Modifier.fillMaxWidth().shadow(12.dp, RoundedCornerShape(14.dp)),
+            shape = RoundedCornerShape(14.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
             Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Total", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-                    Text(rupees((computedTotal ?: 0L).coerceAtLeast(0L)), color = MaterialTheme.colorScheme.onSurface, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                    Text(rupees((computedTotal ?: 0L).coerceAtLeast(0L)), color = MaterialTheme.colorScheme.onSurface, fontSize = 25.sp, fontWeight = FontWeight.Bold, fontFamily = MaterialTheme.typography.displaySmall.fontFamily)
                 }
                 Button(onClick = {
                     val total = subtotal + tax - discount!!
@@ -896,12 +974,78 @@ private fun InvoiceEditor(
                         InvoiceItem(invoiceId = inv.id, description = d.description.trim(), quantity = qty, unitPricePaise = price, lineTotalPaise = amounts[i].second, productId = d.productId)
                     }
                     onSave(inv, rows)
-                }, enabled = valid, shape = RoundedCornerShape(14.dp)) { Text("Save") }
+                }, enabled = valid, shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (dayMode) Color(0xFF111114) else Color(0xFFE5E6E8),
+                        contentColor = if (dayMode) Color.White else Color(0xFF111114)
+                    ),
+                    modifier = Modifier.height(54.dp).widthIn(min = 116.dp)
+                ) { Text("Save", fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
             }
+        }
+        }
+
+        if (editingItemIndex != null) {
+            AlertDialog(
+                onDismissRequest = { editingItemIndex = null; editingProductMenu = false },
+                title = { Text("Edit item") },
+                text = {
+                    Column {
+                        OutlinedTextField(
+                            value = editingDescription,
+                            onValueChange = { editingDescription = it; editingProductId = null },
+                            label = { Text("Item name") },
+                            singleLine = true
+                        )
+                        OutlinedTextField(
+                            value = editingPrice,
+                            onValueChange = { editingPrice = it },
+                            label = { Text("Price ₹") },
+                            modifier = Modifier.padding(top = 8.dp),
+                            singleLine = true
+                        )
+                        TextButton(onClick = { editingProductMenu = true }) {
+                            Text("Choose saved product")
+                        }
+                        DropdownMenu(expanded = editingProductMenu, onDismissRequest = { editingProductMenu = false }) {
+                            products.forEach { product ->
+                                DropdownMenuItem(
+                                    text = { Text(product.name) },
+                                    onClick = {
+                                        editingDescription = product.name
+                                        editingProductId = product.id
+                                        editingProductMenu = false
+                                    }
+                                )
+                            }
+                        }
+                        if (items.size > 1) {
+                            TextButton(onClick = {
+                                val index = editingItemIndex
+                                if (index != null) items = items.toMutableList().also { if (index in it.indices) it.removeAt(index) }
+                                editingItemIndex = null
+                            }) {
+                                Text("Remove item", color = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val index = editingItemIndex
+                        if (index != null && index in items.indices) {
+                            items = items.toMutableList().also {
+                                it[index] = it[index].copy(description = editingDescription, price = editingPrice, productId = editingProductId)
+                            }
+                        }
+                        editingItemIndex = null
+                    }) { Text("Save item") }
+                },
+                dismissButton = { TextButton(onClick = { editingItemIndex = null }) { Text("Cancel") } }
+            )
         }
     }
 }
-
 internal fun invoiceDisplayStatus(invoice: Invoice, nowMillis: Long = System.currentTimeMillis()): String {
     if (invoice.paidPaise >= invoice.totalPaise) return "PAID"
     if (invoice.paidPaise > 0L) return "PARTIAL"
