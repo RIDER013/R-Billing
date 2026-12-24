@@ -139,18 +139,46 @@ internal fun RiderAssistantScreen(
     fun sendQuestion(value: String) {
         val question = value.trim()
         if (question.isBlank()) return
-        val normalized = question.lowercase()
+        val normalized = question.lowercase(Locale.ROOT)
+        val invoiceMatch = invoices.firstOrNull { normalized.contains(it.invoiceNumber.lowercase(Locale.ROOT)) }
+        val customerMatch = customers.firstOrNull { it.name.isNotBlank() && normalized.contains(it.name.lowercase(Locale.ROOT)) }
+        val customerInvoices = customerMatch?.let { customer -> invoices.filter { it.customerId == customer.id } }.orEmpty()
+        val paidInvoices = invoices.filter { it.totalPaise > 0L && it.paidPaise >= it.totalPaise }
+        val partialInvoices = invoices.filter { it.paidPaise > 0L && it.paidPaise < it.totalPaise }
+        val received = invoices.sumOf { it.paidPaise.coerceAtMost(it.totalPaise) }
         val answer = when {
-            normalized.contains("due") || normalized.contains("pending") ->
-                formatRupees(outstanding) + " outstanding across " + pending.size + " unpaid invoices. Overdue: " + overdue.size + "."
-            normalized.contains("stock") || normalized.contains("item") ->
-                lowStock.size.toString() + " products are at or below their low-stock alert level."
-            normalized.contains("sales") || normalized.contains("billed") ->
-                "Total billed amount is " + formatRupees(billed) + " across " + invoices.size + " invoices."
+            invoiceMatch != null -> {
+                val customer = customers.firstOrNull { it.id == invoiceMatch.customerId }?.name ?: "Customer not linked"
+                val balance = (invoiceMatch.totalPaise - invoiceMatch.paidPaise).coerceAtLeast(0L)
+                "Invoice ${invoiceMatch.invoiceNumber} for $customer: total ${formatRupees(invoiceMatch.totalPaise)}, received ${formatRupees(invoiceMatch.paidPaise)}, balance ${formatRupees(balance)}. Status: ${invoiceMatch.status}."
+            }
+            customerMatch != null -> {
+                val due = customerInvoices.sumOf { (it.totalPaise - it.paidPaise).coerceAtLeast(0L) }
+                "Customer ${customerMatch.name} has ${customerInvoices.size} invoices and ${formatRupees(due)} outstanding. Paid invoices: ${customerInvoices.count { it.totalPaise > 0L && it.paidPaise >= it.totalPaise }}."
+            }
+            normalized.contains("overdue") || normalized.contains("late") ->
+                if (overdue.isEmpty()) "There are no overdue invoices." else
+                    "${overdue.size} overdue invoices: " + overdue.take(5).joinToString { "${it.invoiceNumber} (${formatRupees((it.totalPaise - it.paidPaise).coerceAtLeast(0L))})" } +
+                    ". Total overdue: ${formatRupees(overdue.sumOf { (it.totalPaise - it.paidPaise).coerceAtLeast(0L) })}."
+            normalized.contains("due soon") || normalized.contains("this week") || normalized.contains("next 7") ->
+                "${dueSoon.size} invoices are due within the next 7 days. Amount: ${formatRupees(dueSoon.sumOf { (it.totalPaise - it.paidPaise).coerceAtLeast(0L) })}."
+            normalized.contains("due") || normalized.contains("pending") || normalized.contains("outstanding") ->
+                "${formatRupees(outstanding)} outstanding across ${pending.size} unpaid or partial invoices. Overdue: ${overdue.size}; due within 7 days: ${dueSoon.size}."
+            normalized.contains("partial") ->
+                "${partialInvoices.size} partially paid invoices. Remaining amount: ${formatRupees(partialInvoices.sumOf { (it.totalPaise - it.paidPaise).coerceAtLeast(0L) })}."
+            normalized.contains("paid") || normalized.contains("received") || normalized.contains("collection") ->
+                "${formatRupees(received)} received across ${paidInvoices.size} fully paid and ${partialInvoices.size} partially paid invoices."
+            normalized.contains("stock") || normalized.contains("item") || normalized.contains("product") ->
+                if (lowStock.isEmpty()) "All products are above their low-stock alert levels." else
+                    "${lowStock.size} products need restocking: " + lowStock.take(8).joinToString { "${it.name} (${it.stockQuantity} ${it.unit} left; alert at ${it.lowStockThreshold})" } + "."
+            normalized.contains("sales") || normalized.contains("billed") || normalized.contains("revenue") ->
+                "Total billed amount is ${formatRupees(billed)} across ${invoices.size} invoices. Payments recorded: ${formatRupees(received)}."
             normalized.contains("remind") || normalized.contains("follow") ->
-                overdue.size.toString() + " overdue invoices and " + dueSoon.size + " invoices due in the next 7 days need follow-up."
+                "${overdue.size} overdue invoices and ${dueSoon.size} invoices due in the next 7 days need follow-up."
+            normalized.contains("help") || normalized.contains("what can") || normalized.contains("hello") || normalized.contains("hi") ->
+                "I work offline with this device's saved billing data. Ask about sales, received payments, outstanding dues, overdue invoices, due soon, stock, a customer name, or an invoice number."
             else ->
-                "I can summarize your outstanding dues, invoice sales, payment follow-ups and low-stock products using the data stored on this device."
+                "I couldn't match that question to a saved billing record. Try an invoice number, customer name, sales, received, outstanding, overdue, due soon, or stock. This assistant works offline with local records."
         }
         messages = messages + (true to question) + (false to answer)
         prompt = ""
