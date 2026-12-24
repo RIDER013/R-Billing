@@ -302,12 +302,15 @@ private fun BillingApp(db: AppDatabase) {
                 }
                 Screen.INVOICES -> {
                     var invoiceFilter by rememberSaveable { mutableStateOf("All") }
-                    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    var invoiceSearchVisible by rememberSaveable { mutableStateOf(false) }
+                    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp)) {
                         Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("Invoices", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                            Text("⌕", color = Color(0xFFA5B4D0), fontSize = 26.sp)
+                            Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF172544)).clickable { invoiceSearchVisible = !invoiceSearchVisible }, contentAlignment = Alignment.Center) {
+                                Text("⌕", color = Color.White, fontSize = 25.sp)
+                            }
                         }
-                        OutlinedTextField(invoiceQuery, { invoiceQuery = it }, modifier = Modifier.fillMaxWidth(), placeholder = { Text("Search invoice or customer") }, singleLine = true, shape = RoundedCornerShape(14.dp))
+                        if (invoiceSearchVisible) OutlinedTextField(invoiceQuery, { invoiceQuery = it }, modifier = Modifier.fillMaxWidth(), placeholder = { Text("Search invoice or customer") }, singleLine = true, shape = RoundedCornerShape(14.dp))
                         Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf("All", "Due", "Paid").forEach { filter ->
                                 val selected = invoiceFilter == filter
