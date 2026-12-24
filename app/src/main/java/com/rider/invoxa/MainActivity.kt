@@ -428,7 +428,7 @@ private fun BillingApp(db: AppDatabase) {
                         OutlinedTextField(customerQuery, { customerQuery = it }, label = { Text("Search name, phone or email") }, modifier = Modifier.fillMaxWidth())
                         LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
                             items(customers.filter { it.name.contains(customerQuery, true) || it.phone.contains(customerQuery, true) || it.email.contains(customerQuery, true) }, key = { it.id }) { customer ->
-                                Card(Modifier.fillMaxWidth().padding(vertical = 4.dp), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF121E3B))) {
+                                Card(Modifier.fillMaxWidth().padding(vertical = 4.dp), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF121E3B)), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF1B2A4C))) {
                                     Column(Modifier.padding(12.dp)) {
                                         Text(customer.name, color = Color.White, fontWeight = FontWeight.SemiBold)
                                         Text(customer.phone, color = Color(0xFFA5B4D0))
@@ -766,7 +766,7 @@ private fun InvoiceEditor(
         taxValid && tax >= 0L && discount != null && computedTotal != null && computedTotal >= 0L &&
         (existing == null || existing.id == 0L || computedTotal >= existing.paidPaise) &&
         (dueText.isBlank() || parseDate(dueText) != null)
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 18.dp)) {
+    Column(Modifier.fillMaxSize().background(Color(0xFF080F22)).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 18.dp)) {
         Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onCancel) { Text("‹", fontSize = 25.sp) }
             Text(if (existing == null || existing.id == 0L) "New invoice" else "Edit invoice",
