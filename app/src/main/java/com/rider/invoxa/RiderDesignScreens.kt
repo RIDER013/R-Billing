@@ -473,7 +473,7 @@ fun RiderDesignInvoicesScreen(
                         .clickable { filter = value }
                         .padding(horizontal = 18.dp, vertical = 10.dp)
                 ) {
-                    Text(value, color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text(value, color = if (selected && dayMode) Color.White else MaterialTheme.colorScheme.onSurface, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
