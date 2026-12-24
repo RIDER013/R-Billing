@@ -1,3 +1,59 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* RIDER dark workspace theme — shared by every screen and modal. */
+@layer base {
+  :root { color-scheme: dark; }
+  html, body, #root { min-height: 100%; }
+  body {
+    margin: 0;
+    background: #080f22;
+    color: #e7edff;
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  button, input, textarea, select { font: inherit; }
+  input, textarea, select {
+    background-color: #0d1830;
+    color: #f1f5ff;
+    border-color: rgba(148, 163, 184, .24);
+  }
+  input::placeholder, textarea::placeholder { color: #8290ad; }
+  input:focus, textarea:focus, select:focus {
+    outline: none;
+    border-color: #8b5cf6;
+    box-shadow: 0 0 0 2px rgba(139, 92, 246, .22);
+  }
+}
+
+/* Replace the old light utility surfaces still used by legacy screens. */
+@layer utilities {
+  .bg-white { background-color: #121e3b !important; }
+  .bg-slate-50 { background-color: #172544 !important; }
+  .bg-slate-100 { background-color: #1b2a4c !important; }
+  .bg-slate-200 { background-color: #26385c !important; }
+  .text-slate-900 { color: #f5f7ff !important; }
+  .text-slate-800 { color: #e8edff !important; }
+  .text-slate-700 { color: #d7e0f5 !important; }
+  .text-slate-600 { color: #bac7e2 !important; }
+  .text-slate-500 { color: #9aa9c8 !important; }
+  .text-slate-400 { color: #8b9bbb !important; }
+  .border-slate-50, .border-slate-100, .border-slate-200 {
+    border-color: rgba(148, 163, 184, .16) !important;
+  }
+  .hover\\:bg-slate-50:hover { background-color: #26385c !important; }
+  .hover\\:bg-slate-100:hover { background-color: #26385c !important; }
+  .hover\\:bg-slate-200:hover { background-color: #31466f !important; }
+  .bg-blue-50 { background-color: rgba(59, 130, 246, .13) !important; }
+  .bg-emerald-50, .bg-emerald-100 { background-color: rgba(16, 185, 129, .15) !important; }
+  .bg-amber-50, .bg-amber-50\\/50, .bg-amber-100 { background-color: rgba(245, 158, 11, .14) !important; }
+  .bg-rose-50, .bg-rose-50\\/50, .bg-rose-100 { background-color: rgba(244, 63, 94, .14) !important; }
+  .text-emerald-800, .text-emerald-700 { color: #6ee7b7 !important; }
+  .text-amber-800, .text-amber-700 { color: #fcd34d !important; }
+  .text-rose-800, .text-rose-700 { color: #fda4af !important; }
+  .text-blue-700 { color: #93c5fd !important; }
+  .border-emerald-100, .border-amber-100, .border-rose-100, .border-blue-100 {
+    border-color: rgba(148, 163, 184, .18) !important;
+  }
+  .shadow-sm { box-shadow: 0 8px 24px rgba(1, 7, 20, .18) !important; }
+}
