@@ -214,6 +214,7 @@ private fun BillingApp(db: AppDatabase) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var screen by rememberSaveable { mutableStateOf(Screen.HOME.name) }
+    var operationsTab by rememberSaveable { mutableStateOf("Suppliers") }
     var customerToEdit by rememberSaveable { mutableStateOf<Long?>(null) }
     var invoiceToEdit by rememberSaveable { mutableStateOf<Long?>(null) }
     var invoiceDraft by remember { mutableStateOf<Invoice?>(null) }
@@ -457,7 +458,12 @@ private fun BillingApp(db: AppDatabase) {
                             tiles.chunked(3).forEach { row ->
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     row.forEach { tile ->
-                                        Card(Modifier.weight(1f).height(104.dp).clickable { screen = tile.third.name }, shape = RoundedCornerShape(17.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF121E3B))) {
+                                        Card(Modifier.weight(1f).height(104.dp).clickable {
+                                            if (tile.third == Screen.OPERATIONS) operationsTab = when (tile.second) {
+                                                "Purchases" -> "Purchases"; "Expenses" -> "Expenses"; "Quotes" -> "Quotes"; "Challans" -> "Challans"; else -> "Suppliers"
+                                            }
+                                            screen = tile.third.name
+                                        }, shape = RoundedCornerShape(17.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF121E3B))) {
                                             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                                                 Text(tile.first, color = Color(0xFF258BFF), fontSize = 25.sp)
                                                 Spacer(Modifier.height(7.dp))
@@ -556,6 +562,7 @@ private fun BillingApp(db: AppDatabase) {
                 }
                 Screen.OPERATIONS -> {
                     OperationsScreen(suppliers, purchases, expenses, quotations, challans, invoices, customers, products,
+                        initialTab = operationsTab,
                         onBack = { screen = Screen.MORE.name },
                         onAddSupplier = { v -> scope.launch { runCatching { operationsDao.insertSupplier(v) }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() } } },
                         onUpdateSupplier = { v -> scope.launch { runCatching { operationsDao.updateSupplier(v) }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() } } },
