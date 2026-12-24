@@ -1004,7 +1004,9 @@ private fun CloudAccountScreen(context: Context, db: AppDatabase, isFirstLaunch:
     val auth = remember { com.google.firebase.auth.FirebaseAuth.getInstance() }
     val firestore = remember { com.google.firebase.firestore.FirebaseFirestore.getInstance() }
     val scope = rememberCoroutineScope()
-    val googleClientId = BuildConfig.GOOGLE_WEB_CLIENT_ID
+    val googleClientId = remember(context) {
+        runCatching { context.getString(R.string.default_web_client_id).trim() }.getOrDefault("")
+    }
     val googleSignInClient = remember(googleClientId) {
         val options = com.google.android.gms.auth.api.signin.GoogleSignInOptions.Builder(
             com.google.android.gms.auth.api.signin.GoogleSignInOptions.DEFAULT_SIGN_IN
