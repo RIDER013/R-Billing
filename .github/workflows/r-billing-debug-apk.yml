@@ -11,6 +11,7 @@ on:
       - 'settings.gradle*'
       - 'gradle.properties'
       - '.github/workflows/r-billing-debug-apk.yml'
+      - 'PRIVACY_POLICY.md'
 
 permissions:
   contents: read
