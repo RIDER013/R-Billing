@@ -31,8 +31,13 @@ private fun rbMoney(paise: Long): String =
 
 @Composable
 private fun RbRoot(content: @Composable ColumnScope.() -> Unit) {
+    val platinum = MaterialTheme.colorScheme.background.red > 0.5f
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        Box(Modifier.fillMaxWidth().height(220.dp).background(Brush.radialGradient(listOf(Color(0x44258BFF), Color.Transparent))))
+        if (platinum) {
+            Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFFB9BBBE), Color(0xFFEEEFF0), Color(0xFFC6C8CB), Color(0xFFF4F4F5)))))
+        } else {
+            Box(Modifier.fillMaxWidth().height(220.dp).background(Brush.radialGradient(listOf(Color(0x44258BFF), Color.Transparent))))
+        }
         Column(Modifier.fillMaxSize().padding(start = 18.dp, end = 18.dp, top = 15.dp, bottom = 7.dp), content = content)
     }
 }
