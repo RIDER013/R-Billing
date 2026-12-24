@@ -446,8 +446,10 @@ fun RiderDesignInvoicesScreen(
     }
     RbRoot {
         Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Invoices", color = MaterialTheme.colorScheme.onSurface, fontSize = 21.sp, fontWeight = FontWeight.Bold, fontFamily = MaterialTheme.typography.headlineSmall.fontFamily, modifier = Modifier.weight(1f))
-            TextButton(onClick = { searchVisible = !searchVisible }, contentPadding = PaddingValues(6.dp)) { Text("⌕", fontSize = 25.sp, color = MaterialTheme.colorScheme.onSurface) }
+            Text("INVOICES", color = MaterialTheme.colorScheme.onSurface, fontSize = 21.sp, fontWeight = FontWeight.Bold, fontFamily = MaterialTheme.typography.headlineSmall.fontFamily, modifier = Modifier.weight(1f))
+            IconButton(onClick = { searchVisible = !searchVisible }) {
+                RbAssetIcon("search", MaterialTheme.colorScheme.onSurface, 24.dp)
+            }
         }
         if (searchVisible) OutlinedTextField(value = query, onValueChange = onQueryChange, modifier = Modifier.fillMaxWidth().padding(top = 6.dp), placeholder = { Text("Search invoice or customer") }, singleLine = true, shape = RoundedCornerShape(13.dp))
         Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -532,7 +534,7 @@ fun RiderDesignMoreScreen(
 ) {
     RbRoot {
         Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("More", color = MaterialTheme.colorScheme.onSurface, fontSize = 21.sp, fontWeight = FontWeight.Bold, fontFamily = MaterialTheme.typography.headlineSmall.fontFamily, modifier = Modifier.weight(1f))
+            Text("MORE", color = MaterialTheme.colorScheme.onSurface, fontSize = 21.sp, fontWeight = FontWeight.Bold, fontFamily = MaterialTheme.typography.headlineSmall.fontFamily, modifier = Modifier.weight(1f))
             TextButton(onClick = { onNightModeChange(!nightMode) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
                 Text(if (nightMode) "Platinum" else "Day Mode", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
@@ -588,7 +590,7 @@ fun RiderDesignAssistantScreen(
                 Text("‹", color = MaterialTheme.colorScheme.onSurface, fontSize = 28.sp)
             }
             Column(Modifier.weight(1f).padding(start = 5.dp)) {
-                Text("Assistant", color = MaterialTheme.colorScheme.onSurface, fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = MaterialTheme.typography.headlineSmall.fontFamily)
+                Text("ASSISTANT", color = MaterialTheme.colorScheme.onSurface, fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = MaterialTheme.typography.headlineSmall.fontFamily)
             }
             Text("●  Offline", color = Color(0xFF21A978), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
         }
