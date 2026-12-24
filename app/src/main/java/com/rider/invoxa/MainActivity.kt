@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -1166,11 +1167,10 @@ private fun CloudAccountScreen(context: Context, db: AppDatabase, isFirstLaunch:
                                 .background(MaterialTheme.colorScheme.primary),
                             contentAlignment = androidx.compose.ui.Alignment.Center
                         ) {
-                            androidx.compose.material3.Icon(
-                                imageVector = androidx.compose.material.icons.Icons.Default.Person,
-                                contentDescription = "Profile",
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(42.dp)
+                            Text(
+                                text = currentUser?.displayName?.firstOrNull()?.uppercase() ?: "R",
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                style = MaterialTheme.typography.headlineMedium
                             )
                         }
                     }
