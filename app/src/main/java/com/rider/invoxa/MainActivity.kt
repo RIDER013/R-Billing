@@ -782,7 +782,7 @@ private fun InvoiceEditor(
                                     })
                                     products.forEach { product ->
                                         DropdownMenuItem(text = { Text(product.name + " • " + product.stockQuantity + " " + product.unit) }, onClick = {
-                                            items = items.toMutableList().also { it[index] = item.copy(description = product.name, productId = product.id, price = (product.sellingPricePaise / 100.0).toString()) }
+                                            items = items.toMutableList().also { it[index] = item.copy(description = product.name, productId = product.id, price = item.price) }
                                             productMenu = false
                                         })
                                     }
