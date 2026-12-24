@@ -1,16 +1,18 @@
 # R-Billing Privacy Policy
 
-**Last updated:** 22 December 2026
+**Last updated:** 24 December 2026
 
-> **Publication checklist:** This is a project-specific policy template. Before publishing it, replace every bracketed placeholder, confirm the actual production configuration, and publish it at a publicly accessible HTTPS URL. Do not submit this template with unresolved placeholders.
+**Public policy URL:** https://github.com/RIDER013/R-Billing/blob/main/PRIVACY_POLICY.md
 
 ## 1. Who operates R-Billing
 
-R-Billing is provided by **RIDER** ("we", "us" or "our").
+R-Billing is developed and provided by **Nilesh Chintaman Deshmukh**, using the brands **RIDER0613**, **RIDER**, and **Ridergeming** ("we", "us" or "our").
 
-- Developer / legal entity: [ENTER LEGAL DEVELOPER OR BUSINESS NAME]
-- Support and privacy contact: [ENTER A MONITORED SUPPORT EMAIL ADDRESS]
-- Public privacy-policy URL: [ENTER THE FINAL HTTPS POLICY URL]
+- **Developer / legal name:** Nilesh Chintaman Deshmukh
+- **Brand names:** RIDER0613, RIDER, Ridergeming
+- **Support and privacy email:** ridergeming170@gmail.com
+- **Support phone:** +91 9022702144
+- **Public privacy-policy URL:** https://github.com/RIDER013/R-Billing/blob/main/PRIVACY_POLICY.md
 
 ## 2. Information handled by the app
 
@@ -56,7 +58,7 @@ Information is used to provide the app's billing, inventory, reporting, backup/s
 
 Local records remain on the device until you delete them or remove the app, subject to Android/device backup behavior. Exported files remain wherever you save or share them.
 
-Cloud backup snapshots and payment records may remain in Firebase, Cloudflare or payment-provider systems while needed to provide the service, meet security requirements or satisfy applicable legal obligations. The current Firestore rules do not allow clients to delete cloud backup documents directly. To request review or deletion of account-linked cloud data, contact [ENTER PRIVACY CONTACT EMAIL]. Provider-held payment records are also subject to the provider's retention obligations and policies.
+Cloud backup snapshots and payment records may remain in Firebase, Cloudflare or payment-provider systems while needed to provide the service, meet security requirements or satisfy applicable legal obligations. The current Firestore rules do not allow clients to delete cloud backup documents directly. To request review or deletion of account-linked cloud data, contact **ridergeming170@gmail.com** or call **+91 9022702144**. Provider-held payment records are also subject to the provider's retention obligations and policies.
 
 ## 7. Security
 
@@ -64,7 +66,7 @@ We use platform services and access controls, including authenticated Firebase a
 
 ## 8. Children's privacy
 
-R-Billing is a business billing tool and is not designed to target children. If you believe a child has provided personal information to the service, contact [ENTER PRIVACY CONTACT EMAIL] so the concern can be reviewed.
+R-Billing is a business billing tool and is not designed to target children. If you believe a child has provided personal information to the service, contact **ridergeming170@gmail.com** so the concern can be reviewed.
 
 ## 9. Third-party services
 
@@ -76,9 +78,9 @@ We may update this policy when app features, providers or legal requirements cha
 
 ## 11. Contact
 
-For privacy questions or requests, contact:
+For privacy questions, data requests or support, contact:
 
-**RIDER**  
-[ENTER LEGAL DEVELOPER OR BUSINESS NAME]  
-[ENTER A MONITORED SUPPORT EMAIL ADDRESS]  
-[ENTER BUSINESS ADDRESS OR COUNTRY, IF REQUIRED]
+**Nilesh Chintaman Deshmukh**  
+Brands: **RIDER0613 | RIDER | Ridergeming**  
+Email: **ridergeming170@gmail.com**  
+Phone: **+91 9022702144**
