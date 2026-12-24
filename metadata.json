@@ -1,8 +1,0 @@
-{
-  "name": "R-Billing",
-  "description": "Professional GST Billing, Inventory Management & Business Operations Workspace",
-  "capabilities": [
-    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
-  ],
-  "permissions": []
-}

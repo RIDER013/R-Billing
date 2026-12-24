@@ -1,0 +1,16 @@
+# Local Firebase project configuration
+app/google-services.json
+
+# Signing material and secrets
+*.jks
+*.keystore
+*.p12
+*.pem
+.env
+.env.*
+!.env.example
+
+# Android / Gradle outputs
+.gradle/
+**/build/
+local.properties

@@ -1,134 +1,296 @@
-# R-Billing — Product and Technical Documentation
+# R-Billing — Buyer Installation & Technical Documentation
 
 **Product:** R-Billing  
 **Brand:** RIDER  
-**Application ID:** `com.rider.invoxa`  
-**Project ID:** `RIDER-RB-20261221-001`
+**Project reference:** RIDER-RB-20261221-001  
+**Android application ID / namespace:** `com.rider.invoxa`  
+**Minimum Android:** 7.0 / API 24  
+**Compile / target SDK:** 36  
+**Java:** 17 · **Gradle:** 8.9 · **AGP:** 8.7.3 · **Kotlin:** 2.0.21
+
+This document is written for a source-code buyer. Replace all sample/project-specific configuration with services and credentials owned by you. Do not reuse the original seller's Firebase project, Cloudflare database, payment account, OAuth client or signing key.
 
 ## 1. Product overview
 
-R-Billing is a native Android billing and small-business operations app designed around local data storage. Customer, invoice, payment, inventory and business-operation records are stored in Room/SQLite. Core workflows do not require a user account, cloud service or API key.
+R-Billing is a native Android billing and small-business operations app. Core business records are stored locally in Room/SQLite. Local billing, inventory, customer, supplier, purchase, quotation, challan, expense, reporting and JSON backup workflows are designed to work on-device.
 
-## 2. Main modules
+Optional network features are separate integrations:
+- Firebase Authentication and Google Sign-In for account access.
+- Cloud Firestore for conflict-aware cloud snapshot sync.
+- Cloudflare Worker + D1 + Razorpay for online payment order creation and verification.
+- GST e-invoice/e-way bill endpoints are explicit placeholders (HTTP 501); no live GST provider integration is included.
+
+The RIDER Smart Assistant uses local rules and business records. It is not generative AI and requires no AI API key.
+
+## 2. Included modules
 
 ### 2.1 Customers and business profile
-- Create, search, edit and delete customer records.
-- Store phone, email, address and tax number.
-- Store business name, address, phone and GSTIN locally.
-- Open customer-wise invoice history.
+Create, search, edit and delete customers; store contact, address and tax details; maintain business profile details locally; view customer invoice history.
 
 ### 2.2 Sales invoices and payments
-- Create, edit, duplicate and delete invoices.
-- Add multiple line items, quantity, unit price, tax/GST, discount, due date and notes.
-- Record full or partial payments with payment method and note.
-- Show paid, partial, unpaid and overdue states.
-- Keep payment history per invoice.
-- Generate and share invoice PDFs and invoice/payment reminder details.
+Create/edit/duplicate/delete invoices with multiple line items, quantity, unit price, tax/GST, discount, due date and notes. Record full or partial payments, payment method and notes. Track paid, partial, unpaid and overdue states. Generate/share invoice PDFs and payment reminders.
 
 ### 2.3 Product inventory and barcode
-- Maintain products with SKU, barcode, unit, stock and low-stock threshold.
-- Show low-stock alerts and linked invoice sales quantities.
-- Invoice editor can scan a barcode and add the matching inventory product as a bill line. The selling price remains editable and must be entered by the user.
-- Invoice create/edit/delete workflows update linked product stock atomically.
-- Products referenced by invoice or purchase history are protected from deletion.
+Maintain SKU, barcode, unit, stock and low-stock threshold. Scan barcodes to add matching products to invoice lines. Invoice create/edit/delete workflows update linked stock. Products referenced by invoice or purchase history are protected against unsafe deletion.
 
 ### 2.4 Suppliers and purchases
-- Create, edit and delete supplier records with contact and GSTIN details.
-- Record purchase invoices with multiple item lines linked to suppliers and products.
-- Store purchase date, notes, subtotal, GST/tax, discount, total, amount paid, due balance and item details.
-- Purchase save increases linked inventory quantities in the same database transaction.
-- Purchase deletion reverses the received quantities only when the current stock can be safely adjusted; otherwise deletion is blocked to protect stock integrity.
-- Share purchase invoice details, line items, tax, discount, paid amount and due balance through Android text sharing.
+Manage supplier details and multi-item purchase invoices. Purchase save updates linked inventory in a database transaction. Deletion reverses received stock only when safe; otherwise it is blocked.
 
-### 2.5 Expenses
-- Record expenses with title, category, amount, date, payment method and note.
-- Add, edit and delete expense records; all fields are editable.
-- Expense totals are included in the business summary report.
+### 2.5 Expenses, quotations and challans
+Record categorized expenses. Create multi-item quotations and convert them into invoices. Create itemized delivery challans and convert them into invoice drafts; converted challans cannot be edited or converted twice.
 
-### 2.6 Quotations
-- Create and edit multi-item quotations with customer, issue date, optional valid-until date, quantity, unit price, GST/tax, discount, notes and total.
-- Share quotation details and line totals through Android text sharing.
-- Convert a quotation into a new invoice while retaining its customer and financial line details.
-- Converted quotation records store the resulting invoice ID.
+### 2.6 Reports and assistant
+Operational summaries include recorded sales, payments, outstanding amounts, sales/purchase tax totals and expenses. Date filters use invoice issue dates, purchase dates and expense dates; payment totals follow the invoice-date range, not individual payment receipt dates. These are not official GST returns or tax advice.
 
-### 2.7 Delivery challans
-- Create, edit and delete delivery challans with customer, challan number, date, reference/order number, notes and multiple item description/quantity rows.
-- Share challan details and item quantities through Android text sharing.
-- Convert a challan into a linked invoice draft; review the customer and quantities, enter selling prices, optionally link inventory products, then save the invoice and conversion link atomically.
-- Converted challans cannot be edited or converted again.
-- Challan records and items are stored locally.
+The assistant highlights overdue/upcoming follow-ups and low stock from local data. It does not send business data to an AI service.
 
-### 2.8 Reports
-- Show recorded sales, payments received, outstanding balance, sales GST, purchase totals, purchase payments and dues, purchase GST, expenses and the difference between recorded sales and purchase GST.
-- Optional from/to date filters apply to invoice issue dates, purchase dates and expense dates. Payments received are summed from invoices in the selected invoice-date range; they are not filtered by individual payment receipt date.
-- Share the current report summary through Android text sharing.
-- These summaries are operational records, not official GST returns or tax advice.
+### 2.7 Backup and restore
+JSON export/import includes business profile, customers, products, invoices/items, payments, suppliers, purchases/items, expenses, quotations/items and delivery challans/items. Restore validates identifiers, required text, monetary ranges, references and totals before replacing local records. Backup files contain sensitive business/customer data; store them securely.
 
-### 2.9 RIDER Smart Assistant
-- Offline, rule-based insights from local invoice and product data.
-- Highlights overdue and upcoming payment follow-ups, outstanding amounts and low-stock products.
-- It is not a generative AI model and does not send business data to an AI API.
+## 3. Prerequisites
 
-## 3. Backup and restore
+Install:
+- Android Studio (current stable version compatible with SDK 36)
+- JDK 17
+- Android SDK Platform 36 and Build Tools 36.0.0
+- Gradle 8.9 (the CI workflow uses this version)
+- An Android 7.0+ device/emulator for runtime testing
 
-The app exports and restores a JSON backup through Android's document picker. The backup includes:
-- Business profile
-- Customers
-- Products, including barcodes
-- Invoices and invoice items
-- Payment records
-- Suppliers
-- Purchase invoices and purchase items
-- Expenses
-- Quotations and quotation items
-- Delivery challans and challan items
+For optional cloud/payment services, also create your own Firebase project and (if enabling payments) Cloudflare account with D1 plus Razorpay account.
 
-Restore validates identifiers, required text, monetary ranges, item references and invoice totals before replacing local records. Older backup files without the newer optional operations arrays or barcode property remain readable where the older backup format is supported.
+## 4. Install the source project
 
-**Security note:** Backup files contain business and customer information. Store them securely and share them only with trusted recipients.
+1. Download/clone the repository.
+2. Open the repository root in Android Studio.
+3. Set Gradle JDK to 17.
+4. Install SDK Platform 36 and Build Tools 36.0.0 from SDK Manager.
+5. Complete Firebase setup in section 5 and place your own `app/google-services.json` before Gradle sync/build. The seller's Firebase configuration is not distributed.
+6. Sync Gradle.
+7. Connect an Android 7.0+ device or start an emulator.
+8. Run the `app` configuration from Android Studio.
 
-## 4. Technology and compatibility
-
-- Kotlin, native Android and Jetpack Compose
-- Material 3
-- Room / SQLite
-- Minimum SDK: 24 (Android 7.0)
-- Compile SDK / Target SDK: 36
-- Java 17
-- Gradle 8.9
-- Barcode scanning: ZXing Android Embedded
-- No required backend for local billing and operations
-
-## 5. Build and test
-
-From the repository root:
+Debug build:
 
 ```bash
 gradle :app:assembleDebug
-gradle :app:assembleRelease
-gradle :app:connectedDebugAndroidTest
 ```
 
-Release builds require the configured signing environment variables:
-- `ANDROID_KEYSTORE_BASE64`
+Debug APK output:
+
+```
+app/build/outputs/apk/debug/app-debug.apk
+```
+
+The current app initializes Firebase Authentication during startup and account-screen composition, so a valid buyer-owned Firebase Android configuration is required even when the user intends to use local billing only. Enable Google and Email/Password providers to use the corresponding sign-in flows.
+
+## 5. Firebase and Google Sign-In setup
+
+### 5.1 Create Firebase project and Android app
+1. In Firebase Console, create a new project owned by you.
+2. Add an Android app with package/application ID exactly `com.rider.invoxa`.
+3. Download the generated `google-services.json`.
+4. Put it at `app/google-services.json`. This path is git-ignored. Never commit it to a public repository.
+5. In Firebase Console → Authentication → Sign-in method, enable **Google** and **Email/Password**.
+6. In Project settings → Your apps, register SHA-1 fingerprints for every signing certificate used (debug and release).
+7. If Google sign-in fails, confirm package name, SHA-1, enabled Google provider and the Web OAuth client ID generated in the downloaded configuration.
+
+### 5.2 Get SHA-1 fingerprints
+For your debug keystore:
+
+```bash
+keytool -list -v -alias androiddebugkey -keystore "$HOME/.android/debug.keystore" -storepass android
+```
+
+For your release keystore, use the alias and keystore path you created (keytool will prompt for the password):
+
+```bash
+keytool -list -v -keystore /absolute/path/to/your-upload-key.jks -alias YOUR_KEY_ALIAS
+```
+
+Copy the SHA-1 fingerprint into Firebase Android app settings. Download the updated `google-services.json` after changing Firebase app/OAuth configuration.
+
+### 5.3 Firestore rules
+Review the root `firestore.rules`. It scopes backup document reads/writes to the authenticated owner UID, restricts the expected snapshot fields and size, and denies all other document access. Deploy only to your own Firebase project:
+
+```bash
+firebase login
+firebase use YOUR_FIREBASE_PROJECT_ID
+firebase deploy --only firestore:rules
+```
+
+Verify the deployed rules in Firebase Console. Cloud sync uses the authenticated user's `users/{uid}/backups/latest` document. The current rules intentionally deny client-side deletion; provide a separately reviewed deletion/admin process before production if required.
+
+### 5.4 Firebase configuration safety
+`google-services.json` contains Android Firebase project identifiers, OAuth client IDs and an API key. The Android API key is not a server secret, but it must be restricted in Google Cloud to the required APIs and Android package/signing fingerprints. Never put Firebase Admin SDK service-account private keys in the app. Keep the real `google-services.json` out of public Git.
+
+## 6. Release keystore and signing
+
+Create a unique upload keystore and keep at least two secure backups. Losing it may prevent updates to an app already published under the same signing identity.
+
+```bash
+keytool -genkeypair -v -keystore rider-billing-upload.jks -alias riderbilling -keyalg RSA -keysize 2048 -validity 10000
+```
+
+Set local environment variables before building:
+
+- `ANDROID_KEYSTORE_PATH` — absolute path to the keystore file
+- `ANDROID_KEYSTORE_PASSWORD` — keystore password
+- `ANDROID_KEY_ALIAS` — alias (example above: `riderbilling`)
+- `ANDROID_KEY_PASSWORD` — key password
+
+Linux/macOS example:
+
+```bash
+export ANDROID_KEYSTORE_PATH="$HOME/secure/rider-billing-upload.jks"
+export ANDROID_KEYSTORE_PASSWORD="YOUR_STORE_PASSWORD"
+export ANDROID_KEY_ALIAS="riderbilling"
+export ANDROID_KEY_PASSWORD="YOUR_KEY_PASSWORD"
+gradle :app:assembleRelease :app:bundleRelease
+```
+
+Windows PowerShell example:
+
+```powershell
+$env:ANDROID_KEYSTORE_PATH = "C:\secure\rider-billing-upload.jks"
+$env:ANDROID_KEYSTORE_PASSWORD = "YOUR_STORE_PASSWORD"
+$env:ANDROID_KEY_ALIAS = "riderbilling"
+$env:ANDROID_KEY_PASSWORD = "YOUR_KEY_PASSWORD"
+gradle :app:assembleRelease :app:bundleRelease
+```
+
+Outputs:
+- APK: `app/build/outputs/apk/release/app-release.apk`
+- AAB: `app/build/outputs/bundle/release/app-release.aab`
+
+If signing variables are absent, the release build may be unsigned. Verify with Android SDK Build Tools `apksigner verify --verbose --print-certs` for APKs and `jarsigner -verify` for AABs. Do not submit unsigned artifacts. Do not share your keystore or passwords with a marketplace buyer.
+
+### GitHub Actions signing (optional)
+For your own private repository, add Actions secrets:
+- `ANDROID_KEYSTORE_BASE64` — base64-encoded keystore bytes
 - `ANDROID_KEYSTORE_PASSWORD`
 - `ANDROID_KEY_ALIAS`
 - `ANDROID_KEY_PASSWORD`
 
-Instrumented tests run on an available Android emulator. The GitHub Actions workflow builds debug and signed release APKs, runs instrumented feature tests on an Android 16 / API 36 emulator, and performs a final app-launch smoke check.
+The Android workflow decodes the keystore into the runner's temporary directory for signed release output. Never add these values to tracked files or logs. Do not configure a signing secret in a public fork.
 
-## 6. External integrations and limitations
+## 7. Optional Razorpay online payments
 
-### Cloud sync
-Automatic cloud and multi-device sync are not enabled. The current transfer mechanism is manual JSON backup and restore. A real sync implementation needs a selected backend, authentication, conflict-resolution rules and secure account configuration.
+Online payments are not turnkey for a buyer. They require your own Worker deployment, D1 database, Firebase project and Razorpay account. Do not enable/advertise online payments until test-mode end-to-end verification is complete.
 
-### Official GST e-invoice and e-way bill
-Live submission to the GST system is not enabled. It requires an authorised GSP/ASP or integration provider, valid business credentials and a configured backend. Local tax calculations and summary reports must not be represented as official filing or portal submission.
+### 7.1 Deploy Cloudflare Worker
+1. Install Node.js 22 and npm.
+2. From the repository's `worker/` directory run:
 
-### Smart Assistant
-The assistant is a local rules-based helper, not a hosted or generative AI assistant.
+```bash
+npm install
+npx wrangler login
+npx wrangler d1 create r-billing
+```
 
-## 7. Permissions
+3. Copy the returned D1 database ID into `worker/wrangler.toml` (replace the placeholder). Keep the database name/binding consistent with `DB`.
+4. Apply schema and deploy:
 
-- Camera permission is requested for user-initiated barcode scanning.
-- File access uses Android's document picker and scoped document URIs for backup export/restore.
+```bash
+npm run db:migrate
+npm run deploy
+```
+
+5. Set the Worker variable `FIREBASE_PROJECT_ID` to your Firebase project ID in Cloudflare Worker settings. This must match the project used by the Android app.
+6. In Worker Settings → Variables and Secrets, add these as **Secrets**, never plain variables:
+   - `RAZORPAY_KEY_ID` — Razorpay test key ID
+   - `RAZORPAY_KEY_SECRET` — Razorpay test key secret
+   - `RAZORPAY_WEBHOOK_SECRET` — separate webhook signing secret
+7. Configure the Razorpay webhook URL as `https://YOUR-WORKER-DOMAIN/razorpay/webhook`; subscribe to `payment.captured`, `payment.failed` and `order.paid`.
+8. Test order creation, checkout, server verification, webhook verification and duplicate-event handling in Razorpay Test Mode.
+
+### 7.2 Point Android app to your Worker
+Set the Gradle property `R_BILLING_API_BASE_URL` in your user-level Gradle properties file (`~/.gradle/gradle.properties` or the equivalent Windows Gradle user home):
+
+```properties
+R_BILLING_API_BASE_URL=https://YOUR-WORKER-DOMAIN
+```
+
+Do not put private credentials in this property. It is only the public HTTPS API base URL. Rebuild after changing it.
+
+### 7.3 Security requirements
+- Keep Razorpay secrets in Cloudflare Worker Secrets only.
+- The Worker verifies Firebase ID tokens, order ownership, payment signatures, captured status, amount and currency.
+- Keep Firestore rules owner-scoped; do not deploy permissive test rules.
+- Review CORS policy, rate limits, monitoring and provider requirements before production.
+- Do not store payment credentials in Android source, `BuildConfig`, `google-services.json`, GitHub commits or the APK.
+- Use Razorpay Test Mode until the full flow has been tested and approved.
+
+## 8. GST integration status
+
+The Worker routes `POST /gst/einvoice` and `POST /gst/ewaybill` deliberately return HTTP 501 placeholder responses. No authorised GSP/ASP has been selected and no live provider contract, authentication or production submission is implemented. Local tax calculations/reports are not GST portal filing. Do not list live e-invoice/e-way bill submission as an available feature.
+
+## 9. Customization guide
+
+### App name and branding
+- Launcher/app label: `app/src/main/AndroidManifest.xml` (`android:label`)
+- Launcher artwork: `app/src/main/res/drawable/ic_launcher.png`
+- UI branding and theme: `app/src/main/java/com/rider/invoxa/RiderDesignScreens.kt`, `MainActivity.kt`, and `OperationsScreen.kt`
+- Bundled fonts and corresponding OFL licence files are under `app/src/main/res/font/` and `app/src/main/assets/licenses/`.
+
+### Application ID / package name
+Change `namespace` and `applicationId` in `app/build.gradle.kts`, then refactor Kotlin package declarations/directories and test package paths consistently. Register the new application ID as a separate Android app in Firebase, download a matching `google-services.json`, and re-register SHA fingerprints. Update Worker/Firebase configuration and any marketplace metadata. Do this before first production release; changing application ID after publishing creates a different Android app.
+
+### API / Worker endpoint
+Use the `R_BILLING_API_BASE_URL` Gradle property described above. Deploy your own Worker and configure its Firebase project ID and D1 binding.
+
+### Versioning
+Increment `versionCode` for every Android update and set the user-visible `versionName` in `app/build.gradle.kts`.
+
+### Business terminology and tax behavior
+Review the invoice, purchase, quotation, challan and report calculations before changing tax behavior. Local tax summaries are operational values, not certified tax advice or official returns.
+
+## 10. Tests and verification
+
+Worker checks (from `worker/`):
+
+```bash
+npm install
+npm run check
+npm test
+```
+
+Android checks (from repository root, with Firebase config and Android SDK installed):
+
+```bash
+gradle :app:testDebugUnitTest
+gradle :app:assembleDebug
+gradle :app:assembleDebugAndroidTest
+```
+
+Run instrumentation tests on a real device/emulator, including API 30, 35 and 36 where available. Manually verify Google sign-in, offline billing, camera barcode scan, PDF sharing, JSON backup/restore, cloud conflict handling and payment test flow. A source commit or successful compile alone is not proof that all device flows work.
+
+## 11. Privacy, marketplace and distribution checklist
+
+Before publishing your own branded binary/listing:
+- Replace all seller branding and contact details where appropriate.
+- Complete `PRIVACY_POLICY.md` with the actual legal developer/business name, monitored support/privacy email, public HTTPS policy URL and any legally required address.
+- Publish the policy at the stated URL and ensure it matches the services you actually enable.
+- Complete Google Play Data safety and marketplace privacy/security declarations truthfully.
+- Include third-party dependency/font notices and verify redistribution rights for every asset.
+- Configure Firebase, Cloudflare, Razorpay and signing under accounts you control.
+- Remove test data, test credentials and debug-only artifacts from the final distribution.
+- Test the signed release build on supported Android versions.
+- Do not claim generative AI, live GST filing or active payments unless those integrations are actually configured and verified.
+
+## 12. Troubleshooting
+
+- **Google Sign-In returns DEVELOPER_ERROR / code 10:** check package ID, SHA-1 for the exact signing key, Google provider enablement and Web OAuth client ID; download fresh `google-services.json`.
+- **Firebase default app missing:** verify `app/google-services.json` exists and matches `com.rider.invoxa`; sync/rebuild.
+- **Cloud sync permission denied:** deploy the included owner-scoped Firestore rules to the correct Firebase project and sign in.
+- **Payment API unreachable:** confirm `R_BILLING_API_BASE_URL`, Worker deployment, D1 binding and HTTPS URL.
+- **Payment order creation fails:** confirm Firebase token validation, Worker `FIREBASE_PROJECT_ID`, D1 migration and Razorpay test secrets.
+- **Release output unsigned:** verify all four local signing environment variables and the keystore path/alias/password.
+- **GST endpoints return 501:** expected until an authorised provider integration is separately implemented.
+
+## 13. Third-party components
+
+The app uses AndroidX/Jetpack Compose, Firebase Android SDK, Google Play Services Auth, Room, WorkManager, ZXing Android Embedded, Razorpay Checkout and bundled fonts. Review the exact dependency versions and upstream licences before redistribution. Font OFL notices are included in `app/src/main/assets/licenses/`.
+
+## 14. Support
+
+This source package is supplied by the marketplace seller. Replace this section with your own support channel in any redistributed documentation. Do not publish the seller's private credentials or signing material.

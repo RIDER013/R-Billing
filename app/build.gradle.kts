@@ -17,7 +17,7 @@ android {
         versionCode = 1
         versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        buildConfigField("String", "R_BILLING_API_BASE_URL", "\"https://r-billing.ridergeming170.workers.dev\"")
+        buildConfigField("String", "R_BILLING_API_BASE_URL", "\"${providers.gradleProperty("R_BILLING_API_BASE_URL").orElse("https://example.invalid").get()}\"")
     }
 
     buildFeatures {

@@ -1,6 +1,5 @@
 import { createRemoteJWKSet, jwtVerify } from "jose";
 
-const FIREBASE_PROJECT_ID = "r-billing";
 const FIREBASE_KEYS = createRemoteJWKSet(new URL("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com"));
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -25,12 +24,14 @@ function safeEqual(a, b) {
   for (let i = 0; i < a.length; i++) out |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return out === 0;
 }
-async function requireUser(request) {
+async function requireUser(request, env) {
+  const projectId = env.FIREBASE_PROJECT_ID;
+  if (!projectId || projectId.startsWith("REPLACE_WITH_")) throw new Error("Worker FIREBASE_PROJECT_ID is not configured");
   const token = request.headers.get("Authorization")?.replace(/^Bearer\s+/i, "");
   if (!token) throw new Error("Missing Firebase ID token");
   const { payload } = await jwtVerify(token, FIREBASE_KEYS, {
-    issuer: `https://securetoken.google.com/${FIREBASE_PROJECT_ID}`,
-    audience: FIREBASE_PROJECT_ID
+    issuer: `https://securetoken.google.com/${projectId}`,
+    audience: projectId
   });
   if (!payload.sub || payload.user_id !== payload.sub) throw new Error("Invalid Firebase user");
   return payload.sub;
@@ -92,7 +93,7 @@ async function handle(request, env) {
   }
 
   let uid;
-  try { uid = await requireUser(request); }
+  try { uid = await requireUser(request, env); }
   catch (error) { return json({ error: error.message }, 401); }
 
   if (request.method === "POST" && url.pathname === "/razorpay/orders") {
