@@ -751,6 +751,12 @@ private fun InvoiceEditor(
     var notes by rememberSaveable(existing?.id) { mutableStateOf(existing?.notes.orEmpty()) }
     var items by remember(existing?.id, initialItems) { mutableStateOf(if (initialItems.isNotEmpty()) initialItems.map { DraftItem(it.description, it.quantity.toString(), (it.unitPricePaise / 100.0).toString(), it.productId) } else listOf(DraftItem())) }
     var scanMessage by remember { mutableStateOf("") }
+    var editingItemIndex by rememberSaveable { mutableStateOf<Int?>(null) }
+    var editingDescription by remember { mutableStateOf("") }
+    var editingPrice by remember { mutableStateOf("") }
+    var editingProductId by remember { mutableStateOf<Long?>(null) }
+    var editingProductMenu by remember { mutableStateOf(false) }
+    var showExtraDetails by rememberSaveable { mutableStateOf(false) }
     val barcodeScanner = rememberLauncherForActivityResult(ScanContract()) { result ->
         val code = result.contents
         if (code != null) {
@@ -850,61 +856,45 @@ private fun InvoiceEditor(
                 Column {
                     items.forEachIndexed { index, item ->
                         if (index > 0) Divider(color = MaterialTheme.colorScheme.outlineVariant)
-                        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(item.description.ifBlank { "Item ${index + 1}" }, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
-                                    Text(rupees(money(item.price) ?: 0L), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-                                }
-                                var productMenu by remember(index) { mutableStateOf(false) }
-                                TextButton(onClick = { productMenu = true }) { Text("Choose item", color = Color(0xFF258BFF), fontSize = 12.sp) }
-                                DropdownMenu(productMenu, { productMenu = false }) {
-                                    DropdownMenuItem(text = { Text("Custom item") }, onClick = {
-                                        items = items.toMutableList().also { it[index] = item.copy(productId = null) }; productMenu = false
-                                    })
-                                    products.forEach { product ->
-                                        DropdownMenuItem(text = { Text(product.name + " • " + product.stockQuantity + " " + product.unit) }, onClick = {
-                                            items = items.toMutableList().also { it[index] = item.copy(description = product.name, productId = product.id, price = item.price) }
-                                            productMenu = false
-                                        })
-                                    }
-                                }
+                        Row(
+                            Modifier.fillMaxWidth().clickable {
+                                editingItemIndex = index
+                                editingDescription = item.description
+                                editingPrice = item.price
+                                editingProductId = item.productId
+                            }.padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(item.description.ifBlank { "Item ${index + 1}" }, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
+                                Text(rupees(money(item.price) ?: 0L), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                             }
-                            OutlinedTextField(item.description, { v -> items = items.toMutableList().also { it[index] = item.copy(description = v) } },
-                                label = { Text("Item name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                            Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedTextField(item.price, { v -> items = items.toMutableList().also { it[index] = item.copy(price = v) } },
-                                    label = { Text("Price ₹") }, modifier = Modifier.weight(1f), singleLine = true)
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Box(
-                                        Modifier.size(36.dp).clip(RoundedCornerShape(50)).background(invoiceCardBrush)
-                                            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(50))
-                                            .clickable {
-                                                val q = (item.quantity.toDoubleOrNull() ?: 1.0) - 1.0
-                                                if (q > 0) items = items.toMutableList().also { it[index] = item.copy(quantity = q.toString()) }
-                                            },
-                                        contentAlignment = Alignment.Center
-                                    ) { Text("−", color = MaterialTheme.colorScheme.onSurface, fontSize = 22.sp) }
-                                    Text(item.quantity, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
-                                    Box(
-                                        Modifier.size(36.dp).clip(RoundedCornerShape(50)).background(invoiceCardBrush)
-                                            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(50))
-                                            .clickable {
-                                                val q = (item.quantity.toDoubleOrNull() ?: 0.0) + 1.0
-                                                items = items.toMutableList().also { it[index] = item.copy(quantity = q.toString()) }
-                                            },
-                                        contentAlignment = Alignment.Center
-                                    ) { Text("+", color = MaterialTheme.colorScheme.onSurface, fontSize = 22.sp) }
-                                }
-                            }
-                            if (items.size > 1) TextButton(onClick = { items = items.toMutableList().also { it.removeAt(index) } }) {
-                                Text("Remove item", color = Color(0xFFFF8A8A), fontSize = 12.sp)
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Box(
+                                    Modifier.size(36.dp).clip(RoundedCornerShape(50)).background(invoiceCardBrush)
+                                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(50))
+                                        .clickable {
+                                            val q = (item.quantity.toDoubleOrNull() ?: 1.0) - 1.0
+                                            if (q > 0) items = items.toMutableList().also { it[index] = item.copy(quantity = q.toString()) }
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) { Text("−", color = MaterialTheme.colorScheme.onSurface, fontSize = 22.sp) }
+                                Text(item.quantity, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                                Box(
+                                    Modifier.size(36.dp).clip(RoundedCornerShape(50)).background(invoiceCardBrush)
+                                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(50))
+                                        .clickable {
+                                            val q = (item.quantity.toDoubleOrNull() ?: 0.0) + 1.0
+                                            items = items.toMutableList().also { it[index] = item.copy(quantity = q.toString()) }
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) { Text("+", color = MaterialTheme.colorScheme.onSurface, fontSize = 22.sp) }
                             }
                         }
                     }
+                    Divider(color = MaterialTheme.colorScheme.outlineVariant)
                     TextButton(onClick = { items = items + DraftItem() }, modifier = Modifier.fillMaxWidth()) {
-                        Text("+ Add item", color = Color(0xFF258BFF), fontWeight = FontWeight.SemiBold)
+                        Text("+  Item", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -939,13 +929,18 @@ private fun InvoiceEditor(
                     }
                 }
             }
-            OutlinedTextField(dueText, { dueText = it }, label = { Text("Due date (yyyy-MM-dd)") },
-                modifier = Modifier.fillMaxWidth().padding(top = 10.dp), singleLine = true)
-            OutlinedTextField(notes, { notes = it }, label = { Text("Invoice notes") },
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp), minLines = 2)
-            OutlinedButton(onClick = { scanMessage = ""; barcodeScanner.launch(ScanOptions().setPrompt("Scan product barcode").setBeepEnabled(false).setOrientationLocked(false)) },
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("Scan barcode / POS item") }
-            if (scanMessage.isNotBlank()) Text(scanMessage, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.padding(8.dp))
+            TextButton(onClick = { showExtraDetails = !showExtraDetails }, modifier = Modifier.fillMaxWidth()) {
+                Text(if (showExtraDetails) "Hide additional details" else "Additional details", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+            }
+            if (showExtraDetails) {
+                OutlinedTextField(dueText, { dueText = it }, label = { Text("Due date (yyyy-MM-dd)") },
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp), singleLine = true)
+                OutlinedTextField(notes, { notes = it }, label = { Text("Invoice notes") },
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp), minLines = 2)
+                OutlinedButton(onClick = { scanMessage = ""; barcodeScanner.launch(ScanOptions().setPrompt("Scan product barcode").setBeepEnabled(false).setOrientationLocked(false)) },
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("Scan barcode / POS item") }
+                if (scanMessage.isNotBlank()) Text(scanMessage, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.padding(8.dp))
+            }
             if (existing != null && existing.id > 0L && (computedTotal ?: 0L) < existing.paidPaise) {
                 Text("Invoice total cannot be lower than payments already received.", color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(8.dp))
             }
@@ -988,6 +983,66 @@ private fun InvoiceEditor(
                 ) { Text("Save", fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
             }
         }
+        }
+
+        if (editingItemIndex != null) {
+            AlertDialog(
+                onDismissRequest = { editingItemIndex = null; editingProductMenu = false },
+                title = { Text("Edit item") },
+                text = {
+                    Column {
+                        OutlinedTextField(
+                            value = editingDescription,
+                            onValueChange = { editingDescription = it; editingProductId = null },
+                            label = { Text("Item name") },
+                            singleLine = true
+                        )
+                        OutlinedTextField(
+                            value = editingPrice,
+                            onValueChange = { editingPrice = it },
+                            label = { Text("Price ₹") },
+                            modifier = Modifier.padding(top = 8.dp),
+                            singleLine = true
+                        )
+                        TextButton(onClick = { editingProductMenu = true }) {
+                            Text("Choose saved product")
+                        }
+                        DropdownMenu(expanded = editingProductMenu, onDismissRequest = { editingProductMenu = false }) {
+                            products.forEach { product ->
+                                DropdownMenuItem(
+                                    text = { Text(product.name) },
+                                    onClick = {
+                                        editingDescription = product.name
+                                        editingProductId = product.id
+                                        editingProductMenu = false
+                                    }
+                                )
+                            }
+                        }
+                        if (items.size > 1) {
+                            TextButton(onClick = {
+                                val index = editingItemIndex
+                                if (index != null) items = items.toMutableList().also { if (index in it.indices) it.removeAt(index) }
+                                editingItemIndex = null
+                            }) {
+                                Text("Remove item", color = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val index = editingItemIndex
+                        if (index != null && index in items.indices) {
+                            items = items.toMutableList().also {
+                                it[index] = it[index].copy(description = editingDescription, price = editingPrice, productId = editingProductId)
+                            }
+                        }
+                        editingItemIndex = null
+                    }) { Text("Save item") }
+                },
+                dismissButton = { TextButton(onClick = { editingItemIndex = null }) { Text("Cancel") } }
+            )
         }
     }
 }
