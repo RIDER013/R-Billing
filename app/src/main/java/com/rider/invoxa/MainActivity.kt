@@ -1075,7 +1075,7 @@ private fun InvoiceEditor(
                         invoiceNumber = existing?.takeIf { it.id > 0L }?.invoiceNumber ?: "RB-" + System.currentTimeMillis(),
                         customerId = customerId, issueDate = existing?.issueDate ?: System.currentTimeMillis(),
                         dueDate = if (dueText.isBlank()) null else parseDate(dueText),
-                        subtotalPaise = subtotal, taxPaise = tax, discountPaise = discount, totalPaise = total,
+                        subtotalPaise = subtotal, taxPaise = tax, discountPaise = discount ?: 0L, totalPaise = total,
                         notes = notes.trim(),
                         status = when { (existing?.paidPaise ?: 0L) >= total -> "PAID"; (existing?.paidPaise ?: 0L) > 0L -> "PARTIAL"; else -> "UNPAID" },
                         createdAt = existing?.createdAt ?: System.currentTimeMillis(),
