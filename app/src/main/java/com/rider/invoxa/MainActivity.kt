@@ -796,8 +796,22 @@ private fun InvoiceEditor(
                 "next", "next step", "go next" -> { voiceStep = (voiceStep + 1).coerceAtMost(3); voiceError = "" }
                 "back", "previous" -> { voiceStep = (voiceStep - 1).coerceAtLeast(0); voiceError = "" }
                 "done", "finish" -> {
-                    if (voiceCustomerName.isNotBlank() && voiceItemName.isNotBlank() && money(voiceItemPrice) != null) voiceStep = 4
-                    else voiceError = "Customer name, item name and valid price are required."
+                    if (voiceCustomerName.isNotBlank() && voiceItemName.isNotBlank() && money(voiceItemPrice) != null) {
+                        val selected = customers.firstOrNull { it.id == customerId }
+                        val updatedCustomer = Customer(
+                            id = selected?.id ?: 0L, name = voiceCustomerName.trim(),
+                            phone = voiceCustomerPhone.trim().ifBlank { selected?.phone.orEmpty() },
+                            email = selected?.email.orEmpty(), address = selected?.address.orEmpty(),
+                            taxNumber = selected?.taxNumber.orEmpty(), createdAt = selected?.createdAt ?: System.currentTimeMillis()
+                        )
+                        onSaveCustomer(updatedCustomer) { savedId ->
+                            customerId = savedId
+                            items = items.filterNot { it.description.isBlank() && it.price.isBlank() } + DraftItem(
+                                description = voiceItemName.trim(), quantity = "1", price = voiceItemPrice.trim()
+                            )
+                            voiceWizardOpen = false
+                        }
+                    } else voiceError = "Customer name, item name and valid price are required."
                 }
                 else -> {
                     when (voiceStep) {
