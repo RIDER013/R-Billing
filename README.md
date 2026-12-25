@@ -40,7 +40,7 @@ R-Billing is an offline-first Android application for small-business billing and
 1. Install Android Studio with Android SDK Platform 36, Build Tools 36.0.0 and JDK 17.
 2. Clone/download this repository.
 3. Create a Firebase project and register an Android app with application ID `com.rider.invoxa`.
-4. Enable **Authentication → Google** and **Email/Password**. Add your debug and release SHA-1 fingerprints to the Firebase Android app.
+4. Enable **Authentication → Google**. Add the SHA-1 fingerprints for your debug and release signing certificates to the Firebase Android app.
 5. Download your own Firebase `google-services.json` and place it at `app/google-services.json`. The real file is intentionally git-ignored; never commit your private project configuration.
 6. Open the project in Android Studio and sync Gradle.
 7. Build/run the app on an Android 7.0+ device or emulator.
@@ -53,22 +53,19 @@ gradle :app:assembleDebug
 
 Full installation, Firebase, signing, backend and customization steps are in **[DOCUMENTATION.md](DOCUMENTATION.md)**.
 
-## Release signing
+## Signed release build
 
-Create and securely retain your own upload keystore. Never use another seller's keystore or commit yours. Configure these local environment variables before a release build:
+The GitHub Actions workflow **Android APK and AAB build** can be started from **Actions → Android APK and AAB build → Run workflow**. It builds a debug APK and, when all four signing secrets are configured, a signed release APK and AAB. The workflow fails if signing secrets are missing; it does not label unsigned files as upload-ready.
 
-- `ANDROID_KEYSTORE_PATH` — absolute path to your `.jks` / `.keystore` file
+Configure these repository Actions secrets:
+- `ANDROID_KEYSTORE_BASE64` — base64-encoded bytes of your private upload keystore
 - `ANDROID_KEYSTORE_PASSWORD`
 - `ANDROID_KEY_ALIAS`
 - `ANDROID_KEY_PASSWORD`
 
-Then run:
+Use a signing key controlled by the publisher who will maintain future updates. Keep secure backups and never commit/share the keystore or passwords. After a successful run, download the `R-Billing-release-signed` artifact ZIP from that exact run. Verify the APK with `apksigner verify --verbose --print-certs app-release.apk` and the AAB with `jarsigner -verify -verbose -certs app-release.aab`.
 
-```bash
-gradle :app:assembleRelease :app:bundleRelease
-```
-
-Without these values, Gradle can produce an **unsigned** release output; it is not ready for store upload.
+See [DOCUMENTATION.md](DOCUMENTATION.md#6-release-keystore-and-github-actions-signing).
 
 ## Optional payment backend
 
@@ -83,7 +80,7 @@ Do not put Razorpay secrets, keystore passwords, Firebase service-account privat
 - `firestore.rules` — owner-scoped Firestore backup rules
 - `.github/workflows/` — CI/build workflows
 - `DOCUMENTATION.md` — buyer installation, configuration, build and customization guide
-- `PRIVACY_POLICY.md` — publication template; complete the contact/legal placeholders before public distribution
+- `PRIVACY_POLICY.md` — current developer contact and data-handling policy
 
 ## Important limitations and buyer responsibilities
 
@@ -91,7 +88,7 @@ Do not put Razorpay secrets, keystore passwords, Firebase service-account privat
 - The optional Worker must be deployed and configured by the buyer. The repository does not include Razorpay credentials or a signing keystore.
 - GST e-invoice/e-way bill live submission is not implemented. Do not advertise it as an active feature.
 - The assistant is local rule-based logic, not a generative AI model.
-- Complete `PRIVACY_POLICY.md` with the actual legal developer name, monitored contact email and published policy URL before marketplace submission or public release.
+- The current `PRIVACY_POLICY.md` identifies the original developer and support contacts. A buyer who redistributes or operates a modified product must replace the operator identity, contact details, enabled-provider descriptions and policy URL with accurate information.
 - Review third-party SDK licences and marketplace-specific source-code packaging requirements before listing.
 
 ## Licence
