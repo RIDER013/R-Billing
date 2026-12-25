@@ -69,12 +69,19 @@ jobs:
           yes | "$SDKMANAGER" --licenses >/dev/null || true
           "$SDKMANAGER" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0" "platforms;android-35"
       - name: Prepare CI-only Firebase config when buyer config is absent
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
         shell: bash
         run: |
           set -euo pipefail
           if [ ! -f app/google-services.json ]; then
-            cp app/google-services.example.json app/google-services.json
-            echo 'Using compile-only placeholder Firebase config. Live authentication/cloud sync is not configured by this CI build.'
+            if [ -n "${GOOGLE_SERVICES_JSON_BASE64:-}" ]; then
+              printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > app/google-services.json
+              echo 'Using real Firebase config from GOOGLE_SERVICES_JSON_BASE64 secret.'
+            else
+              cp app/google-services.example.json app/google-services.json
+              echo 'Using compile-only placeholder Firebase config.'
+            fi
           fi
       - name: Run Robolectric JVM feature tests
         run: gradle :app:testDebugUnitTest
