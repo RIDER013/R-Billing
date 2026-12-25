@@ -1274,7 +1274,7 @@ private fun CloudAccountScreen(context: Context, db: AppDatabase, isFirstLaunch:
             googleEnabled = googleClientId.isNotBlank() && !busy,
             onGoogle = {
                 status = ""
-                googleSignInLauncher.launch(googleSignInClient.signInIntent)
+                googleSignInClient.signOut().addOnCompleteListener { googleSignInLauncher.launch(googleSignInClient.signInIntent) }
             },
             onOffline = onContinueOffline
         )
@@ -1283,7 +1283,7 @@ private fun CloudAccountScreen(context: Context, db: AppDatabase, isFirstLaunch:
             if (currentUser == null) {
                 Button(
                     enabled = !busy && googleClientId.isNotBlank(),
-                    onClick = { status = ""; googleSignInLauncher.launch(googleSignInClient.signInIntent) },
+                    onClick = { status = ""; googleSignInClient.signOut().addOnCompleteListener { googleSignInLauncher.launch(googleSignInClient.signInIntent) } },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Continue with Google") }
                 if (googleClientId.isBlank()) {
@@ -1377,6 +1377,7 @@ private fun CloudAccountScreen(context: Context, db: AppDatabase, isFirstLaunch:
                 }, modifier = Modifier.fillMaxWidth()) { Text("Restore cloud to this device") }
                 OutlinedButton(enabled = !busy, onClick = {
                     auth.signOut()
+                                googleSignInClient.signOut()
                     currentUser = null
                     conflict = false
                     status = "Signed out."
