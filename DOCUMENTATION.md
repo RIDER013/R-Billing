@@ -81,7 +81,7 @@ Debug APK output:
 app/build/outputs/apk/debug/app-debug.apk
 ```
 
-The current app initializes Firebase Authentication during startup and account-screen composition, so a valid buyer-owned Firebase Android configuration is required even when the user intends to use local billing only. Enable the Google provider. The current account UI exposes Google Sign-In; do not assume Email/Password login is included.
+The app initializes Firebase Authentication during startup and includes Google Sign-In/cloud features. A valid buyer-owned Firebase Android configuration is required. Enable the Google provider and register the release certificate SHA-1 fingerprint.
 
 ## 5. Firebase and Google Sign-In setup
 
