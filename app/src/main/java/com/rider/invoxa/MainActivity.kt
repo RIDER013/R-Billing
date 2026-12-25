@@ -748,10 +748,18 @@ private fun InvoiceEditor(
     loadItems: suspend (Long) -> List<InvoiceItem>,
     initialItems: List<InvoiceItem> = emptyList(),
     onCancel: () -> Unit,
-    onSave: (Invoice, List<InvoiceItem>) -> Unit
+    onSave: (Invoice, List<InvoiceItem>) -> Unit,
+    onSaveCustomer: (Customer, (Long) -> Unit) -> Unit
 ) {
     var customerId by rememberSaveable(existing?.id) { mutableStateOf(existing?.customerId) }
     var menu by remember { mutableStateOf(false) }
+    var customerEditorOpen by rememberSaveable { mutableStateOf(false) }
+    var customerEditorId by remember { mutableStateOf<Long?>(null) }
+    var customerName by rememberSaveable { mutableStateOf("") }
+    var customerPhone by rememberSaveable { mutableStateOf("") }
+    var customerEmail by rememberSaveable { mutableStateOf("") }
+    var customerAddress by rememberSaveable { mutableStateOf("") }
+    var customerGst by rememberSaveable { mutableStateOf("") }
     var taxText by rememberSaveable(existing?.id) { mutableStateOf(if (existing == null || existing.subtotalPaise == 0L) "0" else ((existing.taxPaise * 100.0) / existing.subtotalPaise).toString()) }
     var discountText by rememberSaveable(existing?.id) { mutableStateOf(if (existing == null) "0" else (existing.discountPaise / 100.0).toString()) }
     var dueText by rememberSaveable(existing?.id) { mutableStateOf(existing?.dueDate?.let { dateText(it) }.orEmpty()) }
@@ -835,22 +843,36 @@ private fun InvoiceEditor(
                 shape = RoundedCornerShape(14.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-                Row(Modifier.fillMaxWidth().clickable { menu = true }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier.size(40.dp).clip(RoundedCornerShape(50))
-                            .background(if (dayMode) Brush.linearGradient(listOf(Color(0xFF080809), Color(0xFF303035), Color(0xFF09090A))) else invoiceCardBrush)
-                            .border(1.dp, Color(0xFFBFC0C4), RoundedCornerShape(50)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("♙", color = if (dayMode) Color(0xFFF1F1F2) else Color(0xFF111114), fontSize = 21.sp)
+                Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                    Row(Modifier.fillMaxWidth().clickable { menu = true }.padding(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier.size(40.dp).clip(RoundedCornerShape(50))
+                                .background(if (dayMode) Brush.linearGradient(listOf(Color(0xFF080809), Color(0xFF303035), Color(0xFF09090A))) else invoiceCardBrush)
+                                .border(1.dp, Color(0xFFBFC0C4), RoundedCornerShape(50)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("♙", color = if (dayMode) Color(0xFFF1F1F2) else Color(0xFF111114), fontSize = 21.sp)
+                        }
+                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                            Text(customers.firstOrNull { it.id == customerId }?.name ?: "Select customer",
+                                color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
+                            Text(customers.firstOrNull { it.id == customerId }?.phone.orEmpty().ifBlank { "Customer details" },
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                        }
+                        Text("›", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 26.sp)
                     }
-                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                        Text(customers.firstOrNull { it.id == customerId }?.name ?: "Select customer",
-                            color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
-                        Text(customers.firstOrNull { it.id == customerId }?.phone.orEmpty().ifBlank { "Customer details" },
-                            color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        TextButton(onClick = {
+                            val selected = customers.firstOrNull { it.id == customerId }
+                            customerEditorId = selected?.id
+                            customerName = selected?.name.orEmpty()
+                            customerPhone = selected?.phone.orEmpty()
+                            customerEmail = selected?.email.orEmpty()
+                            customerAddress = selected?.address.orEmpty()
+                            customerGst = selected?.taxNumber.orEmpty()
+                            customerEditorOpen = true
+                        }) { Text(if (customerId == null) "+ Add customer" else "Edit details") }
                     }
-                    Text("›", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 26.sp)
                 }
             }
             DropdownMenu(menu, { menu = false }) {
@@ -962,8 +984,21 @@ private fun InvoiceEditor(
                     Text("Total", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                     Text(rupees((computedTotal ?: 0L).coerceAtLeast(0L)), color = MaterialTheme.colorScheme.onSurface, fontSize = 25.sp, fontWeight = FontWeight.Bold, fontFamily = MaterialTheme.typography.displaySmall.fontFamily)
                 }
-                Button(onClick = {
-                    val total = subtotal + tax - discount!!
+                Column(horizontalAlignment = Alignment.End) {
+                    if (!valid) {
+                        val reason = when {
+                            customerId == null -> "Select a customer or add one to enable Save."
+                            items.isEmpty() -> "Add at least one item."
+                            items.any { it.description.isBlank() || money(it.price) == null || (it.quantity.toDoubleOrNull()?.let { q -> !q.isFinite() || q <= 0 } != false) } -> "Enter item name, valid quantity and price."
+                            !taxValid -> "Enter tax between 0 and 100%."
+                            discount == null -> "Enter a valid discount amount."
+                            computedTotal == null || computedTotal < 0L -> "Discount cannot exceed subtotal plus tax."
+                            else -> "Check invoice details before saving."
+                        }
+                        Text(reason, color = MaterialTheme.colorScheme.error, fontSize = 11.sp, modifier = Modifier.padding(bottom = 6.dp))
+                    }
+                    Button(onClick = {
+                    val total = computedTotal!!
                     val inv = Invoice(
                         id = existing?.id ?: 0L,
                         invoiceNumber = existing?.takeIf { it.id > 0L }?.invoiceNumber ?: "RB-" + System.currentTimeMillis(),
@@ -988,8 +1023,37 @@ private fun InvoiceEditor(
                     ),
                     modifier = Modifier.height(54.dp).widthIn(min = 116.dp)
                 ) { Text("Save", fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
+                }
             }
         }
+        }
+
+        if (customerEditorOpen) {
+            AlertDialog(
+                onDismissRequest = { customerEditorOpen = false },
+                title = { Text(if (customerEditorId == null) "Add customer" else "Edit customer details") },
+                text = {
+                    Column(Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                        OutlinedTextField(customerName, { customerName = it }, label = { Text("Name *") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        OutlinedTextField(customerPhone, { customerPhone = it }, label = { Text("Phone") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        OutlinedTextField(customerEmail, { customerEmail = it }, label = { Text("Email") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        OutlinedTextField(customerAddress, { customerAddress = it }, label = { Text("Address") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(customerGst, { customerGst = it }, label = { Text("GST / Tax number") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    }
+                },
+                confirmButton = {
+                    TextButton(enabled = customerName.isNotBlank(), onClick = {
+                        val selected = customers.firstOrNull { it.id == customerEditorId }
+                        val customer = Customer(
+                            id = customerEditorId ?: 0L, name = customerName.trim(), phone = customerPhone.trim(),
+                            email = customerEmail.trim(), address = customerAddress.trim(), taxNumber = customerGst.trim(),
+                            createdAt = selected?.createdAt ?: System.currentTimeMillis()
+                        )
+                        onSaveCustomer(customer) { savedId -> customerId = savedId; customerEditorOpen = false }
+                    }) { Text("Save customer") }
+                },
+                dismissButton = { TextButton(onClick = { customerEditorOpen = false }) { Text("Cancel") } }
+            )
         }
 
         if (editingItemIndex != null) {
