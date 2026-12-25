@@ -1,4 +1,4 @@
-# R-Billing — Buyer Installation & Technical Documentation
+# R-Billing — Buyer Installation & Technical Documentation 
 
 **Product:** R-Billing  
 **Brand:** RIDER  
