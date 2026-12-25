@@ -2,6 +2,17 @@ name: Android APK and AAB build
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - 'gradle/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
+      - '.github/workflows/android-build.yml'
+      - 'README.md'
+      - 'DOCUMENTATION.md'
 
 concurrency:
   group: r-billing-${{ github.workflow }}-${{ github.ref }}
@@ -57,32 +68,90 @@ jobs:
           test -x "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null || true
           "$SDKMANAGER" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0" "platforms;android-35"
+      - name: Prepare CI-only Firebase config when buyer config is absent
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -f app/google-services.json ]; then
+            cp app/google-services.example.json app/google-services.json
+            echo 'Using compile-only placeholder Firebase config. Live authentication/cloud sync is not configured by this CI build.'
+          fi
       - name: Run Robolectric JVM feature tests
         run: gradle :app:testDebugUnitTest
       - name: Build debug and instrumentation test APKs
         id: build-debug
         run: gradle :app:assembleDebug :app:assembleDebugAndroidTest
-      - name: Build release APK and Android App Bundle
-        id: build-release
-        if: github.event_name == 'push'
+      - name: Require all release signing secrets
+        shell: bash
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/r-billing-upload.jks
         run: |
           set -euo pipefail
-          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
-            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
-            test -s "$ANDROID_KEYSTORE_PATH"
-            gradle :app:assembleRelease :app:bundleRelease
-            echo "release_signed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "Release signing secrets are not configured; building an unsigned AAB for validation only."
-            gradle :app:bundleRelease
-            echo "release_signed=false" >> "$GITHUB_OUTPUT"
+          missing=()
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!name:-}" ]; then missing+=("$name"); fi
+          done
+          if [ "${#missing[@]}" -ne 0 ]; then
+            printf 'Missing required GitHub Actions secret(s): %s\n' "${missing[*]}" >&2
+            exit 1
           fi
+      - name: Decode upload keystore
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/r-billing-upload.jks"
+          test -s "$RUNNER_TEMP/r-billing-upload.jks"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/r-billing-upload.jks" >> "$GITHUB_ENV"
+          echo "ANDROID_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "ANDROID_KEY_ALIAS=$ANDROID_KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "ANDROID_KEY_PASSWORD=$ANDROID_KEY_PASSWORD" >> "$GITHUB_ENV"
+      - name: Build signed release APK and Android App Bundle
+        id: build-release
+        run: gradle :app:assembleRelease :app:bundleRelease
+      - name: Verify release APK and AAB signatures
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/release/app-release.apk"
+          AAB="app/build/outputs/bundle/release/app-release.aab"
+          test -s "$APK"
+          test -s "$AAB"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner -print | sort -V | tail -n 1)"
+          test -x "$APKSIGNER"
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          jarsigner -verify -verbose -certs "$AAB"
+      - name: Prepare signed release artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release-artifacts
+          cp app/build/outputs/apk/release/app-release.apk release-artifacts/
+          cp app/build/outputs/bundle/release/app-release.aab release-artifacts/
+          cat > release-artifacts/BUILD-METADATA.txt <<EOF
+          Repository: ${{ github.repository }}
+          Commit: ${{ github.sha }}
+          Workflow run: ${{ github.run_number }}
+          Application ID: com.rider.invoxa
+          Version: 1.0.0 (versionCode 1)
+          APK and AAB signatures: verified in workflow
+          Firebase: CI placeholder used only when buyer config is absent
+          EOF
+      - name: Upload signed release APK and AAB artifact
+        if: steps.build-release.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: R-Billing-release-signed
+          path: release-artifacts/*
+          if-no-files-found: error
+          retention-days: 30
       - name: Upload Android instrumentation test APK artifact
         if: always() && steps.build-debug.outcome == 'success'
         uses: actions/upload-artifact@v4
