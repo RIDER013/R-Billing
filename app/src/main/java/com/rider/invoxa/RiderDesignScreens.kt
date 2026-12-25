@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.StrokeCap
 import com.rider.invoxa.data.Customer
 import com.rider.invoxa.data.Invoice
+import com.rider.invoxa.data.InvoiceWithItems
 import com.rider.invoxa.data.Product
 
 private fun rbMoney(paise: Long): String =
@@ -328,7 +329,7 @@ fun RiderRoyalSplashScreen() {
 @Composable
 fun RiderDesignHomeScreen(
     billed: Long, paid: Long, outstanding: Long, overdue: Long,
-    invoices: List<Invoice>, customers: List<Customer>, products: List<Product>, lowStockCount: Int,
+    invoices: List<Invoice>, invoiceDetails: List<InvoiceWithItems>, customers: List<Customer>, products: List<Product>, lowStockCount: Int,
     onInvoices: () -> Unit, onCreate: () -> Unit, onCustomers: () -> Unit, onMore: () -> Unit,
     onPayment: () -> Unit, onItems: () -> Unit, onInvoiceClick: (Invoice) -> Unit,
     onProfile: () -> Unit = {}
@@ -472,14 +473,15 @@ fun RiderDesignHomeScreen(
                                     .border(1.dp, Color(0xFFBFC0C4), RoundedCornerShape(50)),
                                 contentAlignment = Alignment.Center
                             ) {
+                                val productName = invoiceDetails.firstOrNull { it.invoice.id == invoice.id }?.items?.firstOrNull()?.description.orEmpty()
                                 Text(
-                                    customer?.name?.split(" ")?.mapNotNull { it.firstOrNull() }?.take(2)?.joinToString("") ?: "WC",
+                                    (customer?.name ?: productName).split(" ").mapNotNull { it.firstOrNull() }.take(2).joinToString("").ifBlank { "•" },
                                     color = medallionInk, fontSize = 13.sp, fontWeight = FontWeight.SemiBold
                                 )
                             }
                             Column(Modifier.weight(1f).padding(start = 11.dp)) {
-                                Text(customer?.name ?: "Walk-in customer", color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                Text(invoice.invoiceNumber, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
+                                customer?.let { Text(it.name, color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
+                                Text(invoiceDetails.firstOrNull { it.invoice.id == invoice.id }?.items?.firstOrNull()?.description.orEmpty(), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, maxLines = 1)
                             }
                             Column(horizontalAlignment = Alignment.End) {
                                 Text(rbMoney(invoice.totalPaise), color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
@@ -590,7 +592,7 @@ fun RiderDesignCustomersScreen(
                     Image(painter = painterResource(R.drawable.rb_brushed_grain), contentDescription = null,
                         contentScale = ContentScale.FillBounds, modifier = Modifier.matchParentSize().clip(RoundedCornerShape(15.dp)))
                     Column {
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 13.dp),
+                        Row(Modifier.fillMaxWidth().clickable { onEdit(customer) }.padding(horizontal = 13.dp, vertical = 13.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(47.dp).clip(RoundedCornerShape(14.dp))
                                 .background(if (dayMode) Brush.linearGradient(listOf(Color(0xFFE8E8EA), Color(0xFF8F9095), Color.White))
@@ -621,7 +623,7 @@ fun RiderDesignCustomersScreen(
                         Row(Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 2.dp),
                             horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                             TextButton(onClick = { onEdit(customer) }) {
-                                Text("EDIT", color = metalInk, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Text("EDIT DETAILS", color = metalInk, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             }
                             TextButton(onClick = { onHistory(customer) }) {
                                 Text("INVOICE HISTORY", color = metalInk, fontSize = 9.sp, fontWeight = FontWeight.Bold)
@@ -654,7 +656,7 @@ fun RiderDesignCustomersScreen(
 
 @Composable
 fun RiderDesignInvoicesScreen(
-    invoices: List<Invoice>, customers: List<Customer>, customerFilterId: Long?, query: String, onQueryChange: (String) -> Unit,
+    invoices: List<Invoice>, invoiceDetails: List<InvoiceWithItems>, customers: List<Customer>, customerFilterId: Long?, query: String, onQueryChange: (String) -> Unit,
     onEdit: (Invoice) -> Unit, onDuplicate: (Invoice) -> Unit, onRemind: (Invoice, String) -> Unit,
     onShare: (Invoice, String) -> Unit, onPayment: (Invoice) -> Unit, onHistory: (Invoice) -> Unit,
     onPdf: (Invoice, String) -> Unit, onDelete: (Invoice) -> Unit, onCreate: () -> Unit,
@@ -720,14 +722,15 @@ fun RiderDesignInvoicesScreen(
                                     .border(1.dp, Color(0xFFBFC0C4), RoundedCornerShape(50)),
                                 contentAlignment = Alignment.Center
                             ) {
+                                val productName = invoiceDetails.firstOrNull { it.invoice.id == invoice.id }?.items?.firstOrNull()?.description.orEmpty()
                                 Text(
-                                    customerName.split(" ").mapNotNull { it.firstOrNull() }.take(2).joinToString(""),
+                                    (customers.firstOrNull { it.id == invoice.customerId }?.name ?: productName).split(" ").mapNotNull { it.firstOrNull() }.take(2).joinToString("").ifBlank { "•" },
                                     color = medallionInk, fontSize = 13.sp, fontWeight = FontWeight.SemiBold
                                 )
                             }
                             Column(Modifier.weight(1f).padding(start = 11.dp)) {
-                                Text(customerName, color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                Text(invoice.invoiceNumber, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
+                                customers.firstOrNull { it.id == invoice.customerId }?.let { Text(it.name, color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
+                                Text(invoiceDetails.firstOrNull { it.invoice.id == invoice.id }?.items?.firstOrNull()?.description.orEmpty(), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, maxLines = 1)
                             }
                             Column(horizontalAlignment = Alignment.End) {
                                 Text(rbMoney(invoice.totalPaise), color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
