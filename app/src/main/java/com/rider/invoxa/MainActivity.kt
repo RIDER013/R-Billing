@@ -254,6 +254,7 @@ private fun BillingApp(db: AppDatabase) {
 
     val customers by db.customerDao().observeAll().collectAsState(initial = emptyList())
     val invoices by db.invoiceDao().observeAll().collectAsState(initial = emptyList())
+    val invoiceDetails by db.invoiceDao().observeAllWithItems().collectAsState(initial = emptyList())
     val products by db.productDao().observeAll().collectAsState(initial = emptyList())
     val lowStockCount by db.productDao().observeLowStockCount().collectAsState(initial = 0)
     val productSales by db.productDao().observeSalesSummary().collectAsState(initial = emptyList())
@@ -340,7 +341,7 @@ private fun BillingApp(db: AppDatabase) {
                         .sumOf { (it.totalPaise - it.paidPaise).coerceAtLeast(0L) }
                     RiderDesignHomeScreen(
                         billed = billed, paid = paid, outstanding = outstanding, overdue = overduePaise,
-                        invoices = invoices, customers = customers, products = products, lowStockCount = lowStockCount,
+                        invoices = invoices, invoiceDetails = invoiceDetails, customers = customers, products = products, lowStockCount = lowStockCount,
                         onInvoices = { screen = Screen.INVOICES.name },
                         onCreate = {
                             invoiceReturnScreen = Screen.HOME.name; invoiceToEdit = null
@@ -356,7 +357,7 @@ private fun BillingApp(db: AppDatabase) {
                 }
                 Screen.INVOICES -> {
                     RiderDesignInvoicesScreen(
-                        invoices = invoices, customers = customers, customerFilterId = historyCustomerId, query = invoiceQuery,
+                        invoices = invoices, invoiceDetails = invoiceDetails, customers = customers, customerFilterId = historyCustomerId, query = invoiceQuery,
                         onQueryChange = { invoiceQuery = it },
                         onEdit = { invoice ->
                             invoiceReturnScreen = Screen.INVOICES.name
@@ -794,6 +795,7 @@ private fun InvoiceEditor(
     val computedTotal = if (subtotal >= 0L && tax >= 0L && discount != null) runCatching { Math.subtractExact(Math.addExact(subtotal, tax), discount) }.getOrNull() else null
     val valid = items.isNotEmpty() && amounts.all { it.second >= 0L } && subtotal >= 0L && items.all { it.description.isNotBlank() && (it.quantity.toDoubleOrNull()?.let { q -> q.isFinite() && q > 0 } == true) && money(it.price) != null } &&
         taxValid && tax >= 0L && discount != null && computedTotal != null && computedTotal >= 0L &&
+        customerId != null &&
         (existing == null || existing.id == 0L || computedTotal >= existing.paidPaise) &&
         (dueText.isBlank() || parseDate(dueText) != null)
     val dayMode = MaterialTheme.colorScheme.background.red > 0.5f
@@ -852,7 +854,6 @@ private fun InvoiceEditor(
                 }
             }
             DropdownMenu(menu, { menu = false }) {
-                DropdownMenuItem(text = { Text("Walk-in customer") }, onClick = { customerId = null; menu = false })
                 customers.forEach { c -> DropdownMenuItem(text = { Text(c.name) }, onClick = { customerId = c.id; menu = false }) }
             }
             Card(Modifier.fillMaxWidth().padding(top = 12.dp).shadow(8.dp, RoundedCornerShape(14.dp)),
