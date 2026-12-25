@@ -712,7 +712,7 @@ fun RiderDesignInvoicesScreen(
             RbCard(Modifier.fillMaxWidth()) {
                 Column {
                     shown.forEachIndexed { index, invoice ->
-                        val customerName = customers.firstOrNull { it.id == invoice.customerId }?.name ?: "Walk-in customer"
+                        val customerName = customers.firstOrNull { it.id == invoice.customerId }?.name.orEmpty()
                         val status = invoiceDisplayStatus(invoice)
                         var menuExpanded by remember(invoice.id) { mutableStateOf(false) }
                         Row(Modifier.fillMaxWidth().clickable { onHistory(invoice) }.padding(horizontal = 13.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
