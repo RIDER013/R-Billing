@@ -257,6 +257,21 @@ Increment `versionCode` for every Android update and set the user-visible `versi
 ### Business terminology and tax behavior
 Review the invoice, purchase, quotation, challan and report calculations before changing tax behavior. Local tax summaries are operational values, not certified tax advice or official returns.
 
+
+## Startup splash screen
+- **Splash UI, branding & text:** `app/src/main/java/com/rider/invoxa/RiderDesignScreens.kt` madhil `@Composable fun RiderRoyalSplashScreen()` (lines 285–326) edit kara. Brand text (`"R I D E R"`, `"R"`, `"R-BILLING"`), subtitle (`"ROYAL BUSINESS MANAGEMENT"`, `"YOUR BUSINESS. YOUR CONTROL."`), accent color (`gold = Color(0xFFD5B36A)`), aani gradient badlu shakta.
+- **Splash trigger & duration:** `app/src/main/java/com/rider/invoxa/MainActivity.kt` (lines 232–233 aani 332–334) madhil `LaunchedEffect(Unit)` madhla `delay(1900)` badlun duration adjust kara, kinva `showRoyalSplash` check kadhun splash skip kara.
+- **Pre-Compose window theme:** `app/src/main/AndroidManifest.xml` madhil `android:theme="@android:style/Theme.Material.Light.NoActionBar"` edit kara.
+
+## Customer-facing strings
+Ya project madhe `app/src/main/res/values/strings.xml` nahi. Customer-facing text khalil files madhe aahe:
+- **App / Launcher name:** `app/src/main/AndroidManifest.xml` (`android:label="R-Billing"`).
+- **In-app UI strings:** Jetpack Compose `Text(...)` aani Kotlin string literals:
+  - `app/src/main/java/com/rider/invoxa/MainActivity.kt`
+  - `app/src/main/java/com/rider/invoxa/RiderDesignScreens.kt`
+  - `app/src/main/java/com/rider/invoxa/OperationsScreen.kt`
+  - `app/src/main/java/com/rider/invoxa/RiderTools.kt`
+
 ## 10. Tests and verification
 
 Worker checks (from `worker/`):
