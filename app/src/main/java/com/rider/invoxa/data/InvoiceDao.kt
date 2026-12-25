@@ -64,6 +64,10 @@ interface InvoiceDao {
     @Query("SELECT * FROM invoices ORDER BY issueDate DESC, id DESC")
     fun observeAll(): Flow<List<Invoice>>
 
+    @Transaction
+    @Query("SELECT * FROM invoices ORDER BY issueDate DESC, id DESC")
+    fun observeAllWithItems(): Flow<List<InvoiceWithItems>>
+
     @Query("SELECT * FROM invoices WHERE customerId = :customerId ORDER BY issueDate DESC, id DESC")
     fun observeForCustomer(customerId: Long): Flow<List<Invoice>>
 
