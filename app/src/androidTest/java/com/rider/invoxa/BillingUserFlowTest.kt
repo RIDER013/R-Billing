@@ -53,7 +53,6 @@ class BillingUserFlowTest {
         composeRule.onNodeWithText("Back").performClick()
 
         composeRule.onNodeWithText("Create invoice").performClick()
-        composeRule.onNodeWithText("Walk-in customer").performClick()
         composeRule.onNodeWithText("Emulator QA customer").performClick()
         composeRule.onNodeWithText("Description").performScrollTo().performTextInput("QA service")
         composeRule.onNodeWithText("Quantity").performScrollTo().performTextInput("2")
