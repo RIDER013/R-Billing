@@ -1,6 +1,6 @@
 # R-Billing Privacy Policy
 
-**Last updated:** 24 December 2026
+**Last updated:** 25 December 2026
 
 **Public policy URL:** https://github.com/RIDER013/R-Billing/blob/main/PRIVACY_POLICY.md
 
@@ -21,7 +21,7 @@ Depending on the features you choose to use, R-Billing may handle:
 - **Business records:** business name, address, phone number and GSTIN/tax details entered in the business profile.
 - **Customer and supplier records:** names, phone numbers, email addresses, addresses and tax identifiers entered by the user.
 - **Business transactions:** invoice and quotation details, line items, amounts, tax/discount totals, payments, purchases, inventory, expenses and delivery challans.
-- **Account information:** email address and Firebase account identifier when you create or sign in to an account. Firebase Authentication handles password authentication; R-Billing does not receive or store your account password as ordinary app data.
+- **Account information:** email address and Firebase account identifier when you create or sign in to an account. Google Sign-In is handled through Firebase Authentication; R-Billing does not receive or store your Google account password as ordinary app data.
 - **Cloud backup data:** when signed in and using cloud sync, the app uploads a JSON snapshot of the supported business records to the signed-in user's Firestore backup location.
 - **Online payment metadata:** when online payments are configured and used, the backend processes invoice reference, order ID, amount, currency, payment status and payment identifiers for verification and reconciliation.
 - **Support messages:** information you choose to include when contacting support.
@@ -34,7 +34,7 @@ Core billing and business records are stored in the app's local Room/SQLite data
 
 ### Firebase
 
-If you create an account or use cloud backup/sync, Firebase Authentication is used for email/password sign-in and Cloud Firestore stores the account's cloud backup snapshot. Firestore access rules are intended to restrict each user's backup to that authenticated user. Firebase processes data under Google's applicable terms and privacy documentation.
+If you create an account or use cloud backup/sync, Firebase Authentication is used for Google Sign-In and Cloud Firestore stores the account's cloud backup snapshot. Firestore access rules are intended to restrict each user's backup to that authenticated user. Firebase processes data under Google's applicable terms and privacy documentation.
 
 ### Cloudflare
 
