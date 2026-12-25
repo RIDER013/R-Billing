@@ -488,6 +488,15 @@ private fun BillingApp(db: AppDatabase) {
                                     .onSuccess { pendingChallanConversionId = null; invoiceDraft = null; duplicateItems = emptyList(); screen = Screen.INVOICES.name }
                                     .onFailure { Toast.makeText(context, "Save failed: " + it.message, Toast.LENGTH_LONG).show() }
                             }
+                        },
+                        onSaveCustomer = { customer, onSaved ->
+                            scope.launch {
+                                runCatching {
+                                    if (customer.id == 0L) db.customerDao().insert(customer)
+                                    else { db.customerDao().update(customer); customer.id }
+                                }.onSuccess(onSaved)
+                                    .onFailure { Toast.makeText(context, "Customer save failed: " + it.message, Toast.LENGTH_LONG).show() }
+                            }
                         })
                 }
                 Screen.INVENTORY -> {
