@@ -245,17 +245,6 @@ The Worker routes `POST /gst/einvoice` and `POST /gst/ewaybill` deliberately ret
 - UI branding and theme: `app/src/main/java/com/rider/invoxa/RiderDesignScreens.kt`, `MainActivity.kt`, and `OperationsScreen.kt`
 - Bundled fonts and corresponding OFL licence files are under `app/src/main/res/font/` and `app/src/main/assets/licenses/`.
 
-### Application ID / package name
-Change `namespace` and `applicationId` in `app/build.gradle.kts`, then refactor Kotlin package declarations/directories and test package paths consistently. Register the new application ID as a separate Android app in Firebase, download a matching `google-services.json`, and re-register SHA fingerprints. Update Worker/Firebase configuration and any marketplace metadata. Do this before first production release; changing application ID after publishing creates a different Android app.
-
-### API / Worker endpoint
-Use the `R_BILLING_API_BASE_URL` Gradle property described above. Deploy your own Worker and configure its Firebase project ID and D1 binding.
-
-### Versioning
-Increment `versionCode` for every Android update and set the user-visible `versionName` in `app/build.gradle.kts`.
-
-### Business terminology and tax behavior
-Review the invoice, purchase, quotation, challan and report calculations before changing tax behavior. Local tax summaries are operational values, not certified tax advice or official returns.
 
 
 ## Startup splash screen
@@ -271,6 +260,19 @@ Ya project madhe `app/src/main/res/values/strings.xml` nahi. Customer-facing tex
   - `app/src/main/java/com/rider/invoxa/RiderDesignScreens.kt`
   - `app/src/main/java/com/rider/invoxa/OperationsScreen.kt`
   - `app/src/main/java/com/rider/invoxa/RiderTools.kt`
+
+### Application ID / package name
+Change `namespace` and `applicationId` in `app/build.gradle.kts`, then refactor Kotlin package declarations/directories and test package paths consistently. Register the new application ID as a separate Android app in Firebase, download a matching `google-services.json`, and re-register SHA fingerprints. Update Worker/Firebase configuration and any marketplace metadata. Do this before first production release; changing application ID after publishing creates a different Android app.
+
+### API / Worker endpoint
+Use the `R_BILLING_API_BASE_URL` Gradle property described above. Deploy your own Worker and configure its Firebase project ID and D1 binding.
+
+### Versioning
+Increment `versionCode` for every Android update and set the user-visible `versionName` in `app/build.gradle.kts`.
+
+### Business terminology and tax behavior
+Review the invoice, purchase, quotation, challan and report calculations before changing tax behavior. Local tax summaries are operational values, not certified tax advice or official returns.
+
 
 ## 10. Tests and verification
 
