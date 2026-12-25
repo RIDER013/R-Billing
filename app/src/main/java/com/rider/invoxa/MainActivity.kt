@@ -6,6 +6,7 @@ import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import android.os.Bundle
+import android.speech.RecognizerIntent
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -781,6 +782,35 @@ private fun InvoiceEditor(
     var editingProductId by remember { mutableStateOf<Long?>(null) }
     var editingProductMenu by remember { mutableStateOf(false) }
     var showExtraDetails by rememberSaveable { mutableStateOf(false) }
+    var voiceWizardOpen by rememberSaveable { mutableStateOf(false) }
+    var voiceStep by rememberSaveable { mutableIntStateOf(0) }
+    var voiceCustomerName by rememberSaveable { mutableStateOf("") }
+    var voiceCustomerPhone by rememberSaveable { mutableStateOf("") }
+    var voiceItemName by rememberSaveable { mutableStateOf("") }
+    var voiceItemPrice by rememberSaveable { mutableStateOf("") }
+    var voiceError by rememberSaveable { mutableStateOf("") }
+    val speechLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim().orEmpty()
+        if (result.resultCode == android.app.Activity.RESULT_OK && spoken.isNotBlank()) {
+            when (spoken.lowercase(Locale.getDefault())) {
+                "next", "next step", "go next" -> { voiceStep = (voiceStep + 1).coerceAtMost(3); voiceError = "" }
+                "back", "previous" -> { voiceStep = (voiceStep - 1).coerceAtLeast(0); voiceError = "" }
+                "done", "finish" -> {
+                    if (voiceCustomerName.isNotBlank() && voiceItemName.isNotBlank() && money(voiceItemPrice) != null) voiceStep = 4
+                    else voiceError = "Customer name, item name and valid price are required."
+                }
+                else -> {
+                    when (voiceStep) {
+                        0 -> voiceCustomerName = spoken
+                        1 -> voiceCustomerPhone = spoken
+                        2 -> voiceItemName = spoken
+                        3 -> voiceItemPrice = spoken.replace(Regex("[^0-9.]"), "")
+                    }
+                    voiceError = ""
+                }
+            }
+        }
+    }
     val barcodeScanner = rememberLauncherForActivityResult(ScanContract()) { result ->
         val code = result.contents
         if (code != null) {
@@ -846,6 +876,24 @@ private fun InvoiceEditor(
                 color = MaterialTheme.colorScheme.onSurface, fontSize = 20.sp, fontWeight = FontWeight.Black,
                 fontFamily = MaterialTheme.typography.headlineSmall.fontFamily, letterSpacing = 1.8.sp,
                 modifier = Modifier.padding(start = 14.dp))
+        }
+        if (existing == null || existing.id == 0L) {
+            Box(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp), contentAlignment = Alignment.Center) {
+                FilledIconButton(
+                    onClick = {
+                        voiceCustomerName = customers.firstOrNull { it.id == customerId }?.name.orEmpty()
+                        voiceCustomerPhone = customers.firstOrNull { it.id == customerId }?.phone.orEmpty()
+                        voiceItemName = ""
+                        voiceItemPrice = ""
+                        voiceStep = 0
+                        voiceError = ""
+                        voiceWizardOpen = true
+                    },
+                    modifier = Modifier.size(58.dp),
+                    shape = RoundedCornerShape(50),
+                    colors = IconButtonDefaults.filledIconButtonColors(containerColor = if (dayMode) Color(0xFF111114) else Color(0xFFE5E6E8), contentColor = if (dayMode) Color.White else Color(0xFF111114))
+                ) { Text("🎙", fontSize = 25.sp) }
+            }
         }
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
             Card(Modifier.fillMaxWidth().padding(top = 16.dp).shadow(8.dp, RoundedCornerShape(14.dp)),
@@ -1035,6 +1083,60 @@ private fun InvoiceEditor(
                 }
             }
         }
+        }
+
+        if (voiceWizardOpen) {
+            val voiceLabels = listOf("Customer name", "Customer phone", "Product / item name", "Selling price in rupees")
+            val voiceValues = listOf(voiceCustomerName, voiceCustomerPhone, voiceItemName, voiceItemPrice)
+            AlertDialog(
+                onDismissRequest = { voiceWizardOpen = false },
+                title = { Text("Voice invoice • Step ${voiceStep.coerceAtMost(3) + 1}/4") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(voiceLabels[voiceStep.coerceAtMost(3)], fontWeight = FontWeight.SemiBold)
+                        OutlinedTextField(
+                            value = voiceValues[voiceStep.coerceAtMost(3)],
+                            onValueChange = { value -> when (voiceStep) { 0 -> voiceCustomerName = value; 1 -> voiceCustomerPhone = value; 2 -> voiceItemName = value; 3 -> voiceItemPrice = value } },
+                            modifier = Modifier.fillMaxWidth(), singleLine = true,
+                            label = { Text("Speak or type here") }
+                        )
+                        FilledTonalButton(onClick = {
+                            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN")
+                                putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak ${voiceLabels[voiceStep.coerceAtMost(3)]}, or say next")
+                            }
+                            runCatching { speechLauncher.launch(intent) }
+                                .onFailure { voiceError = "Speech recognition is not available on this device. You can type instead." }
+                        }, modifier = Modifier.fillMaxWidth()) { Text("🎙  Speak / Say Next") }
+                        Text("Say the details, then say ‘next’ to continue. Say ‘done’ to finish.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                        if (voiceError.isNotBlank()) Text(voiceError, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                    }
+                },
+                confirmButton = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(onClick = { voiceStep = (voiceStep + 1).coerceAtMost(3) }) { Text(if (voiceStep == 3) "Review" else "Next") }
+                        TextButton(enabled = voiceCustomerName.isNotBlank() && voiceItemName.isNotBlank() && money(voiceItemPrice) != null, onClick = {
+                            val selected = customers.firstOrNull { it.id == customerId }
+                            val updatedCustomer = Customer(
+                                id = selected?.id ?: 0L,
+                                name = voiceCustomerName.trim(),
+                                phone = voiceCustomerPhone.trim().ifBlank { selected?.phone.orEmpty() },
+                                email = selected?.email.orEmpty(), address = selected?.address.orEmpty(),
+                                taxNumber = selected?.taxNumber.orEmpty(), createdAt = selected?.createdAt ?: System.currentTimeMillis()
+                            )
+                            onSaveCustomer(updatedCustomer) { savedId ->
+                                customerId = savedId
+                                items = items.filterNot { it.description.isBlank() && it.price.isBlank() } + DraftItem(
+                                    description = voiceItemName.trim(), quantity = "1", price = voiceItemPrice.trim()
+                                )
+                                voiceWizardOpen = false
+                            }
+                        }) { Text("Done") }
+                    }
+                },
+                dismissButton = { TextButton(onClick = { voiceWizardOpen = false }) { Text("Cancel") } }
+            )
         }
 
         if (customerEditorOpen) {
