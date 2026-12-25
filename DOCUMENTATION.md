@@ -81,7 +81,7 @@ Debug APK output:
 app/build/outputs/apk/debug/app-debug.apk
 ```
 
-The current app initializes Firebase Authentication during startup and account-screen composition, so a valid buyer-owned Firebase Android configuration is required even when the user intends to use local billing only. Enable Google and Email/Password providers to use the corresponding sign-in flows.
+The current app initializes Firebase Authentication during startup and account-screen composition, so a valid buyer-owned Firebase Android configuration is required even when the user intends to use local billing only. Enable the Google provider. The current account UI exposes Google Sign-In; do not assume Email/Password login is included.
 
 ## 5. Firebase and Google Sign-In setup
 
@@ -90,7 +90,7 @@ The current app initializes Firebase Authentication during startup and account-s
 2. Add an Android app with package/application ID exactly `com.rider.invoxa`.
 3. Download the generated `google-services.json`.
 4. Put it at `app/google-services.json`. This path is git-ignored. Never commit it to a public repository.
-5. In Firebase Console → Authentication → Sign-in method, enable **Google** and **Email/Password**.
+5. In Firebase Console → Authentication → Sign-in method, enable **Google**.
 6. In Project settings → Your apps, register SHA-1 fingerprints for every signing certificate used (debug and release).
 7. If Google sign-in fails, confirm package name, SHA-1, enabled Google provider and the Web OAuth client ID generated in the downloaded configuration.
 
@@ -123,7 +123,20 @@ Verify the deployed rules in Firebase Console. Cloud sync uses the authenticated
 ### 5.4 Firebase configuration safety
 `google-services.json` contains Android Firebase project identifiers, OAuth client IDs and an API key. The Android API key is not a server secret, but it must be restricted in Google Cloud to the required APIs and Android package/signing fingerprints. Never put Firebase Admin SDK service-account private keys in the app. Keep the real `google-services.json` out of public Git.
 
-## 6. Release keystore and signing
+### 5.5 Cloud sync acceptance test
+Before representing cloud sync as production-ready, test with a real Firebase project and two Android installations:
+1. Sign in with a Google account on device A.
+2. Create customer, product and invoice records; request sync and confirm the Firestore snapshot is updated.
+3. Install the same build on device B and sign in as the same account.
+4. Restore the cloud snapshot and confirm supported records and relationships appear.
+5. Change data independently on both devices, run sync and confirm conflict detection is shown.
+6. Choose each conflict resolution option and verify the resulting records on both devices.
+7. Sign out and confirm background sync does not access cloud data.
+8. Review Firestore rules and Firebase Authentication logs for errors.
+
+A signed APK build or a test that checks only signed-out behavior does not prove authenticated cross-device sync. Keep evidence of this acceptance test with the release QA record.
+
+## 6. Release keystore and GitHub Actions signing
 
 Create a unique upload keystore and keep at least two secure backups. Losing it may prevent updates to an app already published under the same signing identity.
 
@@ -164,14 +177,14 @@ Outputs:
 
 If signing variables are absent, the release build may be unsigned. Verify with Android SDK Build Tools `apksigner verify --verbose --print-certs` for APKs and `jarsigner -verify` for AABs. Do not submit unsigned artifacts. Do not share your keystore or passwords with a marketplace buyer.
 
-### GitHub Actions signing (optional)
+### 6.1 GitHub Actions signed release
 For your own private repository, add Actions secrets:
 - `ANDROID_KEYSTORE_BASE64` — base64-encoded keystore bytes
 - `ANDROID_KEYSTORE_PASSWORD`
 - `ANDROID_KEY_ALIAS`
 - `ANDROID_KEY_PASSWORD`
 
-The Android workflow decodes the keystore into the runner's temporary directory for signed release output. Never add these values to tracked files or logs. Do not configure a signing secret in a public fork.
+The Android workflow decodes the keystore into the runner's temporary directory, builds both release APK and AAB, verifies their signatures, and uploads them as `R-Billing-release-signed`. Run it from Actions → Android APK and AAB build → Run workflow. The workflow fails if any required signing secret is missing; it never uploads unsigned files as a signed release. Never add these values to tracked files or logs.
 
 ## 7. Optional Razorpay online payments
 
@@ -268,7 +281,7 @@ Run instrumentation tests on a real device/emulator, including API 30, 35 and 36
 
 Before publishing your own branded binary/listing:
 - Replace all seller branding and contact details where appropriate.
-- Complete `PRIVACY_POLICY.md` with the actual legal developer/business name, monitored support/privacy email, public HTTPS policy URL and any legally required address.
+- Review `PRIVACY_POLICY.md`: it currently identifies the original developer and support contacts. A buyer/operator must replace these with their own accurate legal identity, monitored support/privacy contact and public policy URL.
 - Publish the policy at the stated URL and ensure it matches the services you actually enable.
 - Complete Google Play Data safety and marketplace privacy/security declarations truthfully.
 - Include third-party dependency/font notices and verify redistribution rights for every asset.
